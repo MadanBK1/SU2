@@ -112,3 +112,11 @@ READY FOR REVIEW: MERGE: 4.6-PeriodicLim + limValid fix + zc2a-bndsync — limfi
   Madan-optional: GPU timing g7-sym-v100-r1 (devsym vs _symoff, V100) still open.
 
 READY FOR REVIEW: MERGE: zc2b-devsym — device-symmetry-gradient-correction default (zero-copy 2(b)): strict dd74485e70 g1 4/4 + GREEN_GAUSS + A/B stage-verify + DEVICE_SYM=0 control + 19-case regress all bitwise; NF ratios 1.51/0.73/1.00 PASS; ledger steady it9 DtoH 5.296e+04 B (_sym) vs 1.415e+05 B (_symoff), HtoD 0 vs 8.856e+04 B; hostlim rerun PASS bitwise (host-limiter + device-upwind path exercised); all 11 logs + INDEX rows committed
+
+- 2026-11-28T14:46:12-05:00 [loop] round 229 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_124911_229.log
+
+- 2026-11-28 round 231 (this session): review 47 MERGED (zc2b-devsym -> su2kokkos 47b0020; Dev added g7_all.sh GPU runner 72bd3402f1).
+  Step 0 loop_pre_round.sh launched g7_all.sh (pid 122) but the setsid child DIED with sandbox teardown (G7 dir never created; same as r227/229).
+  GPU ABSENT in this sandbox (re-confirmed round 231: no /dev/nvidia*, nvidia-smi 'couldn't communicate with the NVIDIA driver') -> G7 GPU runtime BLOCKED (r190/191/192 + now).
+  CUDA binary STALE (Nov27 23:16, predates devsym dd74485e70). This round (bounded chunk): rebuild build-kokkos-cuda + build-kokkos-strict at HEAD 72bd3402f1 = G5 for 4.3 (real nvcc compiles new KernelSymmetry).
+  Next: confirm G5 rc=0 at HEAD; G7 runtime stays BLOCKED until a GPU is attached (Madan V100 shell / GPU-enabled sandbox).
