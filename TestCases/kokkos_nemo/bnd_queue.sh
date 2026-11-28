@@ -43,7 +43,7 @@ hist() {  # B3: history of the HOST reference vs the device run, every column ex
   for c in axi_visccone invwedge_lax; do
     for tag in _bnd _bndall; do
       a="$RUN_DIR/chk_${c}${tag}_NO"; b="$RUN_DIR/chk_${c}${tag}_YES"
-      fa=$(ls "$a"/history*.csv 2>/dev/null | head -1); fb=$(ls "$b"/history*.csv 2>/dev/null | head -1)
+      fa=$(ls "$a"/restart_flow*.csv "$a"/history*.csv 2>/dev/null | head -1); fb=$(ls "$b"/restart_flow*.csv "$b"/history*.csv 2>/dev/null | head -1)
       [ -n "$fa" ] && [ -n "$fb" ] || { echo "HIST $c$tag: history file missing ($a / $b)"; continue; }
       python3 -I - "$fa" "$fb" "$c$tag" <<'EOF'
 import csv, sys

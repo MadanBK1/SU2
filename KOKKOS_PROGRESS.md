@@ -57,3 +57,18 @@ LOOP HINT: 2026-11-28 review 45 (reviewer): the validation queue was never launc
 - 2026-11-28T10:25:13-05:00 [loop] round 224 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_100025_224.log
 
 - 2026-11-28T10:40:26-05:00 [loop] round 225 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_102533_225.log
+
+- 2026-11-28T11:05:09-05:00 [loop] round 226 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_104046_226.log
+
+- 2026-11-28 ~11:25 round 227 (this session): loop_pre_round.sh said "BUILD FAILED marker present" (stale, from
+  the 10:21 run: then bnd_queue.sh step() did `timeout "$to" bld ...` -> rc=127, bld is a shell function not on
+  PATH). Fix already in HEAD (step() now `timeout ... bash -c 'eval "$@"'`); 10:21 run just used the old version.
+  Action: deleted .build-bnd-r1.done/.build-bnd-serial-r1.done markers, relaunched limfix_build_and_run.sh.
+  ENV NOTE: setsid/nohup launch is BLOCKED in this sandbox (detached child killed when tool call ends); launched
+  via harness run_in_background (task biyceab03) — it persists. Queue status: build-bnd rc=0, build-bnd-serial
+  rc=0 (code cf5529207b), g1-bnd-r1 running as of 11:18. Next rounds: poll QUEUE_STATUS.txt; if "queue running"
+  end immediately; if finished do review-44 steps 2-5 (commit bnd logs + INDEX rows; hostlim FAIL needs
+  SU2_KOKKOS_STAGE_VERIFY=1 rerun then step 4 path). CAUTION for future rounds: loop_pre_round.sh guard
+  "BUILD FAILED marker present" matches the STALE appended line in zc2a-bndsync/QUEUE_STATUS.txt forever — if the
+  queue dies and a relaunch is needed, delete the two .build-bnd*.done markers first and relaunch manually via
+  harness background task (not setsid).
