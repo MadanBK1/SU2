@@ -2,6 +2,37 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-28 — review 47 (MERGED zc2b-devsym; Dev: g7_all.sh GPU runner)
+Reviewed: 28ddce1fc0. Merged into su2kokkos 47b0020: CNEMOKokkosData.hpp, CNEMOKokkosStages.cpp (DeviceSymmetryEnabled
+default ON), CNEMOEulerSolver.cpp (stage line), check.sh _sym* EXPECT keys; VALIDATION_LOG row; port-plan matrix.
+Dev this round (scripts only, bash -n OK, not run):
+- TestCases/kokkos_nemo/g7_all.sh: GPU validation runner for all merged features (Madan priority item 3). Detached,
+  resumable (.done markers). Builds build-kokkos-cuda (env of .buildcuda.sh) + strict; refuses to start if the GPU
+  has < 4000 MiB free (`GPU BUSY` line, no markers -> retried next round). Per case of the 19-case list: cmp-<case>
+  (check.sh REF_MODE=NO with the CUDA binary: EXPECT lines, wall NO/YES = speedup, PHYS_SCALE diffs) + nf-<case>
+  (check_noisefloor.sh BIN=cuda BIN_STRICT=strict, K=10 = the GPU accuracy gate); EDGE=atomic|color variants on
+  invwedge_ausm/super_cat; G7_SUMMARY.txt table + ledger/PERF lines.
+- loop_pre_round.sh now archives/launches g7_all.sh into validation_logs/2026-11-28_G7-all/.
+Next heavy item (Claude, next round): zero-copy 2(a) remainder: device force integration (Pressure_Forces) so the
+steady-iteration boundary Primitive DtoH (5.3e4 B invwedge_ausm) drops to scalars. Do not request it; it is queued.
+
+Agent: do next (ONE step per session; then commit and end the session)
+0. FIRST, every session: `bash TestCases/kokkos_nemo/loop_pre_round.sh`. "queue running" -> end the session.
+   "GPU BUSY" in validation_logs/2026-11-28_G7-all/QUEUE_STATUS.txt is normal while the LLM holds the GPU: end the session.
+   "BUILD FAILED" -> read build-g7-r1.log, fix the compile error (smallest change, nvcc rules), commit, delete that
+   line from QUEUE_STATUS.txt, rerun loop_pre_round.sh.
+1. Queue finished: one validation_logs/INDEX.md row per END line (build-g7, cmp-*, nf-*, edge variants); paste
+   G7_SUMMARY.txt table into KOKKOS_PROGRESS.md; `git add -f validation_logs/2026-11-28_G7-all/G7_*.txt`; commit.
+2. Any cmp-* with `expected stage line missing` or exit!=0, or nf-* `NOISEFLOOR OVERALL: FAIL`: rerun that case on the
+   STRICT binary (`BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 check.sh <case>` -> g1-<case>-strict-r1.log in the
+   same dir). Strict bitwise + GPU NF FAIL = GPU-only issue: request `HEAVY: G7: <case> NF ratio <r>, see <log>`.
+   A missing EXPECT line only on the GPU = report the `got:` lines in KOKKOS_PROGRESS.md (do not change code).
+3. All green: last line of KOKKOS_PROGRESS.md `READY FOR REVIEW MERGE: g7-all — <cases PASS / speedups>` (script
+   merge only; timings recorded in VALIDATION_LOG "GPU runs").
+Madan (V100): timings are only meaningful with the LLM stopped. Stop it, then from the repo root:
+`OUT=$PWD/validation_logs/2026-11-28_G7-all-timing BUILD=1 bash TestCases/kokkos_nemo/g7_all.sh` (≈2-4 h), and commit
+that dir (or leave it for the agent to archive).
+
 ## 2026-11-28 — review 46 (MERGED 4.6-PeriodicLim + limValid fix + 2(a)-bndsync; Dev: zero-copy 2(b))
 Reviewed: f7ea718268. Merged into su2kokkos acd29c6 (+ 3fb779a port-plan matrix): the 6 code files (Lim hunks of 60a160f,
 9054ef3 limValid fix, 0ec62f5 bndsync), check.sh/noisefloor keys, invper_lim.cfg, VALIDATION_LOG row. Gap noted:
