@@ -57,3 +57,5 @@
   queue green r230, MERGED 47b0020 review 47).
   No code change (doc only; G1-G6 gates n/a).
   Next: G7 retry only when GPU attached; 4.7 needs reviewer HEAVY (SA/SST); 4.8 needs GPU timings (g7_all.sh).
+
+- 2026-11-28T16:12:11-05:00 [loop] round 235 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_160013_235.log
