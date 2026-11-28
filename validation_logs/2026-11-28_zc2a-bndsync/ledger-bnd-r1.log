@@ -1,0 +1,16 @@
+== axi_visccone_bnd
+[KOKKOS_NEMO] stage boundary sync (force/analyze markers): device, 438 of 874 marker points
+[KOKKOS_NEMO_LEDGER] MG 0 steady iteration 9: HtoD 1.056e+04 B, DtoH 1.912e+05 B
+[KOKKOS_NEMO_LEDGER]     sync boundary Primitive (+ viscous-wall gradient/transport) DtoH: 1.800e+05 B
+== axi_visccone_bndall
+[KOKKOS_NEMO] stage boundary sync (force/analyze markers): device, 874 of 874 marker points (all markers kept)
+[KOKKOS_NEMO_LEDGER] MG 0 steady iteration 9: HtoD 1.056e+04 B, DtoH 2.505e+05 B
+[KOKKOS_NEMO_LEDGER]     sync boundary Primitive (+ viscous-wall gradient/transport) DtoH: 2.393e+05 B
+== invwedge_lax_bnd
+[KOKKOS_NEMO] stage boundary sync (force/analyze markers): device, 438 of 874 marker points
+[KOKKOS_NEMO_LEDGER] MG 0 steady iteration 9: HtoD 0.000e+00 B, DtoH 2.596e+05 B
+[KOKKOS_NEMO_LEDGER]     sync boundary Primitive (+ viscous-wall gradient/transport) DtoH: 5.256e+04 B
+== invwedge_lax_bndall
+[KOKKOS_NEMO] stage boundary sync (force/analyze markers): device, 874 of 874 marker points (all markers kept)
+[KOKKOS_NEMO_LEDGER] MG 0 steady iteration 9: HtoD 0.000e+00 B, DtoH 3.119e+05 B
+[KOKKOS_NEMO_LEDGER]     sync boundary Primitive (+ viscous-wall gradient/transport) DtoH: 1.049e+05 B

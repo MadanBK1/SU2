@@ -1,0 +1,23 @@
+2026-11-28T10:21:41-05:00 START build-bnd-r1 (code 114359ac27)
+2026-11-28T10:21:41-05:00 END   build-bnd-r1 rc=127 wall=0s :: <no summary line; see log>
+2026-11-28T10:21:41-05:00 START build-bnd-serial-r1 (code 114359ac27)
+2026-11-28T10:21:41-05:00 END   build-bnd-serial-r1 rc=127 wall=0s :: <no summary line; see log>
+2026-11-28T10:21:41-05:00 BUILD FAILED - queue stopped (see build-bnd*.log); fix, then delete .build-bnd*.done and relaunch
+2026-11-28T11:18:27-05:00 START build-bnd-r1 (code cf5529207b)
+2026-11-28T11:18:27-05:00 END   build-bnd-r1 rc=0 wall=0s :: BUILD rc=0 (build-kokkos-strict, code cf5529207b) 
+2026-11-28T11:18:27-05:00 START build-bnd-serial-r1 (code cf5529207b)
+2026-11-28T11:18:27-05:00 END   build-bnd-serial-r1 rc=0 wall=0s :: BUILD rc=0 (build-kokkos-serial, code cf5529207b) 
+2026-11-28T11:18:27-05:00 START g1-bnd-r1 (code cf5529207b)
+2026-11-28T11:19:44-05:00 END   g1-bnd-r1 rc=0 wall=77s :: OVERALL: PASS 
+2026-11-28T11:19:44-05:00 START g1-bndall-r1 (code cf5529207b)
+2026-11-28T11:20:59-05:00 END   g1-bndall-r1 rc=0 wall=75s :: OVERALL: PASS 
+2026-11-28T11:20:59-05:00 START g1-bnd-hist-r1 (code cf5529207b)
+2026-11-28T11:21:00-05:00 END   g1-bnd-hist-r1 rc=0 wall=1s :: HIST axi_visccone_bndall: history file missing (/home/mpr7366/software/AgenticTest/kk/runs/chk_axi_visccone_bndall_NO / /home/mpr7366/software/AgenticTest/kk/runs/chk_axi_visccone_bndall_YES) HIST invwedge_lax_bnd: history file missing (/home/mpr7366/software/AgenticTest/kk/runs/chk_invwedge_lax_bnd_NO / /home/mpr7366/software/AgenticTest/kk/runs/chk_invwedge_lax_bnd_YES) HIST invwedge_lax_bndall: history file missing (/home/mpr7366/software/AgenticTest/kk/runs/chk_invwedge_lax_bndall_NO / /home/mpr7366/software/AgenticTest/kk/runs/chk_invwedge_lax_bndall_YES) 
+2026-11-28T11:21:00-05:00 START ledger-bnd-r1 (code cf5529207b)
+2026-11-28T11:21:00-05:00 END   ledger-bnd-r1 rc=0 wall=0s :: <no summary line; see log>
+2026-11-28T11:21:00-05:00 START g1-bnd-regress-r1 (code cf5529207b)
+2026-11-28T11:27:21-05:00 END   g1-bnd-regress-r1 rc=0 wall=381s :: OVERALL: PASS 
+2026-11-28T11:27:21-05:00 QUEUE FINISHED
+2026-11-28T11:27:37-05:00 START g1-bnd-hist-r1 (code cf5529207b)
+2026-11-28T11:27:39-05:00 END   g1-bnd-hist-r1 rc=0 wall=2s :: HIST axi_visccone_bndall: IDENTICAL, 12 columns x 25830 rows compared HIST invwedge_lax_bnd: IDENTICAL, 12 columns x 25830 rows compared HIST invwedge_lax_bndall: IDENTICAL, 12 columns x 25830 rows compared 
+2026-11-28T11:27:39-05:00 QUEUE FINISHED
