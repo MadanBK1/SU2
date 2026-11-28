@@ -6,16 +6,25 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 0
 L=validation_logs/2026-11-28_4.6-PeriodicLim-fix; Bd=validation_logs/2026-11-28_zc2a-bndsync
+Sy=validation_logs/2026-11-28_zc2b-devsym   # review 46: current queue
 fin() { grep -q "QUEUE FINISHED" "$1/QUEUE_STATUS.txt" 2>/dev/null; }
-for d in "$L" "$Bd"; do
+for d in "$L" "$Bd" "$Sy"; do
   if fin "$d" && [ -n "$(git status --porcelain --ignored -- "$d" 2>/dev/null)" ]; then
     git add -f -- "$d"/*.log "$d"/*.txt 2>/dev/null
     git commit -q -m "Archive queue logs $d (loop_pre_round.sh; INDEX rows by agent)" -- "$d" && echo "pre_round: archived $d"
   fi
 done
-if pgrep -f 'limfix_build_and_run.sh|limfix_queue.sh|bnd_queue.sh' >/dev/null; then
+if pgrep -f 'limfix_build_and_run.sh|limfix_queue.sh|bnd_queue.sh|sym_queue.sh' >/dev/null; then
   echo "pre_round: queue running"; exit 0
 fi
+if grep -q "BUILD FAILED" "$Sy/QUEUE_STATUS.txt" 2>/dev/null; then
+  echo "pre_round: BUILD FAILED marker present - agent must fix the compile error"; exit 0
+fi
+if fin "$Sy"; then echo "pre_round: sym queue finished"; exit 0; fi
+setsid nohup bash TestCases/kokkos_nemo/sym_queue.sh > /dev/null 2>&1 < /dev/null &
+echo "pre_round: launched sym_queue.sh (pid $!)"
+exit 0
+# (review 44/45 queues below are finished and kept for the record; not reached)
 if grep -q "BUILD FAILED" "$L/BUILD_HEAD.txt" "$Bd/QUEUE_STATUS.txt" 2>/dev/null; then
   echo "pre_round: BUILD FAILED marker present - agent must fix the compile error"; exit 0
 fi

@@ -2,6 +2,38 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-28 — review 46 (MERGED 4.6-PeriodicLim + limValid fix + 2(a)-bndsync; Dev: zero-copy 2(b))
+Reviewed: f7ea718268. Merged into su2kokkos acd29c6 (+ 3fb779a port-plan matrix): the 6 code files (Lim hunks of 60a160f,
+9054ef3 limValid fix, 0ec62f5 bndsync), check.sh/noisefloor keys, invper_lim.cfg, VALIDATION_LOG row. Gap noted:
+invwedge_roe _hostlim (SU2_KOKKOS_NEMO_HOST=lim) r1 printed the DEVICE limiter (env not applied in that run) -> the
+host-limiter + device-upwind path was not exercised; rerun it (step 4 below).
+Dev code this round (g++ -fsyntax-only OK, not built/run):
+- CNEMOKokkosStages.cpp DeviceSymmetryEnabled(): device symmetry/Euler-wall gradient correction is now the DEFAULT
+  (KernelSymmetry is statement-identical to detail::correctGradient -> bitwise in strict; ULP-close under fast-math,
+  noise-floor gated). SU2_KOKKOS_NEMO_DEVICE_SYM=0 = old host correction + symmetry-row staging (control).
+  Removes the per-iteration Download/UploadSymmetryRows(+Aux) on every case with a symmetry/Euler marker.
+- CNEMOEulerSolver.cpp setup report: new line `[KOKKOS_NEMO] stage symmetry gradient correction (2(b)): device ...|host ...`.
+- check.sh EXPECT keys _sym/_symgg/_symab/_symoff; TestCases/kokkos_nemo/sym_queue.sh (detached, resumable);
+  loop_pre_round.sh now launches/archives sym_queue.sh (dir validation_logs/2026-11-28_zc2b-devsym/).
+
+Agent: do next (ONE step per session; then commit and end the session)
+0. FIRST, every session: `bash TestCases/kokkos_nemo/loop_pre_round.sh`. "queue running" -> end the session.
+   "BUILD FAILED" -> fix the compile error (smallest change), commit, `rm validation_logs/2026-11-28_zc2b-devsym/.build-sym*.done`.
+1. Queue finished -> one validation_logs/INDEX.md row per END line of QUEUE_STATUS.txt (steps: build-sym, build-sym-serial,
+   g1-sym (invwedge_ausm axi_visccone super_cat supin_visc), g1-symgg (GREEN_GAUSS), ab-sym (STAGE_VERIFY), g1-symoff
+   (DEVICE_SYM=0 control), ledger-sym, g1-sym-regress (19 cases), nf-sym-{invwedge_ausm,super_cat,invwedge_mg}); paste the
+   two ledger lines (_sym vs _symoff steady-iteration HtoD/DtoH) into KOKKOS_PROGRESS.md; commit.
+2. Any FAIL: rerun that case with SU2_KOKKOS_STAGE_VERIFY=1 (same env/RUN_TAG) -> <name>-sv-r1.log in the same dir,
+   paste <=20 StageCompare lines in KOKKOS_PROGRESS.md, commit. Wrong EXPECT string = fix it yourself.
+   Noise-floor ratio > 10 on a case = request `HEAVY: zc2b-devsym: NF <case> ratio <r>, see <log>` (do not change code).
+3. Hostlim rerun (gap above): `BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_hostlim SU2_KOKKOS_NEMO_HOST=lim
+   bash TestCases/kokkos_nemo/check.sh invwedge_roe > validation_logs/2026-11-28_zc2b-devsym/g1-hostlim-r2.log 2>&1`;
+   it must print `stage limiter (VENKATAKRISHNAN): host (SU2_KOKKOS_NEMO_HOST)`. If the device limiter is printed,
+   find why check.sh drops SU2_KOKKOS_NEMO_HOST (hostenv line ~131) and fix it; INDEX row; commit.
+4. All green: last line of KOKKOS_PROGRESS.md `READY FOR REVIEW MERGE: zc2b-devsym — <one-line results>`.
+Madan (optional, V100): GPU timing of devsym: CUDA build, `RUN_TAG=_sym check.sh invwedge_ausm` and
+`RUN_TAG=_symoff SU2_KOKKOS_NEMO_DEVICE_SYM=0 check.sh invwedge_ausm` -> validation_logs/2026-11-28_zc2b-devsym/g7-sym-v100-r1.log.
+
 ## 2026-11-28 — review 45 (request 20261128T093954 had an EMPTY reason; nothing merged)
 Reviewed: de3f10d7ff (only loop autosaves; rounds 215-222 rc=1, no progress; the validation queue was NEVER launched:
 no QUEUE_STATUS.txt in either validation_logs dir). No new heavy code: the 2 dev items (limValid fix 9054ef3b25,
