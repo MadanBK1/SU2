@@ -1,0 +1,177 @@
+On branch su2kokkos_qwenlocal_agent
+Your branch is up to date with 'origin/su2kokkos_qwenlocal_agent'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   KOKKOS_PROGRESS.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	*.su2
+	.bld_limfix_r1.sh
+	TestCases/kokkos_nemo/.gateprobe.sh
+	TestCases/kokkos_nemo/.hostlim_sv_r1.sh
+	TestCases/kokkos_nemo/.pns_exp_r2.sh
+	TestCases/kokkos_nemo/.wait3.sh
+	_loop_log
+	build_g5_r231.sh
+	g5_r231_STATUS.txt
+	log.txt
+	perchannel.su2
+	run.cfg
+	runs-r26/
+	validation_logs/2026-11-27_4.6-Periodic/.ab-per-muscl-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.ab-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.cpu-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-exp-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-lax-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-muscl-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-off-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-regress-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-venk-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.nf-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.poison-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.queue.lock
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.ab-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.build-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.build-mm-serial-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.cpu-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.g1-mm-exp-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.g1-mm-off-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.g1-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.nf-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.poison-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.queue.lock
+	validation_logs/2026-11-27_4.6-PeriodicLim/.ab-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.build-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.build-lim-serial-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.cpu-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-bj-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-off-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-pervenk-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-wang-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-regress-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.nf-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.poison-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.queue.lock
+	validation_logs/2026-11-27_4.6-PeriodicNS/.ab-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.cpu-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-exp-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-muscl-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-nsoff-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-regress-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.nf-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.poison-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.queue.lock
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.ab-limfix-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-hostlim-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-off-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-pervenkoff-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-regress-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.queue.lock
+	validation_logs/2026-11-28_G7-all/
+	validation_logs/2026-11-28_zc2a-bndp/
+	validation_logs/2026-11-28_zc2a-bndsync/.build-bnd-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.build-bnd-serial-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bnd-hist-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bnd-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bnd-regress-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bndall-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.ledger-bnd-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.queue.lock
+
+no changes added to commit (use "git add" and/or "git commit -a")
+On branch su2kokkos_qwenlocal_agent
+Your branch is up to date with 'origin/su2kokkos_qwenlocal_agent'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   KOKKOS_PROGRESS.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	*.su2
+	.bld_limfix_r1.sh
+	TestCases/kokkos_nemo/.gateprobe.sh
+	TestCases/kokkos_nemo/.hostlim_sv_r1.sh
+	TestCases/kokkos_nemo/.pns_exp_r2.sh
+	TestCases/kokkos_nemo/.wait3.sh
+	_loop_log
+	build_g5_r231.sh
+	g5_r231_STATUS.txt
+	log.txt
+	perchannel.su2
+	run.cfg
+	runs-r26/
+	validation_logs/2026-11-27_4.6-Periodic/.ab-per-muscl-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.ab-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.cpu-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-exp-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-lax-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-muscl-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-off-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-regress-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.g1-per-venk-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.nf-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.poison-per-r1.done
+	validation_logs/2026-11-27_4.6-Periodic/.queue.lock
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.ab-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.build-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.build-mm-serial-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.cpu-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.g1-mm-exp-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.g1-mm-off-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.g1-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.nf-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.poison-mm-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicAUSMM/.queue.lock
+	validation_logs/2026-11-27_4.6-PeriodicLim/.ab-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.build-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.build-lim-serial-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.cpu-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-bj-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-off-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-pervenk-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-lim-wang-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.g1-regress-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.nf-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.poison-lim-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicLim/.queue.lock
+	validation_logs/2026-11-27_4.6-PeriodicNS/.ab-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.cpu-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-exp-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-muscl-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-nsoff-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.g1-pns-regress-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.nf-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.poison-pns-r1.done
+	validation_logs/2026-11-27_4.6-PeriodicNS/.queue.lock
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.ab-limfix-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-hostlim-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-off-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-pervenkoff-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.g1-limfix-regress-r1.done
+	validation_logs/2026-11-28_4.6-PeriodicLim-fix/.queue.lock
+	validation_logs/2026-11-28_G7-all/
+	validation_logs/2026-11-28_zc2a-bndp/
+	validation_logs/2026-11-28_zc2a-bndsync/.build-bnd-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.build-bnd-serial-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bnd-hist-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bnd-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bnd-regress-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.g1-bndall-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.ledger-bnd-r1.done
+	validation_logs/2026-11-28_zc2a-bndsync/.queue.lock
+
+no changes added to commit (use "git add" and/or "git commit -a")
+pre_round: launched g7_all.sh (pid 121)

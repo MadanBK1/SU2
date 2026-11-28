@@ -9,6 +9,7 @@
 - [~] 4.6 Solver options: ILU(n>0) done (device-resident), LU-SGS merged, MG levels merged, periodic markers MERGED (b8b11be), periodic+NS MERGED (review 39), **periodic+DT + periodic+AUSMM MERGED into su2kokkos a69acea (review 40 — do NOT re-validate)**, periodic+Lim: limfix queue ALL GREEN (round 228, strict a79ba65db2: off/pervenkoff/r1/ab/regress-13 PASS bitwise; hostlim PASS bitwise in verify mode — queue EXPECT fixed r228); deforming grids pending
 - [x] 2(a) zc2a bndsync: MERGED into su2kokkos acd29c6 (review 46, 2026-11-28). Queue was ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; regress 13/13 PASS)
 - [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
+- [~] 2(c) zc2a step 2 bndp (pressure-only bnd sync, review 48 queue): step 1 DONE r238 — strict rc=0 (18/18) + serial rc=0 (28/28) at d4c623afc0; steps 2-6 (G1 _bndp/_bndfull, ledger, regress, NF, MERGE) pending
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -61,3 +62,12 @@
 - 2026-11-28T16:12:11-05:00 [loop] round 235 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_160013_235.log
 
 - 2026-11-28T16:32:47-05:00 [loop] round 236 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_161232_236.log
+
+- 2026-11-28T17:48:53-05:00 [loop] round 237 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_163307_237.log
+
+- 2026-11-28 round 238 (this session): review 48 queue zc2a step 2 (pressure-only bnd sync), HEAD d4c623afc0.
+  Step 0 loop_pre_round.sh rc=0 (g7_all.sh pid 121; dies on sandbox teardown as r227/229/231/232/234; GPU absent).
+  Step 1 DONE: ninja -C build-kokkos-strict -j10 rc=0 (18/18) + ninja -C build-kokkos-serial -j10 rc=0 (28/28),
+  gcc-toolset-12; logs validation_logs/2026-11-28_zc2a-bndp/build-bndp-{strict,serial}-r1.log + 2 INDEX rows.
+  Next: step 2 G1 — BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_bndp check.sh invwedge_ausm invwedge_lax;
+  RUN_TAG=_bndp check.sh axi_visccone; RUN_TAG=_bndfull SU2_KOKKOS_NEMO_BND_FULLROW=1 check.sh invwedge_ausm. Then steps 3-6 (ledger, regress+NF, MERGE).
