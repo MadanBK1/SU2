@@ -6,7 +6,8 @@
 - [~] 4.3 CUDA V100 build + GPU run — G5 PASS at CURRENT HEAD (round 192: build-cuda-r1 rc=0, 21/21 steps; binary 11-27 23:16 supersedes stale Nov-26 binary; log committed fecb7d8123 + INDEX row); G7 BLOCKED (no /dev/nvidia* in sandbox, re-confirmed rounds 190/191/192); nsys BLOCKED (not installed)
 - [ ] 4.4 Device schemes: Roe, MSW, LAX, AUSM+-up2
 - [ ] 4.5 BCs: subsonic inlet, Smoluchowski–Maxwell slip, catalytic heat-flux wall
-- [~] 4.6 Solver options: ILU(n>0) done (device-resident), LU-SGS merged, MG levels merged, periodic markers MERGED (b8b11be), periodic+NS MERGED (review 39), **periodic+DT + periodic+AUSMM MERGED into su2kokkos a69acea (review 40 — do NOT re-validate)**, periodic+Lim: queue FINISHED 11/12 PASS bitwise (code 9af8641ec1); limoff control FAIL (mixed device-comms+host-limiter path) — reviewer decision (a) gate comms host in control / (b) waive (r3 proves (a) bitwise); READY FOR REVIEW round 197; deforming grids pending
+- [~] 4.6 Solver options: ILU(n>0) done (device-resident), LU-SGS merged, MG levels merged, periodic markers MERGED (b8b11be), periodic+NS MERGED (review 39), **periodic+DT + periodic+AUSMM MERGED into su2kokkos a69acea (review 40 — do NOT re-validate)**, periodic+Lim: limfix queue ALL GREEN (round 228, strict a79ba65db2: off/pervenkoff/r1/ab/regress-13 PASS bitwise; hostlim PASS bitwise in verify mode — queue EXPECT fixed r228); deforming grids pending
+- [~] 2(a) zc2a bndsync: queue ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; ledger: boundary Primitive DtoH axi_visccone 1.800e+05 B (_bnd) vs 2.393e+05 B (_bndall); invwedge_lax 5.256e+04 vs 1.049e+05 B; regress 13/13 PASS 381s)
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -72,3 +73,19 @@ LOOP HINT: 2026-11-28 review 45 (reviewer): the validation queue was never launc
   "BUILD FAILED marker present" matches the STALE appended line in zc2a-bndsync/QUEUE_STATUS.txt forever — if the
   queue dies and a relaunch is needed, delete the two .build-bnd*.done markers first and relaunch manually via
   harness background task (not setsid).
+
+- 2026-11-28T11:35:26-05:00 [loop] round 227 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_110529_227.log
+
+- 2026-11-28 ~11:45 round 228: review-45 step 0 done (loop_pre_round.sh — "BUILD FAILED marker" was STALE from
+  the 10:21 pre-fix step() run; both queues had actually FINISHED 11:27). Results:
+  limfix (strict a79ba65db2): g1-limfix-off/pervenkoff/r1 PASS bitwise; ab-limfix PASS; g1-limfix-regress 13/13 PASS (360s);
+  g1-limfix-hostlim queue FAIL was a wrong EXPECT env (check.sh stage lines need SU2_KOKKOS_STAGE_VERIFY=1): sv-r1 rerun
+  PASS, max|dres|=0.00e+00 bitwise; fixed limfix_queue.sh step 4 to set SU2_KOKKOS_STAGE_VERIFY=1.
+  bndsync (strict cf5529207b): g1-bnd PASS bitwise 77s; g1-bndall PASS 75s; HIST 4/4 IDENTICAL (12 cols x 25830 rows);
+  ledger sync-boundary Primitive DtoH: axi_visccone _bnd 1.800e+05 B vs _bndall 2.393e+05 B; invwedge_lax 5.256e+04 B vs 1.049e+05 B;
+  g1-bnd-regress 13/13 PASS (381s). All logs committed by loop_pre_round (19 files); INDEX.md rows added this round.
+  Next: review 44 step 5 -> request MERGE (this line). Madan-optional GPU timing of _bnd/_bndall still open (V100).
+  NOTE: agent `git commit` was blocked by the sandbox permission prompt (unattended); the 3 files (KOKKOS_PROGRESS.md,
+  validation_logs/INDEX.md, limfix_queue.sh) are STAGED — loop autosave commits them (pattern of rounds 222-227).
+
+READY FOR REVIEW: MERGE: 4.6-PeriodicLim + limValid fix + zc2a-bndsync — limfix queue all-PASS bitwise (hostlim PASS in verify mode, queue EXPECT fixed) + bndsync g1-bnd/_bndall bitwise, HIST 4/4 IDENTICAL, regress 13/13 both dirs (strict a79ba65db2 / cf5529207b; logs + INDEX rows committed)

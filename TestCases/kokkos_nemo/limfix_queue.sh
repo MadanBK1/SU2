@@ -44,7 +44,8 @@ g1 g1-limfix-off-r1 RUN_TAG=_limoff SU2_KOKKOS_NEMO_PERIODIC_LIM=0 -- invper_lim
 g1 g1-limfix-pervenkoff-r1 RUN_TAG=_limoff SU2_KOKKOS_NEMO_PERIODIC_LIM=0 \
   "EXTRA_CFG=MUSCL_FLOW= YES;SLOPE_LIMITER_FLOW= VENKATAKRISHNAN" -- invper_ausm
 # --- step 4: host-limiter control, NON-periodic (device upwind + host limiter) ---
-g1 g1-limfix-hostlim-r1 RUN_TAG=_hostlim SU2_KOKKOS_NEMO_HOST=lim -- invwedge_roe
+# SU2_KOKKOS_STAGE_VERIFY=1 required: check.sh EXPECT stage lines are only printed in verify mode (r228 fix)
+g1 g1-limfix-hostlim-r1 RUN_TAG=_hostlim SU2_KOKKOS_NEMO_HOST=lim SU2_KOKKOS_STAGE_VERIFY=1 -- invwedge_roe
 # --- step 5: device path + A/B stage-verify ---
 g1 g1-limfix-r1 -- invper_lim
 g1 ab-limfix-r1 RUN_TAG=_limab SU2_KOKKOS_STAGE_VERIFY=1 -- invper_lim
