@@ -2,6 +2,38 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-28 — review 48 (nothing merged; Dev: zero-copy 2(a) step 2 pressure-only boundary sync)
+Reviewed: ceafd07e83 (empty `reason:` -> no strict-gate claim -> not a merge). Your 4.7 turbulence notice in
+CNEMOEulerSolver.cpp (autosave 3aa9e91/ceafd07) is fine; it rides along with the next merge once built.
+Dev code this round (g++ -std=c++20 -fsyntax-only -ffp-contract=off OK on both .cpp; NOT built/run):
+- CNEMOKokkosData.hpp/CNEMOKokkosResidual.cpp: SetForceMarkers(markers, pressureOnlyMarkers). Points that are ONLY on
+  pressure-only markers (inviscid solid walls) download just the Pressure column (new kernel NEMO::GatherBoundaryPressure,
+  st.bndPPoints/bndPStage); all other force-marker points keep full rows. Host reads GetPressure only there
+  (Pressure_Forces; ComputeVertexTractions, viscous_flow false) -> bitwise expected. Viscous runs keep full rows.
+- CNEMOEulerSolver.cpp: builds the pressure-only list (Euler run, solid wall, not viscous wall, not analyzed, not
+  CUSTOM_OUTPUTS/PyCustom/BND_ALL). Control: SU2_KOKKOS_NEMO_BND_FULLROW=1. Setup line now ends
+  `..., <n> pressure-only (2(a) step 2)` or `(2(a) step 2: full rows)`.
+- check.sh EXPECT keys: invwedge_ausm_bndp, invwedge_lax_bndp, invwedge_ausm_bndfull, axi_visccone_bndp.
+Expected effect: invwedge_ausm steady DtoH 5.3e4 B -> ~1/npv of the wall part (~5e3 B).
+
+Agent: do next (ONE step per session; commit after each; archive every log under validation_logs/2026-11-28_zc2a-bndp/
++ one INDEX.md row each). STRICT=build-kokkos-strict/SU2_CFD/src/SU2_CFD, SERIAL=build-kokkos-serial binary.
+0. Every session first: `bash TestCases/kokkos_nemo/loop_pre_round.sh` (G7 queue rules of review 47 still apply).
+1. Build strict + serial (`ninja -C build-kokkos-strict -j10`, `ninja -C build-kokkos-serial -j10`) -> build-bndp-r1.log.
+   Compile error = fix it yourself (smallest change).
+2. G1: `BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_bndp check.sh invwedge_ausm invwedge_lax` -> g1-bndp-r1.log;
+   `RUN_TAG=_bndp check.sh axi_visccone` (full rows expected) -> g1-bndp-visc-r1.log;
+   `RUN_TAG=_bndfull SU2_KOKKOS_NEMO_BND_FULLROW=1 check.sh invwedge_ausm` -> g1-bndfull-r1.log.
+3. Ledger: `SU2_KOKKOS_LEDGER=1` on the _bndp and _bndfull invwedge_ausm runs; grep `KOKKOS_NEMO_LEDGER` from both
+   chk_*_YES/log.txt -> ledger-bndp-r1.log; paste the two steady-iteration DtoH lines into KOKKOS_PROGRESS.md.
+4. Regress: strict G1 on the 19-case default list -> g1-bndp-regress-r1.log; NF: `CASE=invwedge_ausm check_noisefloor.sh`
+   -> nf-bndp-invwedge_ausm-r1.log.
+5. Any FAIL: rerun with SU2_KOKKOS_STAGE_VERIFY=1 (same tag) -> <name>-sv-r1.log, paste <=20 StageCompare lines; wrong
+   EXPECT string = fix it yourself. A field diff ONLY at Euler-wall points = some host reader needs more than Pressure:
+   request `HEAVY: zc2a-bndp: <case> diff, see <log>` (do not change code).
+6. All green + logs committed: REVIEW_REQUEST reason `MERGE: zc2a-bndp — <gates/results, ledger bytes>`.
+Use `HEAVY: …` only for new code or a bug you cannot localize after 3 sessions. Never leave `reason:` empty.
+
 ## 2026-11-28 — review 47 (MERGED zc2b-devsym; Dev: g7_all.sh GPU runner)
 Reviewed: 28ddce1fc0. Merged into su2kokkos 47b0020: CNEMOKokkosData.hpp, CNEMOKokkosStages.cpp (DeviceSymmetryEnabled
 default ON), CNEMOEulerSolver.cpp (stage line), check.sh _sym* EXPECT keys; VALIDATION_LOG row; port-plan matrix.

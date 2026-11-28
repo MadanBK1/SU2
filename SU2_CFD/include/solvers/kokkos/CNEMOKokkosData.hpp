@@ -187,6 +187,8 @@ class CNEMOKokkosData {
     View1D<double> UnderRelax;             /*!< (nPoint) UnderRelaxation */
     View1D<unsigned long> bndPoints;       /*!< unique marker-vertex points (EnsureHostBoundaryPrimitive) */
     View2D<double> bndStage;               /*!< (nBndPoints, nPrimVar) staging */
+    View1D<unsigned long> bndPPoints;      /*!< 2(a) step 2: Euler-wall-only points, Pressure column only */
+    View1D<double> bndPStage;              /*!< (nBndPPoints) Pressure staging */
 
     /*--- Step 8 (NS). LamVisc / ThermalCond / ThermalCondVe above hold the device transport properties. ---*/
     View2D<double> DiffCoeff, Enthalpys;   /*!< (nPoint, nSpecies) CNEMONSVariable DiffusionCoeff / Enthalpys */
@@ -538,8 +540,13 @@ class CNEMOKokkosData {
   /*! \brief Restrict the BOUNDARY-sync points to the markers the host force / traction / analyze routines read
    *         (zero-copy steady state 2(a) step 1). Call after EnableResident. */
   void SetForceMarkers(const std::vector<int>& markers);
+  /*! \brief 2(a) step 2: as SetForceMarkers, plus the subset of markers whose points the host reads ONLY through
+   *         GetPressure (inviscid solid walls: Pressure_Forces / ComputeVertexTractions). Points that are on such
+   *         markers only get the Pressure column; points also on any other force marker keep the full row. */
+  void SetForceMarkers(const std::vector<int>& markers, const std::vector<int>& pressureOnlyMarkers);
   /*! \brief Number of BOUNDARY-sync points (after SetForceMarkers) and of all marker-vertex points. */
-  size_t NumBoundarySyncPoints() const { return h_bndPoints.size(); }
+  size_t NumBoundarySyncPoints() const { return h_bndPoints.size() + h_bndPPoints.size(); }
+  size_t NumBoundaryPressureOnlyPoints() const { return h_bndPPoints.size(); }
   size_t NumBoundaryPointsAll() const { return nBndPointsAll ? nBndPointsAll : h_bndPoints.size(); }
   /*! \brief The AUSM+M sensor on the device is stale (set false by SetPrimVar, true when uploaded). */
   bool SensorOnDevice() const { return sensorValid; }
@@ -829,6 +836,7 @@ class CNEMOKokkosData {
   double* hostLinSysRes = nullptr;      /*!< host storage of LinSysRes / LinSysSol (resident mode) */
   double* hostLinSysSol = nullptr;
   std::vector<unsigned long> h_bndPoints;
+  std::vector<unsigned long> h_bndPPoints; /*!< 2(a) step 2: pressure-only BOUNDARY-sync points */
   size_t nBndPointsAll = 0;              /*!< all marker-vertex points (before SetForceMarkers) */
   /*--- 4.6-MG2 (MGSetupCoarse / MGSetupSmoothing). ---*/
   bool mgCoarseReady = false, mgSmoothReady = false;
