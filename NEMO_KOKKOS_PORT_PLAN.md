@@ -269,7 +269,7 @@ All five items make device-resident mode ON where it was OFF before; every new p
 | Reconstruction | MUSCL (GG, WLS), Venkatakrishnan, BJ, Venkat-Wang, van Albada, none | device-resident | |
 | Reconstruction | LEAST_SQUARES (unweighted) gradients | device (stage) / resident OFF | resident needs GG or WLS |
 | Reconstruction | SHARP_EDGES, WALL_DISTANCE limiters | device-resident (4.6-Limiters, merged 2026-11-27: G1 strict invwedge_ausm SHARP_EDGES + super_cat WALL_DISTANCE bitwise, A/B Limiter non-bitwise=0, 8-case regressions bitwise; noise floor pending) | geometric factor host-evaluated (CLimiterDetails) and uploaded once; dynamic grid -> host |
-| Reconstruction | periodic least squares / periodic limiter (BJ, Venkatakrishnan, ...) | host fallback | |
+| Reconstruction | periodic least squares / periodic limiter (BJ, Venkatakrishnan, Venkatakrishnan-Wang) | device-resident (4.6-PeriodicLim + limValid fix, merged 2026-11-28: G1 strict invper_lim + BJ/WANG bitwise, limoff controls bitwise, A/B + poison PASS, regress 13/13, NF 1.22/0.49) | `SU2_KOKKOS_NEMO_PERIODIC_LIM=0` = host limiter control |
 | Viscous | laminar NS (CAvgGradCorrected_NEMO) | device-resident | |
 | Viscous | turbulence (SA/SST), wall functions | host fallback | eddy viscosity from the host turbulence solver |
 | Source | chemistry + V-T | device-resident | |
@@ -296,6 +296,7 @@ All five items make device-resident mode ON where it was OFF before; every new p
 | Time | CFL_ADAPT | device-resident | batch A (no species solver) |
 | Time | multigrid (MGLEVEL > 0) | fine + coarse levels device-resident (step 2, `SU2_KOKKOS_NEMO_MG_DEVICE` default ON) | step 1 validated 2026-11-26 (G1 strict invwedge_mg bitwise + variants + viscous + poison + regressions + noise floor 0.71/1.00). Step 2 validated 2026-11-26 (same suite, coarse levels ON: `MG level 1|2 device-resident state: ON`, `MG device transfers=66`; control MG_DEVICE=0 bitwise via step-1 path; viscous super_cat coarse OFF; poison bitwise; noise floor 1.12/1.00; regressions 6/6 bitwise) — merged into su2kokkos 85e6f71 |
 | Time | dynamic grid / mesh motion (GCL): per-iter metric re-upload, grid-velocity dt/eigenvalue, dual-time GCL (1st/2nd order), inviscid + viscous, device-resident | device (6b.a, merged 2026-11-26) | MG / periodic / adjoint + dynamic grid stay host; wind gust host |
+| Output | boundary sync for forces / heat flux (zero-copy 2(a)) | device: only force/analyze marker rows downloaded (2(a)-bndsync, merged 2026-11-28: _bnd/_bndall bitwise, HIST identical, regress 13/13; boundary DtoH 1.80e5 vs 2.39e5 B axi_visccone) | `SU2_KOKKOS_NEMO_BND_ALL=1` = all markers; 2(b) device symmetry correction default: Dev (review 46), not yet validated |
 | Other | MPI (device halo exchange host-staged or GPU-aware) | device-resident | |
 | Other | MARKER_ANALYZE, inverse design, verification solutions, adjoint (cont./discrete), Newton-Krylov | host fallback | |
 | Other | mixed-precision linear solver | host fallback | |
