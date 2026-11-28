@@ -7,7 +7,8 @@
 - [ ] 4.4 Device schemes: Roe, MSW, LAX, AUSM+-up2
 - [ ] 4.5 BCs: subsonic inlet, Smoluchowski–Maxwell slip, catalytic heat-flux wall
 - [~] 4.6 Solver options: ILU(n>0) done (device-resident), LU-SGS merged, MG levels merged, periodic markers MERGED (b8b11be), periodic+NS MERGED (review 39), **periodic+DT + periodic+AUSMM MERGED into su2kokkos a69acea (review 40 — do NOT re-validate)**, periodic+Lim: limfix queue ALL GREEN (round 228, strict a79ba65db2: off/pervenkoff/r1/ab/regress-13 PASS bitwise; hostlim PASS bitwise in verify mode — queue EXPECT fixed r228); deforming grids pending
-- [~] 2(a) zc2a bndsync: queue ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; ledger: boundary Primitive DtoH axi_visccone 1.800e+05 B (_bnd) vs 2.393e+05 B (_bndall); invwedge_lax 5.256e+04 vs 1.049e+05 B; regress 13/13 PASS 381s)
+- [x] 2(a) zc2a bndsync: MERGED into su2kokkos acd29c6 (review 46, 2026-11-28). Queue was ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; regress 13/13 PASS)
+- [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -97,3 +98,17 @@ READY FOR REVIEW: MERGE: 4.6-PeriodicLim + limValid fix + zc2a-bndsync — limfi
   created, build-sym-r1 START at 12:51 (code dd74485e70). Next: poll QUEUE_STATUS.txt each round; on finish do
   review-46 step 1 (INDEX rows + paste the two ledger lines) and step 3 (invwedge_roe _hostlim rerun must print
   'stage limiter (VENKATAKRISHNAN): host'); all green -> step 4 MERGE request.
+
+- 2026-11-28 ~13:35 round 230 (this session): zc2b-devsym QUEUE ALL GREEN (code dd74485e70, strict + serial builds
+  rc=0): g1-sym 4/4 bitwise (invwedge_ausm, axi_visccone, super_cat, supin_visc; max|dres|=0); g1-symgg GREEN_GAUSS
+  bitwise; ab-sym STAGE_VERIFY 2/2 bitwise; g1-symoff (DEVICE_SYM=0 control) bitwise; g1-sym-regress 19/19 bitwise (522s);
+  nf-sym: invwedge_ausm ratio 1.00/1.51, super_cat 0.39/0.73, invwedge_mg 0.99/1.00 — all PASS.
+  LEDGER (steady it9, invwedge_ausm): _sym (device) HtoD 0.000e+00 B, DtoH 5.296e+04 B | _symoff (host) HtoD 8.856e+04 B,
+  DtoH 1.415e+05 B — devsym removes the per-iteration Gradient HtoD+DtoH (8.856e+04 B) and DtoH drops 1.415e+05 -> 5.296e+04 B.
+  HOSTLIM RERUN (review-46 gap): invwedge_roe _hostlim (SU2_KOKKOS_NEMO_HOST=lim) PASS bitwise, YES log now prints
+  'stage limiter (VENKATAKRISHNAN): host (SU2_KOKKOS_NEMO_HOST)' + 'stage upwind (ROE + MUSCL): device' (r1's env-drop
+  was my launch env, not check.sh: MESH_DIR/RUN_DIR were unset; check.sh line 134 passes the env through fine).
+  INDEX.md: 11 rows added (10 queue steps + hostlim-r2). Logs committed below. Next: none (MERGE requested).
+  Madan-optional: GPU timing g7-sym-v100-r1 (devsym vs _symoff, V100) still open.
+
+READY FOR REVIEW: MERGE: zc2b-devsym — device-symmetry-gradient-correction default (zero-copy 2(b)): strict dd74485e70 g1 4/4 + GREEN_GAUSS + A/B stage-verify + DEVICE_SYM=0 control + 19-case regress all bitwise; NF ratios 1.51/0.73/1.00 PASS; ledger steady it9 DtoH 5.296e+04 B (_sym) vs 1.415e+05 B (_symoff), HtoD 0 vs 8.856e+04 B; hostlim rerun PASS bitwise (host-limiter + device-upwind path exercised); all 11 logs + INDEX rows committed

@@ -1,0 +1,23 @@
+2026-11-28T12:51:09-05:00 START build-sym-r1 (code dd74485e70)
+2026-11-28T12:51:26-05:00 END   build-sym-r1 rc=0 wall=17s :: BUILD rc=0 (build-kokkos-strict, code dd74485e70) 
+2026-11-28T12:51:26-05:00 START build-sym-serial-r1 (code dd74485e70)
+2026-11-28T12:51:42-05:00 END   build-sym-serial-r1 rc=0 wall=16s :: BUILD rc=0 (build-kokkos-serial, code dd74485e70) 
+2026-11-28T12:51:42-05:00 START g1-sym-r1 (code dd74485e70)
+2026-11-28T12:54:08-05:00 END   g1-sym-r1 rc=0 wall=146s :: OVERALL: PASS 
+2026-11-28T12:54:08-05:00 START g1-symgg-r1 (code dd74485e70)
+2026-11-28T12:54:45-05:00 END   g1-symgg-r1 rc=0 wall=37s :: OVERALL: PASS 
+2026-11-28T12:54:45-05:00 START ab-sym-r1 (code dd74485e70)
+2026-11-28T12:56:38-05:00 END   ab-sym-r1 rc=0 wall=113s :: OVERALL: PASS 
+2026-11-28T12:56:38-05:00 START g1-symoff-r1 (code dd74485e70)
+2026-11-28T12:57:11-05:00 END   g1-symoff-r1 rc=0 wall=33s :: OVERALL: PASS 
+2026-11-28T12:57:11-05:00 START ledger-sym-r1 (code dd74485e70)
+2026-11-28T12:57:11-05:00 END   ledger-sym-r1 rc=0 wall=0s :: <no summary line; see log>
+2026-11-28T12:57:11-05:00 START g1-sym-regress-r1 (code dd74485e70)
+2026-11-28T13:05:53-05:00 END   g1-sym-regress-r1 rc=0 wall=522s :: OVERALL: PASS 
+2026-11-28T13:05:53-05:00 START nf-sym-invwedge_ausm-r1 (code dd74485e70)
+2026-11-28T13:10:29-05:00 END   nf-sym-invwedge_ausm-r1 rc=0 wall=276s :: NOISEFLOOR OVERALL: PASS 
+2026-11-28T13:10:29-05:00 START nf-sym-super_cat-r1 (code dd74485e70)
+2026-11-28T13:15:36-05:00 END   nf-sym-super_cat-r1 rc=0 wall=307s :: NOISEFLOOR OVERALL: PASS 
+2026-11-28T13:15:36-05:00 START nf-sym-invwedge_mg-r1 (code dd74485e70)
+2026-11-28T13:32:41-05:00 END   nf-sym-invwedge_mg-r1 rc=0 wall=1025s :: NOISEFLOOR OVERALL: PASS 
+2026-11-28T13:32:41-05:00 QUEUE FINISHED
