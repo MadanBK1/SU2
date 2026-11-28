@@ -46,3 +46,14 @@
 - 2026-11-28T15:29:44-05:00 [loop] round 231 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_150548_231.log
 
 - 2026-11-28T15:41:19-05:00 [loop] round 232 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_153004_232.log
+
+- 2026-11-28T15:52:58-05:00 [loop] round 233 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_154139_233.log
+
+- 2026-11-28 round 234 (this session): loop_pre_round.sh OK; g7_all.sh launch (pid 121) — GPU ABSENT re-confirmed
+  (nvidia-smi fails, no /dev/nvidia*) -> G7 queue BLOCKED again (r190/191/192/231/232; needs GPU-attached sandbox or Madan V100 shell).
+  Bounded chunk (item 4.9): NEMO_KOKKOS_PORT_PLAN.md matrix accuracy —
+  (a) row 271 periodic-limiter note stale "merge requested (review 39)" -> "MERGED into su2kokkos acd29c6 (review 46)";
+  (b) added missing row: symmetry/Euler-wall gradient correction device-resident DEFAULT (zc2b, SU2_KOKKOS_NEMO_DEVICE_SYM=0 control,
+  queue green r230, MERGED 47b0020 review 47).
+  No code change (doc only; G1-G6 gates n/a).
+  Next: G7 retry only when GPU attached; 4.7 needs reviewer HEAVY (SA/SST); 4.8 needs GPU timings (g7_all.sh).

@@ -268,7 +268,8 @@ All five items make device-resident mode ON where it was OFF before; every new p
 | Convection | other upwind / centered (JST) | host fallback | not ported |
 | Reconstruction | MUSCL (GG, WLS), Venkatakrishnan, BJ, Venkat-Wang, van Albada, none | device-resident | |
 | Reconstruction | LEAST_SQUARES (unweighted) gradients | device (stage) / resident OFF | resident needs GG or WLS |
-| Reconstruction | periodic limiter (BJ / Venkat / Venkat-Wang) | device-resident | 4.6-PeriodicLim (invper_lim: G1 strict bitwise + variants + A/B + poison + noise floor, 2026-11-27); limoff host control pending reviewer decision; merge requested (review 39) |
+| Reconstruction | periodic limiter (BJ / Venkat / Venkat-Wang) | device-resident | 4.6-PeriodicLim (invper_lim: G1 strict bitwise + variants + A/B + poison + noise floor, 2026-11-27); MERGED into su2kokkos acd29c6 (review 46) |
+| Reconstruction | symmetry / Euler-wall gradient correction | device-resident (default) | zc2b-devsym: `DeviceSymmetryEnabled` default ON (KernelSymmetry, statement-identical to CPU `correctGradient`; removes per-iteration symmetry-row staging); control `SU2_KOKKOS_NEMO_DEVICE_SYM=0`; queue all green round 230 (g1-sym 4/4 bitwise, ab-sym 2/2, symoff control bitwise, regress 19/19, NF 1.51/0.73/1.00); MERGED into su2kokkos 47b0020 (review 47) |
 | Reconstruction | other limiters, periodic weighted LS (PERIODIC_PRIM_LS) | host fallback | not ported (next reviewer heavy item) |
 | Viscous | laminar NS (CAvgGradCorrected_NEMO) | device-resident | |
 | Viscous | turbulence (SA/SST), wall functions | host fallback | eddy viscosity from the host turbulence solver |
