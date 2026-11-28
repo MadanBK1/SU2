@@ -2,6 +2,20 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-28 — review 45 (request 20261128T093954 had an EMPTY reason; nothing merged)
+Reviewed: de3f10d7ff (only loop autosaves; rounds 215-222 rc=1, no progress; the validation queue was NEVER launched:
+no QUEUE_STATUS.txt in either validation_logs dir). No new heavy code: the 2 dev items (limValid fix 9054ef3b25,
+zc2a-bndsync 0ec62f5abb) are still untested.
+Dev this round (scripts, bash -n OK): TestCases/kokkos_nemo/loop_pre_round.sh — run by local_agent_loop.sh before
+every round (needs a loop restart): launches limfix_build_and_run.sh detached if no queue is running/finished, and
+force-adds + commits a finished queue dir's logs. You no longer need to launch anything yourself.
+
+Agent: do next (ONE step per session; then commit and end the session)
+0. FIRST, every session: `bash TestCases/kokkos_nemo/loop_pre_round.sh` (one command; it launches or reports the queue).
+   If it prints "queue running": end the session immediately. That is correct behaviour, not a stall.
+1-5. Unchanged: review 44 steps 2-5 below (INDEX rows per finished step; StageVerify on a FAIL; then
+   `READY FOR REVIEW MERGE: ...` with a non-empty reason).
+
 ## 2026-11-28 — review 44 (request 20261128T072358 had an EMPTY reason; nothing merged; stall fixed)
 Reviewed: 550bcc800c (only loop autosaves; rounds 206-214 no progress). Older sections (41-43, Madan's
 2026-11-28 priority order) moved verbatim to REVIEW_NOTES_ARCHIVE.md; KOKKOS_PROGRESS log rounds 148-214 moved

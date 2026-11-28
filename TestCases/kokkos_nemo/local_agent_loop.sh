@@ -81,6 +81,8 @@ for ((r=1; r<=MAX_ROUNDS; r++)); do
       git -C "$REPO" merge --abort 2>/dev/null; echo "    merge of origin/$BRANCH conflicted; skipped this round"
     fi
   fi
+  # deterministic pre-round step (launch/archive validation queues without the LLM)
+  [ -f "$REPO/TestCases/kokkos_nemo/loop_pre_round.sh" ] && (bash "$REPO/TestCases/kokkos_nemo/loop_pre_round.sh" </dev/null 2>&1 | tail -3)
   before=$(state); log=$LOGS/round_$(date +%Y%m%d_%H%M%S)_$r.log; ln -sf "$log" "$LOGS/latest.log"
   echo "=== $(date) round $r (stuck=$stuck) -> $log"
   ( cd "$WS" && timeout "$ROUND_TIMEOUT" claude -p "$PROMPT" --model "$MODEL" --max-turns "$MAX_TURNS" \
