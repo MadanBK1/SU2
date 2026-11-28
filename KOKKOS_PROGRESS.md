@@ -71,3 +71,11 @@
   gcc-toolset-12; logs validation_logs/2026-11-28_zc2a-bndp/build-bndp-{strict,serial}-r1.log + 2 INDEX rows.
   Next: step 2 G1 — BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_bndp check.sh invwedge_ausm invwedge_lax;
   RUN_TAG=_bndp check.sh axi_visccone; RUN_TAG=_bndfull SU2_KOKKOS_NEMO_BND_FULLROW=1 check.sh invwedge_ausm. Then steps 3-6 (ledger, regress+NF, MERGE).
+
+- 2026-11-28 round 239 (this session): review 48 zc2a-bndp, HEAD 5968d1e627 (builds done r238).
+  loop_pre_round.sh rc=0 (g7_all.sh pid 121; GPU absent -> same r231-234 pattern).
+  Created TestCases/kokkos_nemo/bndp_queue.sh (resumable, .done markers; steps = review-48 queue:
+  g1-bndp-r1, g1-bndp-visc-r1, g1-bndfull-r1, ledger-bndp/bndfull-r1, g1-bndp-regress-r1 (19 cases), nf-bndp-invwedge_ausm-r1).
+  Queue launched in background; per-step results land in validation_logs/2026-11-28_zc2a-bndp/QUEUE_STATUS.txt.
+  Next: read QUEUE_STATUS.txt; if G1 (steps 2-3) all PASS bitwise -> ledger bytes to this file, then regress+NF, then MERGE request.
+  If any FAIL -> rerun step with SU2_KOKKOS_STAGE_VERIFY=1, paste <=20 StageCompare lines; EXPECT mismatch = fix EXPECT myself.
