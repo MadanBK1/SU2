@@ -79,3 +79,13 @@
   Queue launched in background; per-step results land in validation_logs/2026-11-28_zc2a-bndp/QUEUE_STATUS.txt.
   Next: read QUEUE_STATUS.txt; if G1 (steps 2-3) all PASS bitwise -> ledger bytes to this file, then regress+NF, then MERGE request.
   If any FAIL -> rerun step with SU2_KOKKOS_STAGE_VERIFY=1, paste <=20 StageCompare lines; EXPECT mismatch = fix EXPECT myself.
+
+- 2026-11-28T18:33:33-05:00 [loop] round 239 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_175558_239.log
+
+- 2026-11-28 r240 (review-48 zc2a-bndp): bndp_queue FINISHED, ALL PASS (code 5968d1e627).
+  G1 strict bitwise: invwedge_ausm+lax _bndp PASS (71s); axi_visccone _bndp PASS (38s, full rows); invwedge_ausm _bndfull control PASS (37s).
+  Regress 19/19 bitwise PASS (516s); NF invwedge_ausm PASS ratio 1.00 (it11) / 1.51 (it100).
+  Ledger steady iter 9 (invwedge_ausm, strict): bndp  DtoH 1.175e+04 B — boundary sync 1.134e+04 B;
+  bndfull (FULLROW=1)  DtoH 5.296e+04 B — boundary sync 5.256e+04 B. (5.256e4 -> 1.134e4 = 4.6x smaller)
+  Gate logs + QUEUE_STATUS committed under validation_logs/2026-11-28_zc2a-bndp/ (INDEX rows already in). G7-all queue building in background (resumable).
+READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _bndp, axi_visccone _bndp, _bndfull control), regress 19/19 bitwise, NF ratio 1.00/1.51; ledger steady-iter boundary DtoH 5.256e4 -> 1.134e4 B (bndp vs bndfull)

@@ -1,0 +1,15 @@
+2026-11-28T18:08:08-05:00 START g1-bndp-r1 (code 5968d1e627)
+2026-11-28T18:09:19-05:00 END   g1-bndp-r1 rc=0 wall=71s ::   invwedge_ausm_bndp: PASS   invwedge_lax_bndp: PASS OVERALL: PASS 
+2026-11-28T18:09:19-05:00 START g1-bndp-visc-r1 (code 5968d1e627)
+2026-11-28T18:09:57-05:00 END   g1-bndp-visc-r1 rc=0 wall=38s ::   axi_visccone_bndp: PASS OVERALL: PASS 
+2026-11-28T18:09:57-05:00 START g1-bndfull-r1 (code 5968d1e627)
+2026-11-28T18:10:34-05:00 END   g1-bndfull-r1 rc=0 wall=37s ::   invwedge_ausm_bndfull: PASS OVERALL: PASS 
+2026-11-28T18:10:34-05:00 START ledger-bndp-r1 (code 5968d1e627)
+2026-11-28T18:11:08-05:00 END   ledger-bndp-r1 rc=0 wall=34s ::   invwedge_ausm_bndpledger: PASS OVERALL: PASS 
+2026-11-28T18:11:08-05:00 START ledger-bndfull-r1 (code 5968d1e627)
+2026-11-28T18:11:42-05:00 END   ledger-bndfull-r1 rc=0 wall=34s ::   invwedge_ausm_bndfullledger: PASS OVERALL: PASS 
+2026-11-28T18:11:42-05:00 START g1-bndp-regress-r1 (code 5968d1e627)
+2026-11-28T18:20:18-05:00 END   g1-bndp-regress-r1 rc=0 wall=516s ::   smol_maxwell_bndp: PASS   partial_cat_bndp: PASS OVERALL: PASS 
+2026-11-28T18:20:18-05:00 START nf-bndp-invwedge_ausm-r1 (code 5968d1e627)
+2026-11-28T18:24:50-05:00 END   nf-bndp-invwedge_ausm-r1 rc=0 wall=272s :: invwedge_ausm ITER 11: field |YES-NO| = 8.051e-02, CPU strict-vs-prod |NO-NO| = 8.051e-02 (ratio 1.00, K 10); history 4.73e-02 vs 3.88e-02: PASS invwedge_ausm ITER 100: field |YES-NO| = 3.235e-01, CPU strict-vs-prod |NO-NO| = 2.141e-01 (ratio 1.51, K 10); history 1.20e-01 vs 3.88e-02: PASS NOISEFLOOR OVERALL: PASS 
+2026-11-28T18:24:50-05:00 bndp_queue finished

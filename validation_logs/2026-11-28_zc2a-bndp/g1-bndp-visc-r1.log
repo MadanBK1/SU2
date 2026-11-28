@@ -1,0 +1,12 @@
+axi_visccone NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=18.66s
+axi_visccone YES exit=0 wall=19.50s
+  residual row NO : [-5.2152390e+00 -5.7393730e+00 -2.0560910e+01 -2.0517094e+01
+ -2.0406632e+01  1.2627790e+00 -3.2054840e+00 -1.5695000e-02
+  9.3205000e-02  3.2641000e+04]
+  residual row YES: [-5.2152390e+00 -5.7393730e+00 -2.0560910e+01 -2.0517094e+01
+ -2.0406632e+01  1.2627790e+00 -3.2054840e+00 -1.5695000e-02
+  9.3205000e-02  3.2641000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  axi_visccone_bndp: PASS
+OVERALL: PASS
