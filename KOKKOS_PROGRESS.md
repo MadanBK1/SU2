@@ -89,3 +89,11 @@ LOOP HINT: 2026-11-28 review 45 (reviewer): the validation queue was never launc
   validation_logs/INDEX.md, limfix_queue.sh) are STAGED — loop autosave commits them (pattern of rounds 222-227).
 
 READY FOR REVIEW: MERGE: 4.6-PeriodicLim + limValid fix + zc2a-bndsync — limfix queue all-PASS bitwise (hostlim PASS in verify mode, queue EXPECT fixed) + bndsync g1-bnd/_bndall bitwise, HIST 4/4 IDENTICAL, regress 13/13 both dirs (strict a79ba65db2 / cf5529207b; logs + INDEX rows committed)
+
+- 2026-11-28 ~12:51 round 229 (this session): review 46 MERGED (4.6-PeriodicLim + limValid + 2(a)-bndsync ->
+  su2kokkos acd29c6). New dev code at HEAD dd74485e70: zero-copy 2(b) devsym (device symmetry correction DEFAULT).
+  loop_pre_round.sh launched sym_queue.sh (pid 109) but the setsid child DIED with the sandbox teardown (same as r227);
+  relaunched via harness run_in_background (task bs83istbq) — PERSISTS. Queue dir validation_logs/2026-11-28_zc2b-devsym/
+  created, build-sym-r1 START at 12:51 (code dd74485e70). Next: poll QUEUE_STATUS.txt each round; on finish do
+  review-46 step 1 (INDEX rows + paste the two ledger lines) and step 3 (invwedge_roe _hostlim rerun must print
+  'stage limiter (VENKATAKRISHNAN): host'); all green -> step 4 MERGE request.
