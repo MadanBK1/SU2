@@ -22,7 +22,9 @@ step() {
   [ -e "$OUT/.$name.done" ] && return 0
   echo "$(date -Is) START $name (code $sha)" >> "$ST"
   local t0=$(date +%s)
-  timeout "$to" "$@" > "$OUT/$name.log" 2>&1
+  # 'bld'/'hist'/'ledger' are shell functions (not on PATH); timeout can only exec
+  # real binaries. Run the command in a child bash (functions inherited via export -f).
+  timeout "$to" bash -c 'eval "$@"' bash "$@" > "$OUT/$name.log" 2>&1
   local rc=$?
   local summ
   summ=$(grep -E "OVERALL|expected stage line missing|BUILD rc|HIST" "$OUT/$name.log" | tail -3 | tr '\n' ' ')
@@ -63,6 +65,10 @@ ledger() {  # B4: steady-iteration ledger of the device runs
     echo "== $c$tag"; grep -E "KOKKOS_NEMO_LEDGER.*(steady iteration|oundary)|marker points" "$RUN_DIR/chk_${c}${tag}_YES/log.txt" | head -20
   done; done
 }
+
+# Export the shell functions (and vars they read) so step()'s child bash can call them.
+export sha SU2 OUT ST STRICT
+export -f bld hist ledger
 
 step build-bnd-r1        3600 bld build-kokkos-strict
 step build-bnd-serial-r1 3600 bld build-kokkos-serial
