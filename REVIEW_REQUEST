@@ -1,3 +1,3 @@
-id: 20261128T134607-28ddce1fc0
-head: 28ddce1fc0283769211dc5fb1c25d2a425023800
-reason: READY FOR REVIEW: MERGE: zc2b-devsym — device-symmetry-gradient-correction default (zero-copy 2(b)): strict dd74485e70 g1 4/4 + GREEN_GAUSS + A/B stage-verify + DEVICE_SYM=0 control + 19-case regress all bitwise; NF ratios 1.51/0.73/1.00 PASS; ledger steady it9 DtoH 5.296e+04 B (_sym) vs 1.415e+05 B (_symoff), HtoD 0 vs 8.856e+04 B; hostlim rerun PASS bitwise (host-limiter + device-upwind path exercised); all 11 logs + INDEX rows committed
+id: 20261128T164348-ceafd07e83
+head: ceafd07e83c03ba011dcda27a4996a6efe4d6a2d
+reason: 
