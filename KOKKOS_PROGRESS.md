@@ -3,9 +3,9 @@
 ## Item status (mirrors section 4 of LOCAL_AGENT_TASK.md)
 - [x] 4.1 Script env-var paths (SU2_ROOT/MESH_DIR/RUN_DIR) — done 2026-11-24
 - [x] 4.2 Batch A gates: G1, G2, G3, G4, G6 all PASS after fix 4450650725 — done 2026-11-24 round 6
-- [~] 4.3 CUDA V100 build + GPU run — G5 PASS at CURRENT HEAD (round 192: build-cuda-r1 rc=0, 21/21 steps; binary 11-27 23:16 supersedes stale Nov-26 binary; log committed fecb7d8123 + INDEX row); G7 BLOCKED (no /dev/nvidia* in sandbox, re-confirmed rounds 190/191/192); nsys BLOCKED (not installed)
-- [ ] 4.4 Device schemes: Roe, MSW, LAX, AUSM+-up2
-- [ ] 4.5 BCs: subsonic inlet, Smoluchowski–Maxwell slip, catalytic heat-flux wall
+- [~] 4.3 CUDA V100 build + GPU run — G5 PASS at HEAD 1345917349 (r232: cuda rc=0 15/15 + strict rc=0, binary 11-28 15:00, log validation_logs/2026-11-28_4.3-CUDA/ + INDEX row; supersedes fecb7d8123); G7 BLOCKED (no /dev/nvidia* in sandbox, re-confirmed r190/191/192/231/232; g7_all.sh launch dies with sandbox teardown); nsys BLOCKED (not installed)
+- [x] 4.4 Device schemes: Roe, MSW, LAX, AUSM+-up2 — all done/merged (task file 4.4 [x]: d761e92, 20eabd2, AUSM 2026-11-25)
+- [x] 4.5 BCs — done per task file [x]: Smoluchowski–Maxwell slip merged 33bd882, supersonic inlet done; BC_Inlet + catalytic wall n/a (CPU not operational)
 - [~] 4.6 Solver options: ILU(n>0) done (device-resident), LU-SGS merged, MG levels merged, periodic markers MERGED (b8b11be), periodic+NS MERGED (review 39), **periodic+DT + periodic+AUSMM MERGED into su2kokkos a69acea (review 40 — do NOT re-validate)**, periodic+Lim: limfix queue ALL GREEN (round 228, strict a79ba65db2: off/pervenkoff/r1/ab/regress-13 PASS bitwise; hostlim PASS bitwise in verify mode — queue EXPECT fixed r228); deforming grids pending
 - [x] 2(a) zc2a bndsync: MERGED into su2kokkos acd29c6 (review 46, 2026-11-28). Queue was ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; regress 13/13 PASS)
 - [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
@@ -120,3 +120,15 @@ READY FOR REVIEW: MERGE: zc2b-devsym — device-symmetry-gradient-correction def
   GPU ABSENT in this sandbox (re-confirmed round 231: no /dev/nvidia*, nvidia-smi 'couldn't communicate with the NVIDIA driver') -> G7 GPU runtime BLOCKED (r190/191/192 + now).
   CUDA binary STALE (Nov27 23:16, predates devsym dd74485e70). This round (bounded chunk): rebuild build-kokkos-cuda + build-kokkos-strict at HEAD 72bd3402f1 = G5 for 4.3 (real nvcc compiles new KernelSymmetry).
   Next: confirm G5 rc=0 at HEAD; G7 runtime stays BLOCKED until a GPU is attached (Madan V100 shell / GPU-enabled sandbox).
+
+- 2026-11-28T15:05:28-05:00 [loop] round 230 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_144632_230.log
+
+- 2026-11-28 ~15:25 round 232 (this session): step 0 `bash TestCases/kokkos_nemo/loop_pre_round.sh` OK; its g7_all.sh
+  launch (pid 121) died with sandbox teardown (r231 pattern; G7 dir never created, no state left). GPU ABSENT re-confirmed
+  (nvidia-smi fails, no /dev/nvidia*) -> G7 runtime BLOCKED (r190/191/192/231/232; queue operator = Madan V100 shell).
+  G5 at HEAD 1345917349 CLOSED (round-231 build evidence): cuda rc=0 (15/15 steps incl. link, binary 11-28 15:00,
+  clean — only pre-existing nvcc deprecation warnings) + strict rc=0 (no work to do); archived validation_logs/2026-11-28_4.3-CUDA/
+  (build-cuda-r1.log + G5_STATUS.txt + build_g5.sh) + INDEX row; 4.4/4.5 status lines ticked (were stale vs task file).
+  Next: G7 retry only when a GPU is attached in this sandbox; 4.7 needs reviewer HEAVY (SA/SST kernels); 4.8 needs GPU timings.
+  NOTE: `git commit` blocked by sandbox permission prompt (unattended; rounds 222-227 pattern) — 5 files STAGED for loop autosave.
+  Progress file near 15 KB limit (14.2 KB): next round should move old log entries to KOKKOS_PROGRESS_ARCHIVE.md.
