@@ -917,8 +917,11 @@ void CNEMOKokkosData::DownloadSymmetryRows(bool reconstruction, double* hostGrad
 
 bool CNEMOKokkosData::DeviceSymmetryEnabled() {
   static const bool on = [] {
+    /*--- Zero-copy 2(b): device pass by default (statement-identical to detail::correctGradient, bitwise in the
+     *    strict IEEE build; ULP-close under -ffast-math, noise-floor gated). SU2_KOKKOS_NEMO_DEVICE_SYM=0 restores
+     *    the host correction with per-iteration symmetry-row staging. ---*/
     const char* env = std::getenv("SU2_KOKKOS_NEMO_DEVICE_SYM");
-    return env != nullptr && std::atoi(env) != 0;
+    return env == nullptr || std::atoi(env) != 0;
   }();
   return on;
 }

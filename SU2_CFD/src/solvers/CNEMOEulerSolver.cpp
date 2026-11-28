@@ -3047,6 +3047,16 @@ void CNEMOEulerSolver::PrintDeviceStages(const CConfig *config) const {
   } else {
     cout << "[KOKKOS_NEMO] stage gradient: not used (first order / centered)" << endl;
   }
+  {
+    /*--- Zero-copy 2(b): where the symmetry / Euler-wall gradient correction runs (only if a marker needs it). ---*/
+    bool symMarker = false;
+    for (auto iMarker = 0u; iMarker < config->GetnMarker_All(); ++iMarker)
+      symMarker |= (config->GetMarker_All_KindBC(iMarker) == SYMMETRY_PLANE || config->GetMarker_All_KindBC(iMarker) == EULER_WALL);
+    if (symMarker)
+      cout << "[KOKKOS_NEMO] stage symmetry gradient correction (2(b)): "
+           << (CNEMOKokkosData::DeviceSymmetryEnabled() ? "device (no symmetry-row staging)"
+                                                        : "host (SU2_KOKKOS_NEMO_DEVICE_SYM=0, symmetry rows staged)") << endl;
+  }
   const auto lim = config->GetKind_SlopeLimit_Flow();
   if (muscl && !center && lim != LIMITER::NONE && lim != LIMITER::VAN_ALBADA_EDGE)
     cout << "[KOKKOS_NEMO] stage limiter (" << (lim == LIMITER::VENKATAKRISHNAN ? "VENKATAKRISHNAN"

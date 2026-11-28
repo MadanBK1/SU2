@@ -321,10 +321,10 @@ class CNEMOKokkosData {
                        double* hostGrad);
 
   /*!
-   * \brief Symmetry-plane / Euler-wall gradient correction placement. Default: host (the CPU
-   *        correctGradientsSymmetry itself, after the download, then UploadSymmetryRows): its fast-math
-   *        realisation is vectorisation-dependent, so a device copy is only ULP-close. SU2_KOKKOS_NEMO_DEVICE_SYM=1
-   *        runs the device pass instead (kept for GPU builds / Step 10).
+   * \brief Symmetry-plane / Euler-wall gradient correction placement. Default (zero-copy 2(b)): device pass
+   *        (KernelSymmetry, statement-identical to detail::correctGradient: bitwise in the strict IEEE build,
+   *        ULP-close under -ffast-math where GCC vectorises the CPU template). SU2_KOKKOS_NEMO_DEVICE_SYM=0: the
+   *        CPU correctGradientsSymmetry on the host with Download/UploadSymmetryRows staging every iteration.
    */
   static bool DeviceSymmetryEnabled();
   bool HasSymmetryPoints() const { return !h_symPoints.empty(); }
