@@ -1,3 +1,3 @@
-id: 20261128T114847-f7ea718268
-head: f7ea718268a1ec53dde2e169c496663f5269f3ef
-reason: READY FOR REVIEW: MERGE: 4.6-PeriodicLim + limValid fix + zc2a-bndsync — limfix queue all-PASS bitwise (hostlim PASS in verify mode, queue EXPECT fixed) + bndsync g1-bnd/_bndall bitwise, HIST 4/4 IDENTICAL, regress 13/13 both dirs (strict a79ba65db2 / cf5529207b; logs + INDEX rows committed)
+id: 20261128T134607-28ddce1fc0
+head: 28ddce1fc0283769211dc5fb1c25d2a425023800
+reason: READY FOR REVIEW: MERGE: zc2b-devsym — device-symmetry-gradient-correction default (zero-copy 2(b)): strict dd74485e70 g1 4/4 + GREEN_GAUSS + A/B stage-verify + DEVICE_SYM=0 control + 19-case regress all bitwise; NF ratios 1.51/0.73/1.00 PASS; ledger steady it9 DtoH 5.296e+04 B (_sym) vs 1.415e+05 B (_symoff), HtoD 0 vs 8.856e+04 B; hostlim rerun PASS bitwise (host-limiter + device-upwind path exercised); all 11 logs + INDEX rows committed
