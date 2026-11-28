@@ -302,6 +302,9 @@ class CNEMOKokkosData {
     secDeviceValid = false;
     consDeviceValid = false;
     transportDeviceValid = false;
+    /*--- 4.6-PeriodicLim fix: gradient / limiter computed from the old Primitive are stale as well (host Cons2Prim
+     *    path); the device stages set them again, the host stages are re-uploaded by the upwind stage. ---*/
+    gradPrimValid = gradRecValid = limValid = false;
   }
   /*! \brief HtoD of the host Primitive only (no secondaries), marks it valid. */
   void UploadPrimitiveOnly();
@@ -338,7 +341,13 @@ class CNEMOKokkosData {
    * \param[in] epsVenkat - eps2 (BJ/Venkat), or K (Venkat-Wang).
    */
   void ComputeLimiter(int kind, double umusclKappa, double epsVenkat, double* hostLim, double* hostMax,
-                      double* hostMin);
+                      double* hostMin, bool periodic = false);
+  /*!
+   * \brief 4.6-PeriodicLim: computeLimiters_impl "if (periodic)" initialisation, fieldMax = fieldMin = field for all
+   *        nPoint rows (device), before the host PERIODIC_LIM_PRIM_1 comms on staged rows. ComputeLimiter(periodic=true)
+   *        then skips its per-point initialisation, as the CPU main loop does.
+   */
+  void LimiterPeriodicInit();
   /*!
    * \brief 4.6-Limiters: per-point geometric factor of SHARP_EDGES / WALL_DISTANCE (CLimiterDetails::geometricFactor,
    *        evaluated on the host from the geometry distances, uploaded once: static mesh). Used by ComputeLimiter
@@ -526,6 +535,12 @@ class CNEMOKokkosData {
   void UploadTransport();
   /*! \brief Points of the viscous-wall markers whose gradient / transport rows Friction_Forces reads (resident). */
   void SetViscousWallMarkers(const std::vector<int>& markers);
+  /*! \brief Restrict the BOUNDARY-sync points to the markers the host force / traction / analyze routines read
+   *         (zero-copy steady state 2(a) step 1). Call after EnableResident. */
+  void SetForceMarkers(const std::vector<int>& markers);
+  /*! \brief Number of BOUNDARY-sync points (after SetForceMarkers) and of all marker-vertex points. */
+  size_t NumBoundarySyncPoints() const { return h_bndPoints.size(); }
+  size_t NumBoundaryPointsAll() const { return nBndPointsAll ? nBndPointsAll : h_bndPoints.size(); }
   /*! \brief The AUSM+M sensor on the device is stale (set false by SetPrimVar, true when uploaded). */
   bool SensorOnDevice() const { return sensorValid; }
   /*! \brief Copy of the host Non_Physical / Non_Physical_Counter (A/B snapshot), and restore. */
@@ -676,6 +691,9 @@ class CNEMOKokkosData {
                                   SOLUTION_OLD,     /*!< 4.6-Periodic: Solution_Old (PERIODIC_IMPLICIT), periodic rows only */
                                   LAMBDA,           /*!< 4.6-Periodic: Lambda (PERIODIC_MAX_EIG), no residency group */
                                   DELTA_TIME,       /*!< 4.6-Periodic: Delta_Time (PERIODIC_RESIDUAL), periodic rows only */
+                                  PRIMITIVE,        /*!< 4.6-PeriodicLim: Primitive rows read by PERIODIC_LIM_PRIM_1 (gather only) */
+                                  PRIM_MAX,         /*!< 4.6-PeriodicLim: Solution_Max (PERIODIC_LIM_PRIM_1), periodic rows only */
+                                  PRIM_MIN,         /*!< 4.6-PeriodicLim: Solution_Min (PERIODIC_LIM_PRIM_1), periodic rows only */
                                   N };
   /*!
    * \brief Device halo exchange with the SU2 point-to-point layout (CGeometry nP2PSend / nPoint_P2PSend /
@@ -811,6 +829,7 @@ class CNEMOKokkosData {
   double* hostLinSysRes = nullptr;      /*!< host storage of LinSysRes / LinSysSol (resident mode) */
   double* hostLinSysSol = nullptr;
   std::vector<unsigned long> h_bndPoints;
+  size_t nBndPointsAll = 0;              /*!< all marker-vertex points (before SetForceMarkers) */
   /*--- 4.6-MG2 (MGSetupCoarse / MGSetupSmoothing). ---*/
   bool mgCoarseReady = false, mgSmoothReady = false;
   View1D<unsigned long> mgChildPtr, mgChildIdx;  /*!< coarse domain point -> fine children */

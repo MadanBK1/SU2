@@ -966,6 +966,34 @@ void CNEMOKokkosData::MarkDeviceWritten(Group g) {
   if (poison) PoisonGroup(g);
 }
 
+void CNEMOKokkosData::SetForceMarkers(const std::vector<int>& markers) {
+  /*--- Zero-copy steady state 2(a) step 1: the per-iteration HostSyncScope::BOUNDARY sync (Pressure_Forces,
+   *    Momentum_Forces, Friction_Forces, ComputeVertexTractions, SetAnalyzeSurface) reads the Primitive rows only at
+   *    the points of these markers; the rows of the other marker points (far field, symmetry, supersonic outlet,
+   *    periodic, send/receive) are not read on the host between outputs (EnsureHostAll downloads everything).
+   *    Host arithmetic is unchanged (same values at the points that are read) -> bitwise. ---*/
+  if (h_markerPtr.empty()) {
+    auto hm = Kokkos::create_mirror_view_and_copy(HostSpace(), geo.marker_ptr);
+    h_markerPtr.assign(hm.data(), hm.data() + geo.nMarker + 1);
+  }
+  auto hn = Kokkos::create_mirror_view_and_copy(HostSpace(), geo.vtx_node);
+  std::vector<char> seen(nPoint, 0);
+  nBndPointsAll = h_bndPoints.size();
+  h_bndPoints.clear();
+  for (int m : markers)
+    for (auto k = h_markerPtr[m]; k < h_markerPtr[m + 1]; ++k)
+      if (!seen[hn(k)]) {
+        seen[hn(k)] = 1;
+        h_bndPoints.push_back(hn(k));
+      }
+  std::sort(h_bndPoints.begin(), h_bndPoints.end());
+  st.bndPoints = View1D<unsigned long>("NEMO::bndPoints", h_bndPoints.size());
+  st.bndStage = View2D<double>("NEMO::bndStage", h_bndPoints.size(), nPrimVar);
+  Kokkos::deep_copy(st.bndPoints, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(h_bndPoints.data(),
+                                                                                           h_bndPoints.size()));
+  bndPrimHost = false;
+}
+
 void CNEMOKokkosData::SetViscousWallMarkers(const std::vector<int>& markers) {
   if (!viscousVars) return;
   if (h_markerPtr.empty()) {
@@ -1106,6 +1134,18 @@ double* CNEMOKokkosData::HaloDevicePtr(HaloQuantity q, size_t& rowLen, Group& g)
       rowLen = 1;
       g = G_TIMESTEP;
       return st.DeltaTime.data();
+    case HaloQuantity::PRIMITIVE:
+      rowLen = nPrimVar;
+      g = G_PRIMITIVE;
+      return st.Primitive.data();
+    case HaloQuantity::PRIM_MAX:
+      rowLen = nPrimVarGrad;
+      g = N_GROUPS; /*--- limiter scratch (written by LimiterPeriodicInit / ComputeLimiter), no residency group ---*/
+      return st.PrimMax.data();
+    case HaloQuantity::PRIM_MIN:
+      rowLen = nPrimVarGrad;
+      g = N_GROUPS;
+      return st.PrimMin.data();
     default: break;
   }
   SU2_MPI::Error("CNEMOKokkosData: unknown halo quantity.", CURRENT_FUNCTION);
@@ -1123,6 +1163,9 @@ double* CNEMOKokkosData::HaloHostPtr(HaloQuantity q) {
     case HaloQuantity::SOLUTION_OLD: return nodes->Solution_Old.data();
     case HaloQuantity::LAMBDA: return nodes->Lambda.data();
     case HaloQuantity::DELTA_TIME: return nodes->Delta_Time.data();
+    case HaloQuantity::PRIMITIVE: return nodes->Primitive.data();
+    case HaloQuantity::PRIM_MAX: return nodes->GetSolution_Max().data();
+    case HaloQuantity::PRIM_MIN: return nodes->GetSolution_Min().data();
     default: break;
   }
   return nullptr;

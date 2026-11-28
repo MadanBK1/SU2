@@ -313,6 +313,30 @@ CNEMOEulerSolver::CNEMOEulerSolver(CGeometry *geometry, CConfig *config,
             if (config->GetViscous_Wall(iMarker)) walls.push_back(iMarker);
           kokkosData->SetViscousWallMarkers(walls);
         }
+        /*--- Zero-copy 2(a) step 1: BOUNDARY sync only at the markers the host force / traction / analyze routines
+         *    read (Pressure_Forces: solid walls, near field, inlet/outlet, actuator disk, engine; Momentum_Forces:
+         *    inlet/outlet subset; Friction_Forces / ComputeVertexTractions: solid walls; SetAnalyzeSurface:
+         *    MARKER_ANALYZE). CUSTOM_OUTPUTS, MARKER_PYTHON_CUSTOM or SU2_KOKKOS_NEMO_BND_ALL=1 keep every marker. ---*/
+        {
+          bool all = !config->GetCustomOutputs().empty();
+          const char* envAll = std::getenv("SU2_KOKKOS_NEMO_BND_ALL");
+          if (envAll != nullptr && std::atoi(envAll) != 0) all = true;
+          for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++)
+            if (config->GetMarker_All_PyCustom(iMarker) == YES) all = true;
+          std::vector<int> fm;
+          for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++) {
+            const auto bc = config->GetMarker_All_KindBC(iMarker);
+            if (all || config->GetSolid_Wall(iMarker) || bc == NEARFIELD_BOUNDARY || bc == INLET_FLOW ||
+                bc == OUTLET_FLOW || bc == ACTDISK_INLET || bc == ACTDISK_OUTLET || bc == ENGINE_INFLOW ||
+                bc == ENGINE_EXHAUST || config->GetMarker_All_Analyze(iMarker) == YES)
+              fm.push_back(iMarker);
+          }
+          kokkosData->SetForceMarkers(fm);
+          if (rank == MASTER_NODE && iMesh == MESH_0)
+            cout << "[KOKKOS_NEMO] stage boundary sync (force/analyze markers): device, "
+                 << kokkosData->NumBoundarySyncPoints() << " of " << kokkosData->NumBoundaryPointsAll()
+                 << " marker points" << (all ? " (all markers kept)" : "") << endl;
+        }
       }
       if (rank == MASTER_NODE && iMesh == MESH_0 && config->GetKind_TimeIntScheme_Flow() == EULER_IMPLICIT &&
           config->GetKind_Linear_Solver_Prec() == LU_SGS)
@@ -2959,7 +2983,12 @@ std::string CNEMOEulerSolver::Device_LimiterUnsupported(const CConfig *config) c
   if (!kokkosData) return "no device data";
   if (!kokkosData->geo.domain_first) return "domain points not first";
   if (config->GetDiscrete_Adjoint()) return "discrete adjoint";
-  if (config->GetnMarker_Periodic() > 0) return "periodic";
+  /*--- 4.6-PeriodicLim: periodic markers are allowed (LimiterPeriodicInit + host PERIODIC_LIM_PRIM_1 / _2 comms on
+   *    staged rows in Device_PrimitiveLimiter). SU2_KOKKOS_NEMO_PERIODIC_LIM=0 restores the gate (A/B control). ---*/
+  if (config->GetnMarker_Periodic() > 0) {
+    const char* e = std::getenv("SU2_KOKKOS_NEMO_PERIODIC_LIM");
+    if (e != nullptr && std::string(e) == "0") return "periodic (SU2_KOKKOS_NEMO_PERIODIC_LIM=0)";
+  }
   if (ForcedHost("lim")) return "SU2_KOKKOS_NEMO_HOST";
   const auto kind = config->GetKind_SlopeLimit_Flow();
   if (kind != LIMITER::BARTH_JESPERSEN && kind != LIMITER::VENKATAKRISHNAN && kind != LIMITER::VENKATAKRISHNAN_WANG &&
@@ -3321,8 +3350,45 @@ bool CNEMOEulerSolver::Device_PrimitiveLimiter(CGeometry *geometry, const CConfi
   auto& lim = nodes->GetLimiter_Primitive();
   auto& pmax = nodes->GetSolution_Max();
   auto& pmin = nodes->GetSolution_Min();
+
+  /*--- 4.6-PeriodicLim: computeLimiters_impl with periodic = (nMarker_Periodic > 0). Phase 1 (before the point loop):
+   *    fieldMax = fieldMin = field for all points (device), then PERIODIC_LIM_PRIM_1 on the host. The comms read
+   *    Solution_Min/Max of the send points and Primitive of their neighbours, and write Solution_Min/Max of the receive
+   *    points: stage the min/max rows of all periodic points (and, resident, the neighbours' Primitive rows) to the
+   *    host, run the comms, put the min/max rows back. ---*/
+  const bool per = config->GetnMarker_Periodic() > 0;
+  using HQ = K::HaloQuantity;
+  if (per) {
+    const auto& pr = Device_PeriodicRows(geometry);
+    kokkosData->LimiterPeriodicInit();
+    if (Device_ResidentActive()) {
+      const auto& nb = Device_PeriodicNeighborRows(geometry);
+      kokkosData->GatherRowsToHost(HQ::PRIMITIVE, nb.data(), nb.size());
+    }
+    kokkosData->GatherRowsToHost(HQ::PRIM_MAX, pr.data(), pr.size());
+    kokkosData->GatherRowsToHost(HQ::PRIM_MIN, pr.data(), pr.size());
+    for (unsigned short iPeriodic = 1; iPeriodic <= config->GetnMarker_Periodic() / 2; ++iPeriodic) {
+      InitiatePeriodicComms(geometry, config, iPeriodic, PERIODIC_LIM_PRIM_1);
+      CompletePeriodicComms(geometry, config, iPeriodic, PERIODIC_LIM_PRIM_1);
+    }
+    kokkosData->ScatterRowsFromHost(HQ::PRIM_MAX, pr.data(), pr.size());
+    kokkosData->ScatterRowsFromHost(HQ::PRIM_MIN, pr.data(), pr.size());
+  }
+
   kokkosData->ComputeLimiter(static_cast<int>(kind), config->GetMUSCL_Kappa_Flow(), eps, lim.data(), pmax.data(),
-                             pmin.data());
+                             pmin.data(), per);
+
+  if (per) {
+    /*--- Phase 2 (after the point loop): PERIODIC_LIM_PRIM_2, min limiter on each periodic pair (reads the send rows,
+     *    writes the receive rows of Limiter_Primitive). Not resident: ComputeLimiter downloaded the domain rows. ---*/
+    const auto& pr = Device_PeriodicRows(geometry);
+    if (Device_ResidentActive()) kokkosData->GatherRowsToHost(HQ::LIMITER, pr.data(), pr.size());
+    for (unsigned short iPeriodic = 1; iPeriodic <= config->GetnMarker_Periodic() / 2; ++iPeriodic) {
+      InitiatePeriodicComms(geometry, config, iPeriodic, PERIODIC_LIM_PRIM_2);
+      CompletePeriodicComms(geometry, config, iPeriodic, PERIODIC_LIM_PRIM_2);
+    }
+    kokkosData->ScatterRowsFromHost(HQ::LIMITER, pr.data(), pr.size());
+  }
 
   if (verify) {
     const size_t n = size_t(nPointDomain) * nPrimVarGrad;
@@ -4390,6 +4456,21 @@ const std::vector<unsigned long>& CNEMOEulerSolver::Device_PeriodicRows(CGeometr
     periodicRowsBuilt = true;
   }
   return periodicRows;
+}
+
+const std::vector<unsigned long>& CNEMOEulerSolver::Device_PeriodicNeighborRows(CGeometry *geometry) {
+  if (!periodicNbrRowsBuilt) {
+    /*--- 4.6-PeriodicLim: neighbours of the periodic send points (PERIODIC_LIM_PRIM_1 reads their Primitive). ---*/
+    const unsigned long nS = geometry->nPeriodicSend > 0 ? geometry->nPoint_PeriodicSend[geometry->nPeriodicSend] : 0;
+    periodicNbrRows.clear();
+    for (unsigned long i = 0; i < nS; ++i)
+      for (auto jPoint : geometry->nodes->GetPoints(geometry->Local_Point_PeriodicSend[i]))
+        periodicNbrRows.push_back(jPoint);
+    std::sort(periodicNbrRows.begin(), periodicNbrRows.end());
+    periodicNbrRows.erase(std::unique(periodicNbrRows.begin(), periodicNbrRows.end()), periodicNbrRows.end());
+    periodicNbrRowsBuilt = true;
+  }
+  return periodicNbrRows;
 }
 
 std::string CNEMOEulerSolver::Device_PeriodicUnsupported(const CConfig *config) const {

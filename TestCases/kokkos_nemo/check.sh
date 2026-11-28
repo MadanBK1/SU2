@@ -57,7 +57,8 @@ declare -A CFG=( [invwedge_ausm]=$TC/invwedge/invwedge_ausm.cfg
                  [invper_ausm]=$SU2/TestCases/kokkos_nemo/meshes/invper_ausm.cfg
                  [viscper_ausm]=$SU2/TestCases/kokkos_nemo/meshes/viscper_ausm.cfg
                  [invper_dt]=$SU2/TestCases/kokkos_nemo/meshes/invper_dt.cfg
-                 [invper_ausmm]=$SU2/TestCases/kokkos_nemo/meshes/invper_ausmm.cfg )
+                 [invper_ausmm]=$SU2/TestCases/kokkos_nemo/meshes/invper_ausmm.cfg
+                 [invper_lim]=$SU2/TestCases/kokkos_nemo/meshes/invper_lim.cfg )
 declare -A REF=( [invwedge_ausm]="-1.073693 -1.598456 -18.298997 -18.626405 -18.572419 2.241766 1.868557 5.286079 0.843747" )
 # Stage line the YES run must print (guards against a silent host fallback passing G1 trivially).
 # Several required lines are separated by '|'.
@@ -89,9 +90,20 @@ declare -A EXPECT=( [invwedge_lax]="stage centered residual (LAX-FRIEDRICH): dev
                     [invper_ausmm]="periodic comms (4.6-Periodic): device (staged periodic rows)|stage pressure diffusion sensor (AUSM+M): device|device-resident state (Step 6): ON"
                     [invper_ausmm_mmoff]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF ("
                     [invper_ausmm_mmab]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF (SU2_KOKKOS_STAGE_VERIFY)"
+                    [invper_lim]="periodic comms (4.6-Periodic): device (staged periodic rows)|stage limiter (VENKATAKRISHNAN): device|device-resident state (Step 6): ON"
+                    [invper_lim_bj]="periodic comms (4.6-Periodic): device (staged periodic rows)|stage limiter (BARTH_JESPERSEN): device|device-resident state (Step 6): ON"
+                    [invper_lim_wang]="periodic comms (4.6-Periodic): device (staged periodic rows)|stage limiter (VENKATAKRISHNAN_WANG): device|device-resident state (Step 6): ON"
+                    [invper_lim_limoff]="stage limiter (VENKATAKRISHNAN): host (periodic (SU2_KOKKOS_NEMO_PERIODIC_LIM=0))|device-resident state (Step 6): OFF ("
+                    [invper_lim_limab]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF (SU2_KOKKOS_STAGE_VERIFY)"
                     [invper_ausm_peroff]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF ("
-                    [invper_ausm_pervenk]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF ("
+                    [invper_ausm_pervenk]="periodic comms (4.6-Periodic): device (staged periodic rows)|stage limiter (VENKATAKRISHNAN): device|device-resident state (Step 6): ON"
                     [invper_ausm_perab]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF (SU2_KOKKOS_STAGE_VERIFY)"
+                    [invper_ausm_limoff]="stage limiter (VENKATAKRISHNAN): host (periodic (SU2_KOKKOS_NEMO_PERIODIC_LIM=0))|device-resident state (Step 6): OFF ("
+                    [invwedge_roe_hostlim]="stage limiter (VENKATAKRISHNAN): host (SU2_KOKKOS_NEMO_HOST)|stage upwind (ROE + MUSCL, residual + Jacobian): device"
+                    [axi_visccone_bnd]="stage boundary sync (force/analyze markers): device,|device-resident state (Step 6): ON"
+                    [axi_visccone_bndall]="marker points (all markers kept)|device-resident state (Step 6): ON"
+                    [invwedge_lax_bnd]="stage boundary sync (force/analyze markers): device,|device-resident state (Step 6): ON"
+                    [invwedge_lax_bndall]="marker points (all markers kept)|device-resident state (Step 6): ON"
                     [invper_ausm_permusclab]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF (SU2_KOKKOS_STAGE_VERIFY)"
                     [super_cat_iluteam]="ILU(0) device build: team-per-row|device-resident state (Step 6): ON"
                     [super_cat_ilurow]="ILU(0) device build: row-per-thread|device-resident state (Step 6): ON"
@@ -111,7 +123,7 @@ for c in "${cases[@]}"; do
     if [ -n "${EXTRA_CFG:-}" ]; then echo "$EXTRA_CFG" | tr ';' '\n' | while read -r l; do
       [ -n "$l" ] && { sed -i "/^${l%%=*}[ =]/d" run.cfg; [ -n "${l#*=}" ] && echo "$l" >> run.cfg; }; done; fi  # "KEY=" (no value) deletes the line (e.g. ITER= when going unsteady)
     t0=$(date +%s.%N); runner=("$bin"); [ -n "${PYDRIVER:-}" ] && runner=(python3 "$PYDRIVER")  # 6b.b: pysu2 driver script (both runs)
-    SU2_KOKKOS_NEMO_HOST=$hostenv $(mpiprefix "$np") "${runner[@]}" run.cfg > log.txt 2>&1; rc=$?
+    SU2_KOKKOS_NEMO_HOST="${hostenv:-${SU2_KOKKOS_NEMO_HOST:-}}" $(mpiprefix "$np") "${runner[@]}" run.cfg > log.txt 2>&1; rc=$?  # hostenv (REF_MODE=HOST) wins; else inherit caller's value (e.g. =lim), else empty
     echo "$c $mode${hostenv:+ (REF_MODE=HOST: YES, all NEMO stages host)}${np:+ np=$np} exit=$rc wall=$(printf '%.2f' "$(echo "$(date +%s.%N)-$t0" | bc)")s"
     [ $rc -ne 0 ] && { status=1; tail -5 log.txt; }
     expkey=$c$RUN_TAG; [ -z "${EXPECT[$expkey]:-}" ] && expkey=$c   # per-RUN_TAG EXPECT key first, else plain case key (backward compatible)
