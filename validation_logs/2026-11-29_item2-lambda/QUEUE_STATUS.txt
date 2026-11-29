@@ -2,3 +2,11 @@
 2026-11-28T20:11:05-05:00 END   g1-lamdev-r1 rc=0 wall=33s ::   invwedge_lax_lamdev: PASS OVERALL: PASS 
 2026-11-28T20:11:05-05:00 START g1-lamhost-r1 (code e4553e8f7d)
 2026-11-28T20:11:39-05:00 END   g1-lamhost-r1 rc=0 wall=34s ::   invwedge_lax_lamhost: PASS OVERALL: PASS 
+2026-11-28T20:12:35-05:00 START g1-lamnp2-r1 (code 174dd04933)
+2026-11-28T20:13:09-05:00 END   g1-lamnp2-r1 rc=1 wall=34s ::   invwedge_lax_lamnp2: FAIL OVERALL: FAIL 
+2026-11-28T20:13:09-05:00 START g1-lamnp2host-r1 (code 174dd04933)
+2026-11-28T20:13:43-05:00 END   g1-lamnp2host-r1 rc=1 wall=34s ::   invwedge_lax_lamnp2host: FAIL OVERALL: FAIL 
+2026-11-28T20:13:43-05:00 START g1-lamnp2-halohost-r1 (code 174dd04933)
+2026-11-28T20:14:18-05:00 END   g1-lamnp2-halohost-r1 rc=1 wall=35s ::   invwedge_lax_lamnp2: FAIL OVERALL: FAIL 
+2026-11-28T20:14:18-05:00 START neg-lamnp2-halonone-r1 (code 174dd04933)
+2026-11-28T20:14:52-05:00 END   neg-lamnp2-halonone-r1 rc=1 wall=34s ::   invwedge_lax_lamnp2: FAIL OVERALL: FAIL 
