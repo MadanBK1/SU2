@@ -374,6 +374,11 @@ CNEMOEulerSolver::CNEMOEulerSolver(CGeometry *geometry, CConfig *config,
                  << " marker points" << (all ? " (all markers kept)" : "") << ", "
                  << kokkosData->NumBoundaryPressureOnlyPoints() << " pressure-only (2(a) step 2"
                  << (fullRow ? ": full rows" : "") << ")" << endl;
+          if (rank == MASTER_NODE && iMesh == MESH_0 &&
+              (config->GetnMarker_Analyze() > 0 || config->GetInvDesign_Cp()))
+            cout << "[KOKKOS_NEMO] stage surface analysis / inverse design Cp (4.6-AnalyzeInv): host on synced "
+                 << "boundary rows (" << config->GetnMarker_Analyze() << " MARKER_ANALYZE, INV_DESIGN_CP "
+                 << (config->GetInvDesign_Cp() ? "YES" : "NO") << ")" << endl;
         }
       }
       if (rank == MASTER_NODE && iMesh == MESH_0 && config->GetKind_TimeIntScheme_Flow() == EULER_IMPLICIT &&
@@ -4555,8 +4560,20 @@ std::string CNEMOEulerSolver::Device_ResidentUnsupported(const CConfig *config) 
   if (VerificationSolution) return "verification solution";
   /*--- Batch A: CFL adaptation on the device (AdaptCFLNumber_Device; no turbulence / species solvers here). ---*/
   if (config->GetCFL_Adapt() && config->GetKind_Species_Model() != SPECIES_MODEL::NONE) return "CFL adaptation with species";
-  if (config->GetnMarker_Analyze() > 0) return "MARKER_ANALYZE (host surface analysis each iteration)";
-  if (config->GetInvDesign_Cp()) return "inverse design";
+  /*--- 4.6-AnalyzeInv: CFlowOutput::SetAnalyzeSurface reads nodes->Primitive (density, velocity, pressure,
+   *    temperature, sound speed, enthalpy) only at MARKER_ANALYZE vertices, and SetCpInverseDesign reads only
+   *    CPressure (computed by the host Pressure_Forces) at solid-wall / near-field vertices. Both run in the
+   *    history output after CMultiGridIntegration / CNewtonIntegration called SyncHostData(BOUNDARY), which
+   *    downloads full Primitive rows at the analyze markers and the Pressure column at the solid walls (see
+   *    SetForceMarkers in the constructor) -> same values at what is read, no extra transfer.
+   *    SU2_KOKKOS_NEMO_ANALYZE_HOST=1 = previous behaviour (resident OFF; control). ---*/
+  if (config->GetnMarker_Analyze() > 0 || config->GetInvDesign_Cp()) {
+    const char* e = std::getenv("SU2_KOKKOS_NEMO_ANALYZE_HOST");
+    if (e != nullptr && std::atoi(e) != 0) {
+      if (config->GetnMarker_Analyze() > 0) return "MARKER_ANALYZE (SU2_KOKKOS_NEMO_ANALYZE_HOST=1)";
+      return "inverse design (SU2_KOKKOS_NEMO_ANALYZE_HOST=1)";
+    }
+  }
   if (config->GetWind_Gust()) return "wind gust";
   const auto tm = config->GetTime_Marching();
   if (tm == TIME_MARCHING::DT_STEPPING_1ST || tm == TIME_MARCHING::DT_STEPPING_2ND) {
