@@ -128,7 +128,13 @@ to the CPU at all, i.e. no host stages and no per-iteration host work beyond ker
 Scope = the primal NEMO solver only (adjoint / shape optimization not included). Heavy order from now on:
 Z1. Per-iteration host work -> device: Pressure_Forces / Momentum_Forces integration, SetAnalyzeSurface, Cp diff as
     device reductions (only scalar coefficients downloaded); unsteady time-averaging fields kept on the device (full
-    DtoH only at file writes). Z2 (DEFERRED by Madan 2026-11-29: only after the V100 GPU speedup is shown to be a success; do NOT start or request HEAVY for it until Madan says so). Remaining fallbacks: verification solution, wind gust, MG + periodic / MG + dynamic
+    DtoH only at file writes). P1 (Madan 2026-11-29, after Z1): MULTICOLOR ILU(0) / LU_SGS on the device: greedy distance-1 colouring of the
+    point graph (once at setup), ILU factorization + forward/backward block sweeps one launch per colour (rows of a colour
+    are independent) instead of the level schedule. Opt-in `SU2_KOKKOS_ILU_ORDER=multicolor` (default = current exact
+    level-scheduled ILU, kept as control). Not bitwise vs the CPU by design -> gate: production noise floor + converged
+    solution vs ENABLE_KOKKOS=NO, linear iterations per solve, and V100 G7 time per iteration vs the level-scheduled ILU
+    (needs a G7 baseline from Madan). Becomes default only if faster end to end.
+    Z2 (DEFERRED by Madan 2026-11-29: only after the V100 GPU speedup is shown to be a success; do NOT start or request HEAVY for it until Madan says so). Remaining fallbacks: verification solution, wind gust, MG + periodic / MG + dynamic
     grid / full MG cycle, rotational periodic, other linear solvers / preconditioners, LEAST_SQUARES gradient, other BC
     kinds (Giles, actuator disk), then 4.7 SA/SST + wall functions. CPU-undefined quirks (ionization with Roe/LAX/MSW,
     AUSM+-up2 implicit, AUSM+M supin ordering, Chapman-Enskog) and Mutation++ keep their standing decisions unless Madan
