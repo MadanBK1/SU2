@@ -123,6 +123,17 @@ Set `S=$SU2_ROOT/TestCases/kokkos_nemo`, `STRICT=$SU2_ROOT/build-kokkos-strict/S
 
 ## 4. Work items (in order; tick them here AND in KOKKOS_PROGRESS.md)
 
+**ZERO CPU FALLBACK FOR THE NEMO PRIMAL SOLVE (Madan, 2026-11-29):** the end-to-end NEMO flow solve must not fall back
+to the CPU at all, i.e. no host stages and no per-iteration host work beyond kernel launches / scalar control.
+Scope = the primal NEMO solver only (adjoint / shape optimization not included). Heavy order from now on:
+Z1. Per-iteration host work -> device: Pressure_Forces / Momentum_Forces integration, SetAnalyzeSurface, Cp diff as
+    device reductions (only scalar coefficients downloaded); unsteady time-averaging fields kept on the device (full
+    DtoH only at file writes). Z2. Remaining fallbacks: verification solution, wind gust, MG + periodic / MG + dynamic
+    grid / full MG cycle, rotational periodic, other linear solvers / preconditioners, LEAST_SQUARES gradient, other BC
+    kinds (Giles, actuator disk), then 4.7 SA/SST + wall functions. CPU-undefined quirks (ionization with Roe/LAX/MSW,
+    AUSM+-up2 implicit, AUSM+M supin ordering, Chapman-Enskog) and Mutation++ keep their standing decisions unless Madan
+    changes them. Gate unchanged: strict bitwise vs REF_MODE=HOST, noise floor <= 10, ledger bytes per iteration.
+
 **END-TO-END GOAL (Madan, 2026-11-26): port EVERYTHING in the NEMO solver to the GPU, end to end (device-resident ON
 for every compressible NEMO config). Items once marked "stays on host" are now in scope. Heavy queue for the reviewer
 (agent: test each one as it lands; same gates):**
