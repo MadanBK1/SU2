@@ -336,3 +336,10 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
   STEP 2 (this session): `bash TestCases/kokkos_nemo/.ilun_g1_r1.sh` running in background (bikv68pil) ->
   validation_logs/2026-11-29_ilun/g1-ilun1-r1.log (super_cat+invwedge_ausm F1 fill_in=1) + g1-ilun2-r1.log (super_cat F2 fill_in=2).
   NEXT: on PASS -> copy chk logs, INDEX rows, commit; then queue step 3 (SU2_KOKKOS_ILU_BUILD=row _ilun1row; SU2_KOKKOS_ILUN_HOST=1 _ilun1host).
+
+- 2026-11-29T06:09:50-05:00 [loop] round 267 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_055658_267.log
+- 2026-11-29 round 268 (this session): review-54 queue 4.6-ILUn; collected step 2 (r267 background job finished GREEN).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 121; GPU absent -> G7 stays BLOCKED).
+  STEP 2 RESULT (GREEN): g1-ilun1-r1.log OVERALL PASS — super_cat_ilun1 + invwedge_ausm_ilun1 both bitwise (max|dres|=0.00e+00, field 0.00e+00);
+  g1-ilun2-r1.log OVERALL PASS — super_cat_ilun2 bitwise. YES setup line: "[KOKKOS] ILU(n>0) device build (fill-in 1): team-per-row". INDEX rows added; committed.
+  NEXT (queue step 3): `bash TestCases/kokkos_nemo/.ilun_step3_r1.sh` -> g1-ilun1row-r1.log (SU2_KOKKOS_ILU_BUILD=row _ilun1row) + g1-ilun1host-r1.log (SU2_KOKKOS_ILUN_HOST=1 _ilun1host); then step 4 A/B (SU2_KOKKOS_PRECOND_VERIFY=1).
