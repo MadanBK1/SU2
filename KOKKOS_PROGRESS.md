@@ -314,3 +314,9 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   -> g1-wallf-regress-r1.log; (b) NF CASE=super_cat production K=10 ITERS 11 100 -> nf-wallf-super_cat-r1.log.
   Launched in background (harness run_in_background). NEXT: on PASS copy logs -> validation_logs/2026-11-29_2a-force/, INDEX rows,
   then step 9 MERGE request `READY FOR REVIEW: MERGE: 2a-force — steps 1-7 all GREEN`.
+  RESULT step 7: BOTH GREEN. Regress 19/19 PASS bitwise (OVERALL: PASS, all cases max|dres|=0.00e+00, field 0.00e+00; check.sh rc=0)
+  -> g1-wallf-regress-r1.log. NF super_cat production: ITER 11 ratio 0.39, ITER 100 ratio 0.73, history 0.00/0.00 ->
+  NOISEFLOOR OVERALL: PASS -> nf-wallf-super_cat-r1.log. INDEX rows added; logs already under validation_logs/2026-11-29_2a-force/.
+  Steps 1-7 of review-52 queue now ALL GREEN (steps 1-4 r254-259, step 5 MPI r263, step 6 ledger r264, step 7 this round).
+  NEXT: none for 2a-force queue — MERGE request below (review 53 step 3: non-empty reason required).
+READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (dev e67af44): steps 1-7 ALL GREEN — strict+serial build rc=0; G1 strict bitwise + cmp_outputs super_cat/partial_cat/axi_visccone (forces+heat flux+surface CSV bitwise); host control bitwise; MPI NP=2 bitwise + cmp_outputs; ledger steady DtoH 1.805e+05 B -> 3.963e+04 B (~78% down); regress 19/19 bitwise; NF super_cat ratios 0.39/0.73 PASS (K=10). Logs: validation_logs/2026-11-29_2a-force/ + INDEX.md
