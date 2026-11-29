@@ -1,3 +1,3 @@
-id: 20261128T225616-c77b2df40f
-head: c77b2df40facc69e0ce2a57854340b7ab350a2c4
-reason: 
+id: 20261129T001846-28503f400f
+head: 28503f400f587a2fdd45dc932b6c82211bb963d3
+reason: READY FOR REVIEW: MERGE: item2-lambda — G1 bitwise single+MPI NP=2 (halonone control FAILs as required), ledger DtoH 2.184e+05 -> 1.175e+04 B/iter (MaxEigenvalue DtoH 2.066e+05 B removed), regress 19/19 bitwise, NF ratios 1.13/0.61 (NOISEFLOOR OVERALL PASS); files: CNEMOKokkosData.hpp/.cpp, CNEMOKokkosStages/Centered, CNEMOEulerSolver.cpp, HaloExchange N_GROUPS guard, check.sh EXPECT keys (code shas e4553e8f7d / 2e7dcb21fe / a760b07134)
