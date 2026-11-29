@@ -320,3 +320,10 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   Steps 1-7 of review-52 queue now ALL GREEN (steps 1-4 r254-259, step 5 MPI r263, step 6 ledger r264, step 7 this round).
   NEXT: none for 2a-force queue — MERGE request below (review 53 step 3: non-empty reason required).
 READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (dev e67af44): steps 1-7 ALL GREEN — strict+serial build rc=0; G1 strict bitwise + cmp_outputs super_cat/partial_cat/axi_visccone (forces+heat flux+surface CSV bitwise); host control bitwise; MPI NP=2 bitwise + cmp_outputs; ledger steady DtoH 1.805e+05 B -> 3.963e+04 B (~78% down); regress 19/19 bitwise; NF super_cat ratios 0.39/0.73 PASS (K=10). Logs: validation_logs/2026-11-29_2a-force/ + INDEX.md
+
+- 2026-11-29 round 266 (this session): review-54 merged 2(a)-force (su2kokkos c9894d7). New queue: 4.6-ILUn (dev 6424c29, syntax-only, NOT built).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 122; GPU absent -> G7 stays BLOCKED).
+  Doing queue step 1 (builds): `ninja -C build-kokkos-strict -j10` launched (harness bg b78yj7fqg) ->
+  validation_logs/2026-11-29_ilun/build-ilun-strict-r1.log. NEXT: on strict rc=0 -> serial build -> build-ilun-serial-r1.log;
+  then queue step 2 G1 (RUN_TAG=_ilun1 EXTRA_CFG="LINEAR_SOLVER_ILU_FILL_IN= 1" check.sh super_cat invwedge_ausm -> g1-ilun1-r1.log;
+  RUN_TAG=_ilun2 FILL_IN=2 super_cat -> g1-ilun2-r1.log).
