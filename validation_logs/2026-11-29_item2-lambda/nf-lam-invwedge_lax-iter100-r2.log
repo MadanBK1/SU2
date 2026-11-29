@@ -1,0 +1,2 @@
+invwedge_lax ITER 100: field |YES-NO| = 1.506e-10, CPU strict-vs-prod |NO-NO| = 2.464e-10 (ratio 0.61, K 10); history 1.15e-04 vs 2.87e-04: PASS
+NOISEFLOOR OVERALL: PASS

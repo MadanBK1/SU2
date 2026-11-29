@@ -1,0 +1,8 @@
+SKIP g1-lamdev-r1 (done)
+SKIP g1-lamhost-r1 (done)
+SKIP g1-lamnp2-r2 (done)
+SKIP g1-lamnp2host-r2 (done)
+SKIP g1-lamnp2-halohost-r2 (done)
+SKIP neg-lamnp2-halonone-r2 (done)
+SKIP ledger-lamdev-r1 (done)
+SKIP ledger-lamhost-r1 (done)
