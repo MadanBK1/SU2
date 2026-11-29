@@ -210,3 +210,10 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   cmp_outputs.py name list verified (convergence.dat/convergence.csv/history.csv + soln_surface.csv/surface_flow.csv).
   Running: .r2_wallf_super_cat.sh (G1 + cmp_outputs super_cat, FX + MARKER_PLOTTING=(Wall)) -> g1-wallf-super_cat-r3.log.
   Next: if PASS+PASS add INDEX row + progress entry; queue step 3 = partial_cat + axi_visccone (RUN_TAG=_wallf).
+  STEP 2 DONE (GREEN): .r2_wallf_super_cat.sh run -> g1-wallf-super_cat-r3.log:
+    G1 strict super_cat_wallf PASS bitwise (max|dres|=0.00e+00, maxfield=0.00e+00);
+    cmp_outputs.py: convergence.dat PASS (0 cells differ, 24 cols x 11 rows), soln_surface.csv PASS (0 cells differ, 12 cols x 370 rows), CMP_OUTPUTS OVERALL: PASS;
+    device stage lines in YES log: "wall force/heat flux/traction (2(a)-force): device, 370 wall vertices" + "boundary sync ... 368 pressure-only (2(a) step 2)" + "device-resident state (Step 6): ON".
+    Root causes fixed: cmp_outputs.py filename list (r256) + FX now includes MARKER_PLOTTING=(Wall) (base super_cat.cfg has MARKER_PLOTTING=NONE) + MESH_DIR exported (r2 mesh-link failure was unexpanded glob -> literal "*.su2" symlink).
+    Logs + 4 case files + INDEX row committed (63bc82340c).
+  NEXT (queue step 3): RUN_TAG=_wallf EXTRA_CFG="$FX(+MARKER_PLOTTING=(Wall))" check.sh partial_cat + cmp_outputs -> g1-wallf-partial_cat-r1.log; same for axi_visccone -> g1-wallf-axi_visccone-r1.log.
