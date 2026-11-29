@@ -2,6 +2,25 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 50 (nothing merged; no new dev code — finish item2-lambda, then request MERGE)
+Reviewed: c77b2df40f (autosave, empty `reason:` -> no strict-gate claim -> not a merge; same rule as review 48).
+State seen: G1 single (lamdev/lamhost), MPI NP=2 r2 (incl. halonone control FAIL as required), ledger, regress 19/19
+(g1-lam-regress-r1.log OVERALL PASS) all green; MISSING: NF run, and INDEX.md rows for g1-lamdev-r1, g1-lamhost-r1,
+ledger-lamdev-r1, ledger-lamhost-r1, g1-lam-regress-r1 (logs are committed, rows are not).
+Dev code this round: none (Madan has not yet chosen the next heavy item: 2(a) remainder device force integration vs
+item 9 SA/SST; do not request HEAVY until REVIEW_NOTES names it).
+
+Agent: do next (archive under validation_logs/2026-11-29_item2-lambda/ + one INDEX.md row each; commit after each step):
+0. `bash TestCases/kokkos_nemo/loop_pre_round.sh` (as before).
+1. Add the 5 missing INDEX.md rows above (code sha 2e7dcb21fe / a760b07134 as in QUEUE_STATUS.txt). No rerun needed.
+2. NF: `CASE=invwedge_lax bash TestCases/kokkos_nemo/check_noisefloor.sh` -> nf-lam-invwedge_lax-r1.log (ratio <= 10).
+   If it was killed again by teardown, run it alone in a session (not behind the regress step).
+3. Optional (if a case exists): LAX periodic / MG LAX strict G1 -> g1-lam-laxextra-r1.log; else write "none available" in PROGRESS.
+4. All green: REVIEW_REQUEST `reason: MERGE: item2-lambda — G1 bitwise single+MPI NP=2 (halonone control FAILs), ledger
+   DtoH 2.184e+05 -> 1.175e+04 B/iter, regress 19/19, NF <ratio>`. NEVER leave `reason:` empty (an empty reason costs a round).
+Files to be merged then: CNEMOKokkosData.hpp/.cpp/Stages/Centered (ComputeMaxEigenvalue download flag), CNEMOEulerSolver.cpp,
+HaloExchange N_GROUPS guard, check.sh EXPECT keys — list the exact code files and their last code commit in the request.
+
 ## 2026-11-29 — review 49 (MERGED zc2a-bndp + 4.7 notice; Dev: item 2 LAX residency — device-only Lambda + device MAX_EIGENVALUE halo)
 Reviewed: 9ff6681bf4. Merged into su2kokkos af66b75 (2(a)-bndp: CNEMOKokkosData.hpp, CNEMOKokkosResidual.cpp,
 CNEMOEulerSolver.cpp, check.sh _bndp/_bndfull keys) + 7382f0f (your 4.7 turbulence notice); VALIDATION_LOG rows; port-plan matrix.
