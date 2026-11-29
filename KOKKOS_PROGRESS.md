@@ -277,3 +277,16 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   killed by sandbox teardown (empty nohup, no log) — the loop must ALWAYS use harness run_in_background for long builds.
   NEXT: build rc=0 -> run .r2_wallfnp2_super_cat.sh -> g1-wallfnp2-super_cat-r1.log; on PASS+PASS copy logs+case files, INDEX row,
   progress entry, commit; then queue step 6 (ledger).
+
+- 2026-11-29T04:53:59-05:00 [loop] round 262 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_044206_262.log
+
+- 2026-11-29 round 263 (this session): review-52 step 5 (MPI NP=2 _wallfnp2) — FINISHED GREEN.
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 122; GPU absent -> G7 stays BLOCKED).
+  State on entry: strict-mpi rebuild (r262 bg) had COMPLETED — build-wallf-strict-mpi-r1.log [94/94] Linking OK,
+  binary Nov 29 04:47; .r2_wallfnp2_super_cat.sh (TestCases/kokkos_nemo/) already RAN at 04:51 -> g1-wallfnp2-super_cat-r1.log:
+  G1 strict NP=2 super_cat_wallfnp2 PASS bitwise (OVERALL: PASS, max|dres|=0.00e+00, maxfield=0.00e+00);
+  cmp_outputs: convergence.dat PASS (24x11, 0 cells differ), soln_surface.csv PASS (12x350, 0 cells differ), CMP_OUTPUTS OVERALL: PASS;
+  check.sh rc=0, cmp_outputs rc=0. YES stage line: "wall force/heat flux/traction (2(a)-force): device, 179 wall vertices" + device-resident ON.
+  This round: copied chk_super_cat_wallfnp2_{NO,YES} log.txt + soln_surface.csv -> g1-wallfnp2-super_cat-r1__super_cat_{NO,YES}.{log,soln_surface.csv};
+  INDEX.md row added; committed (step 5 complete).
+  NEXT (queue step 6): ledger — RUN_TAG=_wallf SU2_KOKKOS_LEDGER=1 check.sh super_cat, grep KOKKOS_NEMO_LEDGER -> validation_logs/2026-11-29_2a-force/ledger-wallf-super_cat-r1.log; compare steady-iter DtoH vs baseline 1.805e+05 B; then step 7 (regress + NF).
