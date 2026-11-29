@@ -666,7 +666,7 @@ void CNEMOKokkosData::ActivateResident() {
   /*--- Device copies of the accumulator inputs that SetPrimVar's previous uploads may have left: none are trusted. ---*/
   primDeviceValid = secDeviceValid = consDeviceValid = false;
   gradPrimValid = gradRecValid = limValid = sensorValid = lambdaValid = false;
-  transportDeviceValid = bndViscHost = false;
+  transportDeviceValid = bndViscHost = wallForceHost = false;
 }
 
 void CNEMOKokkosData::DownloadGroup(Group g) {
@@ -962,7 +962,7 @@ void CNEMOKokkosData::MarkDeviceWritten(Group g) {
   if (!ResidentActive()) return;
   residency[g] = Residency::DEVICE;
   if (g == G_PRIMITIVE) bndPrimHost = false;
-  if (g == G_PRIMITIVE || g == G_GRADIENT) bndViscHost = false;
+  if (g == G_PRIMITIVE || g == G_GRADIENT) bndViscHost = wallForceHost = false;
   if (poison) PoisonGroup(g);
 }
 
@@ -1032,11 +1032,171 @@ void CNEMOKokkosData::SetViscousWallMarkers(const std::vector<int>& markers) {
                                            h_viscWallPoints.data(), h_viscWallPoints.size()));
 }
 
+void CNEMOKokkosData::SetWallForceMarkers(const std::vector<int>& markers, const std::vector<int>& catalytic) {
+  wallForceMode = false;
+  wallForceHost = false;
+  if (!viscousVars || !geo.domain_first) return;
+  if (h_markerPtr.empty()) {
+    auto hm = Kokkos::create_mirror_view_and_copy(HostSpace(), geo.marker_ptr);
+    h_markerPtr.assign(hm.data(), hm.data() + geo.nMarker + 1);
+  }
+  h_wallVtxOff.assign(geo.nMarker, -1);
+  std::vector<unsigned long> vtx;
+  std::vector<int> cat;
+  for (int m : markers) {
+    if (m < 0 || m >= int(geo.nMarker) || h_wallVtxOff[m] >= 0) continue;
+    h_wallVtxOff[m] = long(vtx.size());
+    for (auto k = h_markerPtr[m]; k < h_markerPtr[m + 1]; ++k) {
+      vtx.push_back(k);
+      cat.push_back((size_t(m) < catalytic.size()) ? catalytic[m] : 0);
+    }
+  }
+  const size_t rowW = 3 * size_t(nDim) + 3;
+  st.wallVtx = View1D<unsigned long>("NEMO::wallVtx", vtx.size());
+  st.wallCat = View1D<int>("NEMO::wallCat", cat.size());
+  st.wallForce = View2D<double>("NEMO::wallForce", vtx.size(), rowW);
+  h_wallForce = Kokkos::View<double**, Kokkos::LayoutRight, HostSpace>("NEMO::wallForceHost", vtx.size(), rowW);
+  Kokkos::deep_copy(st.wallVtx, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(vtx.data(), vtx.size()));
+  Kokkos::deep_copy(st.wallCat, Kokkos::View<const int*, HostSpace, Unmanaged>(cat.data(), cat.size()));
+  wallForceMode = true;
+}
+
+void CNEMOKokkosData::ComputeWallForces() {
+  /*--- 2(a)-force. Per solid-wall vertex, verbatim transcription of the per-vertex part of
+   *    CFVMFlowSolverBase::Friction_Forces (nemo branch; no roughness / QCR / wall functions: rejected by the
+   *    caller) and of the viscous term of CSolver::ComputeVertexTractions (domain vertices). Same statement order
+   *    and operations as the host code (strict build: bitwise); the host does the sums in vertex order. ---*/
+  auto& P = syncPerf[N_GROUPS];
+  Kokkos::Timer timer;
+  const auto n = st.wallVtx.extent(0);
+  if (n > 0) {
+    const auto vtx = st.wallVtx;
+    const auto cat = st.wallCat;
+    const auto out = st.wallForce;
+    const auto node = geo.vtx_node;
+    const auto normal = geo.vtx_normal;
+    const auto G = st.GradPrim;
+    const auto V = st.Primitive;
+    const auto mu = st.LamVisc, kk = st.ThermalCond, kve = st.ThermalCondVe;
+    const auto Ds = st.DiffCoeff, hs = st.Enthalpys;
+    const int nd = nDim, ns = nSpecies, npg = nPrimVarGrad;
+    const int iT = nSpecies, iTve = nSpecies + 1, iVel = nSpecies + 2, iRho = nSpecies + nDim + 3;
+    const unsigned long nDom = geo.nPointDomain;
+    Kokkos::parallel_for(
+        "NEMO::WallForces", Kokkos::RangePolicy<exec_space>(0, n), KOKKOS_LAMBDA(const size_t q) {
+          const auto k = vtx(q);
+          const auto i = node(k);
+          const double* g = G.data() + size_t(i) * npg * nd;
+          double Normal[3] = {0.0, 0.0, 0.0}, UnitNormal[3] = {0.0, 0.0, 0.0};
+          double Grad_Vel[3][3] = {{0.0}}, Grad_Temp[3] = {0.0}, Grad_Temp_ve[3] = {0.0};
+          double Tau[3][3] = {{0.0}}, TauElem[3] = {0.0}, TauTangent[3] = {0.0};
+          for (int d = 0; d < nd; ++d) Normal[d] = normal(k, d);
+
+          for (int iDim = 0; iDim < nd; iDim++) {
+            for (int jDim = 0; jDim < nd; jDim++) Grad_Vel[iDim][jDim] = g[(iVel + iDim) * nd + jDim];
+            Grad_Temp[iDim] = g[iT * nd + iDim];
+            Grad_Temp_ve[iDim] = g[iTve * nd + iDim];
+          }
+          const double Viscosity = mu(i);
+          const double Density = V(i, iRho);
+
+          /*--- GeometryToolbox::Norm = sqrt(DotProduct(a, a)). ---*/
+          double Area = 0.0;
+          for (int d = 0; d < nd; ++d) Area += Normal[d] * Normal[d];
+          Area = Kokkos::sqrt(Area);
+          for (int iDim = 0; iDim < nd; iDim++) UnitNormal[iDim] = Normal[iDim] / Area;
+
+          /*--- CNumerics::ComputeStressTensor(nDim, Tau, Grad_Vel, Viscosity) (density = turb_ke = 0). ---*/
+          double divVel = 0.0;
+          for (int iDim = 0; iDim < nd; iDim++) divVel += Grad_Vel[iDim][iDim];
+          const double zero = 0.0;
+          const double pTerm = 2. / 3. * (divVel * Viscosity + zero * zero);
+          for (int iDim = 0; iDim < nd; iDim++) {
+            for (int jDim = 0; jDim < nd; jDim++) Tau[iDim][jDim] = Viscosity * (Grad_Vel[iDim][jDim] + Grad_Vel[jDim][iDim]);
+            Tau[iDim][iDim] -= pTerm;
+          }
+
+          for (int iDim = 0; iDim < nd; iDim++) {
+            TauElem[iDim] = 0.0;
+            for (int jDim = 0; jDim < nd; jDim++) TauElem[iDim] += Tau[iDim][jDim] * UnitNormal[jDim];
+          }
+
+          /*--- GeometryToolbox::TangentProjection(nDim, Tau, UnitNormal, TauTangent). ---*/
+          for (int iDim = 0; iDim < nd; iDim++) {
+            double dp = 0.0;
+            for (int jDim = 0; jDim < nd; jDim++) dp += Tau[iDim][jDim] * UnitNormal[jDim];
+            TauTangent[iDim] = dp;
+          }
+          double normalProj = 0.0;
+          for (int iDim = 0; iDim < nd; iDim++) normalProj += TauTangent[iDim] * UnitNormal[iDim];
+          for (int iDim = 0; iDim < nd; iDim++) TauTangent[iDim] -= normalProj * UnitNormal[iDim];
+
+          /*--- NEMO heat flux. ---*/
+          const double thermal_conductivity_tr = kk(i);
+          const double thermal_conductivity_ve = kve(i);
+          double dTdn0 = 0.0, dTvedn0 = 0.0;
+          for (int d = 0; d < nd; ++d) dTdn0 += Grad_Temp[d] * UnitNormal[d];
+          for (int d = 0; d < nd; ++d) dTvedn0 += Grad_Temp_ve[d] * UnitNormal[d];
+          const double dTdn = -dTdn0;
+          const double dTvedn = -dTvedn0;
+          double HeatFlux = -(thermal_conductivity_tr * dTdn + thermal_conductivity_ve * dTvedn);
+          if (cat(q)) {
+            const double rho = V(i, iRho);
+            double sumJhs = 0.0;
+            for (int iSpecies = 0; iSpecies < ns; iSpecies++) {
+              for (int iDim = 0; iDim < nd; iDim++) {
+                const double dYdn =
+                    1.0 / rho * (g[iSpecies * nd + iDim] - V(i, iSpecies) * g[iRho * nd + iDim] / rho);
+                sumJhs += rho * Ds(i, iSpecies) * hs(i, iSpecies) * dYdn * UnitNormal[iDim];
+              }
+            }
+            HeatFlux += sumJhs;
+          }
+
+          for (int d = 0; d < nd; ++d) {
+            out(q, d) = TauElem[d];
+            out(q, nd + d) = TauTangent[d];
+          }
+          out(q, 2 * nd) = HeatFlux;
+          out(q, 2 * nd + 1) = Density;
+          out(q, 2 * nd + 2) = Viscosity;
+
+          /*--- CSolver::ComputeVertexTractions viscous term (domain vertices): DotProduct(nDim, Tau[iDim], Normal)
+           *    with Tau from GetVelocityGradient / GetLaminarViscosity (the same Tau as above). ---*/
+          for (int iDim = 0; iDim < nd; iDim++) {
+            double t = 0.0;
+            if (i < nDom)
+              for (int jDim = 0; jDim < nd; jDim++) t += Tau[iDim][jDim] * Normal[jDim];
+            out(q, 2 * nd + 3 + iDim) = t;
+          }
+        });
+    Kokkos::deep_copy(h_wallForce, st.wallForce);
+    P.bytes_d2h += double(st.wallForce.size()) * sizeof(double);
+  }
+  wallForceHost = true;
+  P.d2h += timer.seconds();
+}
+
 void CNEMOKokkosData::EnsureHostBoundaryPrimitive() {
   if (!ResidentActive()) return;
   /*--- NS (Friction_Forces): gradient + transport rows of the viscous-wall points. ---*/
   const bool viscStale = (residency[G_PRIMITIVE] == Residency::DEVICE || residency[G_GRADIENT] == Residency::DEVICE);
-  if (viscousVars && !bndViscHost && viscStale && !h_viscWallPoints.empty()) {
+  /*--- 2(a)-force: device wall quantities instead of the rows when the device copies of both groups are current;
+   *    if one group is host-owned (not expected in the resident steady state) the rows are downloaded as before
+   *    and the hooks fall back to the host arithmetic. ---*/
+  bool wallRows = true, wallFallback = false;
+  if (wallForceMode && viscStale) {
+    if (residency[G_PRIMITIVE] != Residency::HOST && residency[G_GRADIENT] != Residency::HOST &&
+        st.GradPrim.size() != 0) {
+      if (!wallForceHost) ComputeWallForces();
+      wallRows = false;
+    } else {
+      wallFallback = true;
+      wallForceHost = false;
+      if (!bndViscHost) ++wallForceFallbacks;
+    }
+  }
+  if (wallRows && viscousVars && !bndViscHost && viscStale && !h_viscWallPoints.empty()) {
     auto& P = syncPerf[N_GROUPS];
     Kokkos::Timer timer;
     const auto pts = st.viscWallPoints;
@@ -1080,6 +1240,8 @@ void CNEMOKokkosData::EnsureHostBoundaryPrimitive() {
     bndViscHost = true;
     P.d2h += timer.seconds();
   }
+  /*--- 2(a)-force fallback: the wall points get only the Pressure column below -> full Primitive download. ---*/
+  if (wallFallback && residency[G_PRIMITIVE] == Residency::DEVICE) EnsureHost(G_PRIMITIVE);
   if (residency[G_PRIMITIVE] != Residency::DEVICE || bndPrimHost) return;
   auto& P = syncPerf[N_GROUPS];
   Kokkos::Timer timer;

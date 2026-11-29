@@ -672,7 +672,7 @@ unsigned long CNEMOKokkosData::SetPrimVar() {
    *    NS transport only writes columns >= nPrimVarGrad), so Steps 3-4 read it without re-uploading. ---*/
   primDeviceValid = true;
   transportDeviceValid = deviceTransport;
-  bndViscHost = false;
+  bndViscHost = wallForceHost = false;
   secDeviceValid = true;
   consDeviceValid = true; /*--- device Solution (clipped / rolled back) == downloaded host Solution ---*/
   sensorValid = false;    /*--- SetPressureDiffusionSensor recomputes it on the host after SetPrimVar ---*/

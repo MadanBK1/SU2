@@ -4319,8 +4319,9 @@ public:
    * \brief Compute the tractions at the vertices.
    * \param[in] geometry - Geometrical definition.
    * \param[in] config   - Definition of the particular problem.
+   * \note virtual: CNEMOEulerSolver (Kokkos 2(a)-force) takes the viscous term from the device wall-force buffer.
    */
-  void ComputeVertexTractions(CGeometry *geometry, const CConfig *config);
+  virtual void ComputeVertexTractions(CGeometry *geometry, const CConfig *config);
 
   /*!
    * \brief Set the adjoints of the vertex tractions.

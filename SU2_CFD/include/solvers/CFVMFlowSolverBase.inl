@@ -2535,6 +2535,15 @@ void CFVMFlowSolverBase<V, FlowRegime>::Friction_Forces(const CGeometry* geometr
 
       Normal = geometry->vertex[iMarker][iVertex]->GetNormal();
 
+      /*--- Kokkos NEMO 2(a)-force: Tau . n, its tangent projection, viscosity, density and the heat flux of this
+       *    vertex from the device (same arithmetic as below); the host rows of the gradient / transport are then
+       *    not downloaded. Default: false (host path below unchanged). ---*/
+      su2double TauTangent[MAXNDIM] = {0.0};
+      su2double HeatFluxDevice = 0.0;
+      const bool wallDevice =
+          GetWallFrictionVertex(iMarker, iVertex, TauElem, TauTangent, Viscosity, Density, HeatFluxDevice);
+
+      if (!wallDevice) {
       for (iDim = 0; iDim < nDim; iDim++) {
         for (jDim = 0; jDim < nDim; jDim++) {
           Grad_Vel[iDim][jDim] = nodes->GetGradient_Primitive(iPoint, prim_idx.Velocity() + iDim, jDim);
@@ -2551,12 +2560,14 @@ void CFVMFlowSolverBase<V, FlowRegime>::Friction_Forces(const CGeometry* geometr
         if (WallType == WALL_TYPE::ROUGH) Viscosity += nodes->GetEddyViscosity(iPoint);
       }
       Density = nodes->GetDensity(iPoint);
+      }
 
       Area = GeometryToolbox::Norm(nDim, Normal);
       for (iDim = 0; iDim < nDim; iDim++) {
         UnitNormal[iDim] = Normal[iDim] / Area;
       }
 
+      if (!wallDevice) {
       /*--- Evaluate Tau ---*/
       CNumerics::ComputeStressTensor(nDim, Tau, Grad_Vel, Viscosity);
 
@@ -2576,8 +2587,8 @@ void CFVMFlowSolverBase<V, FlowRegime>::Friction_Forces(const CGeometry* geometr
       /*--- Compute wall shear stress (using the stress tensor). Compute wall skin friction coefficient, and heat flux
        * on the wall ---*/
 
-      su2double TauTangent[MAXNDIM] = {0.0};
       GeometryToolbox::TangentProjection(nDim, Tau, UnitNormal, TauTangent);
+      }
 
       WallShearStress[iMarker][iVertex] = GeometryToolbox::Norm(int(MAXNDIM), TauTangent);
 
@@ -2610,7 +2621,9 @@ void CFVMFlowSolverBase<V, FlowRegime>::Friction_Forces(const CGeometry* geometr
 
       /*--- Compute total and maximum heat flux on the wall ---*/
 
-      if (!nemo) {
+      if (wallDevice) {
+        HeatFlux[iMarker][iVertex] = HeatFluxDevice;
+      } else if (!nemo) {
         if ((FlowRegime == ENUM_REGIME::COMPRESSIBLE) || (FlowRegime == ENUM_REGIME::INCOMPRESSIBLE)) {
           thermal_conductivity = nodes->GetThermalConductivity(iPoint);
         }
