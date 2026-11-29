@@ -112,3 +112,5 @@ READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _b
   **Step 2 (review) DONE r242: G1 single-rank ALL PASS bitwise** — g1-lamdev-r1 rc=0 wall=33s (invwedge_lax_lamdev PASS),
   g1-lamhost-r1 rc=0 wall=34s (invwedge_lax_lamhost PASS). Logs validation_logs/2026-11-29_item2-lambda/{g1-lamdev,g1-lamhost}-r1.log + QUEUE_STATUS.
   Next: lam_queue.sh maxstep=2 (MPI NP=2 incl. halonone negative control), then steps 3-4 (ledger, regress+NF), then MERGE request.
+
+- 2026-11-28T20:15:09-05:00 [loop] round 242 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_200007_242.log
