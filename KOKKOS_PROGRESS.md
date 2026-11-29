@@ -259,3 +259,5 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   RUN_TAG=_wallfnp2 EXTRA_CFG="$FX(MARKER_PLOTTING=(Wall))" check.sh super_cat + cmp_outputs chk_super_cat_wallfnp2_NO/_YES)
   -> validation_logs/2026-11-29_2a-force/g1-wallfnp2-super_cat-r1.log.
   NEXT: build rc=0 -> run script; on PASS+PASS copy logs+case files, INDEX row, progress, commit; then queue step 6 (ledger).
+
+- 2026-11-29T03:53:49-05:00 [loop] round 260 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_034237_260.log
