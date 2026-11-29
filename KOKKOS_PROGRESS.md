@@ -343,3 +343,7 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
   STEP 2 RESULT (GREEN): g1-ilun1-r1.log OVERALL PASS — super_cat_ilun1 + invwedge_ausm_ilun1 both bitwise (max|dres|=0.00e+00, field 0.00e+00);
   g1-ilun2-r1.log OVERALL PASS — super_cat_ilun2 bitwise. YES setup line: "[KOKKOS] ILU(n>0) device build (fill-in 1): team-per-row". INDEX rows added; committed.
   NEXT (queue step 3): `bash TestCases/kokkos_nemo/.ilun_step3_r1.sh` -> g1-ilun1row-r1.log (SU2_KOKKOS_ILU_BUILD=row _ilun1row) + g1-ilun1host-r1.log (SU2_KOKKOS_ILUN_HOST=1 _ilun1host); then step 4 A/B (SU2_KOKKOS_PRECOND_VERIFY=1).
+- 2026-11-29 round 268 cont.: review-54 step 3 (kernel variant + host control) GREEN.
+  g1-ilun1row-r1.log OVERALL PASS bitwise (YES line 228: "[KOKKOS] ILU(n>0) device build (fill-in 1): row-per-thread");
+  g1-ilun1host-r1.log OVERALL PASS bitwise (YES log: no device-build line -> host path via SU2_KOKKOS_ILUN_HOST=1). chk logs copied from kk/runs; INDEX rows added; committed.
+  NEXT (queue step 4): `bash TestCases/kokkos_nemo/.ilun_step4_r1.sh` -> ab-ilun1-r1.log (SU2_KOKKOS_PRECOND_VERIFY=1 _ilun1ab; gate: precond verify non-bitwise=0); then step 5 ledger.
