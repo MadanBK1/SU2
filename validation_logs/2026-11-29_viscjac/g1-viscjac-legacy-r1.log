@@ -1,0 +1,54 @@
+super_cat NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=17.98s
+super_cat YES exit=0 wall=18.28s
+  residual row NO : [-5.2325980e+00 -5.7578920e+00 -2.0647960e+01 -2.0637121e+01
+ -2.0515889e+01  1.2469520e+00 -3.2052830e+00 -2.8369000e-02
+  2.5064100e-01  3.2444000e+04]
+  residual row YES: [-5.2325980e+00 -5.7578920e+00 -2.0647960e+01 -2.0637121e+01
+ -2.0515889e+01  1.2469520e+00 -3.2052830e+00 -2.8369000e-02
+  2.5064100e-01  3.2444000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  super_cat_vjleg: PASS
+axi_visccone NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=18.86s
+axi_visccone YES exit=0 wall=19.59s
+  residual row NO : [-5.2152390e+00 -5.7393730e+00 -2.0560910e+01 -2.0517094e+01
+ -2.0406632e+01  1.2627790e+00 -3.2054840e+00 -1.5695000e-02
+  9.3205000e-02  3.2641000e+04]
+  residual row YES: [-5.2152390e+00 -5.7393730e+00 -2.0560910e+01 -2.0517094e+01
+ -2.0406632e+01  1.2627790e+00 -3.2054840e+00 -1.5695000e-02
+  9.3205000e-02  3.2641000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  axi_visccone_vjleg: PASS
+supin_visc NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=17.12s
+supin_visc YES exit=0 wall=17.87s
+  residual row NO : [-5.2325960e+00 -5.7578900e+00 -2.0647968e+01 -2.0637117e+01
+ -2.0515923e+01  1.2469560e+00 -3.2052820e+00 -2.8369000e-02
+  2.5064100e-01  3.2444000e+04]
+  residual row YES: [-5.2325960e+00 -5.7578900e+00 -2.0647968e+01 -2.0637117e+01
+ -2.0515923e+01  1.2469560e+00 -3.2052820e+00 -2.8369000e-02
+  2.5064100e-01  3.2444000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  supin_visc_vjleg: PASS
+viscper_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=1.89s
+viscper_ausm YES exit=0 wall=1.86s
+  residual row NO : [  0.165734  -0.357966  -9.752031 -13.726498  -7.389422   3.512293
+   2.955971   6.550521   4.659813]
+  residual row YES: [  0.165734  -0.357966  -9.752031 -13.726498  -7.389422   3.512293
+   2.955971   6.550521   4.659813]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  viscper_ausm_vjleg: PASS
+smol_maxwell NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=17.00s
+smol_maxwell YES exit=0 wall=17.86s
+  residual row NO : [-5.2150910e+00 -5.7398540e+00 -2.0632449e+01 -2.0657149e+01
+ -2.0402433e+01  1.2390620e+00 -3.1651080e+00 -1.6268000e-01
+  2.3313300e-01 -6.0858000e+03]
+  residual row YES: [-5.2150910e+00 -5.7398540e+00 -2.0632449e+01 -2.0657149e+01
+ -2.0402433e+01  1.2390620e+00 -3.1651080e+00 -1.6268000e-01
+  2.3313300e-01 -6.0858000e+03]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  smol_maxwell_vjleg: PASS
+OVERALL: PASS
