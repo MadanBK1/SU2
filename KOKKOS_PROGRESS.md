@@ -307,3 +307,10 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   YES stage line: "wall force/heat flux/traction (2(a)-force): device, 370 wall vertices".
   Archived: ledger-wallf-super_cat-r1.log + __super_cat_{NO,YES}.log + YES soln_surface.csv -> validation_logs/2026-11-29_2a-force/; INDEX row added.
   NEXT (queue step 7): regress + NF -> g1-wallf-regress-r1.log, nf-wallf-super_cat-r1.log; then step 9 MERGE request with non-empty reason.
+- 2026-11-29 round 265 (this session): review-52 step 7 (regress + NF).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 122; GPU absent -> G7 stays BLOCKED).
+  Binaries confirmed post-dev-code: strict 11-29 02:01, serial 02:02 (review-52 step 1 builds); strict-mpi 04:47.
+  Script TestCases/kokkos_nemo/.wallf_step7_r1.sh: (a) regress 19-case list strict G1 (REF_MODE=HOST RES_TOL=0 FIELD_TOL=0)
+  -> g1-wallf-regress-r1.log; (b) NF CASE=super_cat production K=10 ITERS 11 100 -> nf-wallf-super_cat-r1.log.
+  Launched in background (harness run_in_background). NEXT: on PASS copy logs -> validation_logs/2026-11-29_2a-force/, INDEX rows,
+  then step 9 MERGE request `READY FOR REVIEW: MERGE: 2a-force — steps 1-7 all GREEN`.
