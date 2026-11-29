@@ -300,3 +300,10 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   Compare steady-iter DtoH vs baseline 1.805e+05 B (ledger-force-base-super_cat-r1.log).
   NEXT: on PASS grep KOKKOS_NEMO_LEDGER lines, copy chk_super_cat_wallf_{NO,YES} logs if present, INDEX row, progress, commit;
   then queue step 7 (regress + NF) -> g1-wallf-regress-r1.log, nf-wallf-super_cat-r1.log; then step 9 MERGE request.
+  RESULT step 6: G1 strict super_cat_wallf PASS bitwise (OVERALL: PASS, max|dres|=0.00e+00, maxfield=0.00e+00, check.sh rc=0).
+  Ledger (chk_super_cat_wallf_YES/log.txt, 5 KOKKOS_NEMO_LEDGER lines): steady it9 HtoD 0.000e+00 B, DtoH 3.963e+04 B
+  (BC 1.360e+02 B; sync Primitive+secondaries 3.940e+02 B; sync boundary Primitive + viscous-wall gradient/transport 3.910e+04 B).
+  Baseline r251 same case: DtoH 1.805e+05 B (1.800e+05 B boundary sync) -> down ~78%; well below 1.805e+05 B as expected.
+  YES stage line: "wall force/heat flux/traction (2(a)-force): device, 370 wall vertices".
+  Archived: ledger-wallf-super_cat-r1.log + __super_cat_{NO,YES}.log + YES soln_surface.csv -> validation_logs/2026-11-29_2a-force/; INDEX row added.
+  NEXT (queue step 7): regress + NF -> g1-wallf-regress-r1.log, nf-wallf-super_cat-r1.log; then step 9 MERGE request with non-empty reason.
