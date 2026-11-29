@@ -245,3 +245,9 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   check.sh super_cat + cmp_outputs.py chk_super_cat_wallfhost_NO/_YES) -> g1-wallfhost-super_cat-r1.log (running in background at session end).
   EXPECT key super_cat_wallfhost present in check.sh (expects host (SU2_KOKKOS_NEMO_WALLFORCE_HOST=1) + device-resident ON).
   NEXT: on PASS+PASS -> copy logs+case files, add INDEX row, progress entry, commit; then queue step 5 (MPI NP=2 _wallfnp2).
+  STEP 4 DONE (GREEN): .r2_wallfhost_super_cat.sh -> g1-wallfhost-super_cat-r1.log:
+    G1 strict super_cat_wallfhost PASS bitwise (OVERALL: PASS, max|dres|=0.00e+00, maxfield=0.00e+00);
+    cmp_outputs: convergence.dat PASS (0 cells differ, 24 cols x 11 rows), soln_surface.csv PASS (0 cells differ, 12 cols x 350 rows), CMP_OUTPUTS OVERALL: PASS; check.sh rc=0, cmp_outputs rc=0.
+    YES run stage lines: "wall force/heat flux/traction (2(a)-force): host (SU2_KOKKOS_NEMO_WALLFORCE_HOST=1)" + "boundary sync ... 0 pressure-only (2(a) step 2: full rows)" + "device-resident state (Step 6): ON".
+    Logs + 4 case files + INDEX row committed.
+  NEXT (queue step 5): MPI NP=2 — RUN_TAG=_wallfnp2 EXTRA_CFG="$FX(+MARKER_PLOTTING=(Wall))" check.sh super_cat + cmp_outputs chk_super_cat_wallfnp2_NO/_YES -> g1-wallfnp2-super_cat-r1.log (strict-mpi binary; if NP=2 differs also with WALLFORCE_HOST=1, use REF_NP=2).
