@@ -2272,6 +2272,18 @@ class CFVMFlowSolverBase : public CSolver {
   void Friction_Forces(const CGeometry* geometry, const CConfig* config) final;
 
   /*!
+   * \brief Hook of Friction_Forces (Kokkos NEMO 2(a)-force): per-vertex wall quantities computed elsewhere (device).
+   *        Returns false (default) -> Friction_Forces computes them from the host gradient / transport rows.
+   * \param[out] tauElem - Tau . UnitNormal (nDim); tauTangent - tangent projection (nDim; slots >= nDim untouched);
+   *             viscosity - laminar viscosity; density - density; heatFlux - wall heat flux (NEMO branch).
+   */
+  virtual bool GetWallFrictionVertex(unsigned short iMarker, unsigned long iVertex, su2double* tauElem,
+                                     su2double* tauTangent, su2double& viscosity, su2double& density,
+                                     su2double& heatFlux) const {
+    return false;
+  }
+
+  /*!
    * \brief Compute the buffet sensor.
    * \param[in] geometry - Geometrical definition of the problem.
    * \param[in] config - Definition of the particular problem.

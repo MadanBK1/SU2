@@ -141,6 +141,8 @@ protected:
    *        lazily (SyncHostData, LinSysResSquaredNorm).
    */
   std::string Device_ResidentUnsupported(const CConfig *config) const;
+  /*! \brief 2(a)-force: why the device wall force / heat-flux / traction quantities are not used ("" = used). */
+  std::string Device_WallForceUnsupported(const CConfig *config) const;
   bool deviceResident = false;   /*!< \brief Device-resident mode (decided at construction). */
   unsigned long mgHostTransfers = 0; /*!< \brief 4.6-MG step 1: fine-level MG transfer syncs (perf line). */
   /*! \brief 4.6-MG2: why the device MG path (coarse levels resident, device transfer operators) is off ("" = on). */
@@ -252,6 +254,18 @@ protected:
   void SetReferenceValues(const CConfig& config) final;
 
 public:
+
+  /*!
+   * \brief 2(a)-force hook of CFVMFlowSolverBase::Friction_Forces: the vertex quantities from the device wall-force
+   *        buffer (downloaded by SyncHostData BOUNDARY) if current, else false (host arithmetic).
+   */
+  bool GetWallFrictionVertex(unsigned short iMarker, unsigned long iVertex, su2double* tauElem, su2double* tauTangent,
+                             su2double& viscosity, su2double& density, su2double& heatFlux) const override;
+  /*!
+   * \brief CSolver::ComputeVertexTractions with the viscous term (Tau . Normal) from the device wall-force buffer
+   *        (2(a)-force); same statements otherwise. Falls back to CSolver::ComputeVertexTractions.
+   */
+  void ComputeVertexTractions(CGeometry *geometry, const CConfig *config) override;
 
   /*!
    * \brief 4.6-Periodic: PERIODIC_RESIDUAL comms (CFVMFlowSolverBase::BC_Periodic). Device-resident: the residual /

@@ -335,13 +335,36 @@ CNEMOEulerSolver::CNEMOEulerSolver(CGeometry *geometry, CConfig *config,
            *    there (Pressure_Forces; ComputeVertexTractions with viscous_flow false) -> Pressure column only.
            *    Viscous runs keep full rows (ComputeVertexTractions reads viscosity / velocity gradient at every
            *    solid wall). SU2_KOKKOS_NEMO_BND_FULLROW=1 = step-1 full rows (control). ---*/
-          bool fullRow = all || config->GetViscous();
+          /*--- 2(a)-force: viscous runs, Friction_Forces / ComputeVertexTractions take the wall quantities from the
+           *    device (CNEMOKokkosData::ComputeWallForces, 3*nDim+3 doubles per solid-wall vertex) -> the solid-wall
+           *    points need only the Pressure column (Pressure_Forces / ComputeVertexTractions inviscid term).
+           *    SU2_KOKKOS_NEMO_WALLFORCE_HOST=1 = previous path (gradient / transport / full rows; control). ---*/
+          bool wallDev = false;
+          if (iMesh == MESH_0 && config->GetViscous()) {
+            std::string why = all ? std::string("all markers kept") : Device_WallForceUnsupported(config);
+            if (why.empty()) {
+              std::vector<int> sw, catf(config->GetnMarker_All(), 0);
+              for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++) {
+                if (config->GetSolid_Wall(iMarker)) sw.push_back(iMarker);
+                catf[iMarker] = config->GetCatalytic_Wall(iMarker) ? 1 : 0;
+              }
+              kokkosData->SetWallForceMarkers(sw, catf);
+              wallDev = kokkosData->WallForceMode();
+              if (!wallDev) why = "geometry not domain-first";
+            }
+            if (rank == MASTER_NODE)
+              cout << "[KOKKOS_NEMO] stage wall force/heat flux/traction (2(a)-force): "
+                   << (wallDev ? "device, " + std::to_string(kokkosData->NumWallForceVertices()) + " wall vertices"
+                               : "host (" + why + ")")
+                   << endl;
+          }
+          bool fullRow = all || (config->GetViscous() && !wallDev);
           const char* envFull = std::getenv("SU2_KOKKOS_NEMO_BND_FULLROW");
           if (envFull != nullptr && std::atoi(envFull) != 0) fullRow = true;
           std::vector<int> pm;
           if (!fullRow)
             for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++)
-              if (config->GetSolid_Wall(iMarker) && !config->GetViscous_Wall(iMarker) &&
+              if (config->GetSolid_Wall(iMarker) && (!config->GetViscous_Wall(iMarker) || wallDev) &&
                   config->GetMarker_All_Analyze(iMarker) != YES)
                 pm.push_back(iMarker);
           kokkosData->SetForceMarkers(fm, pm);
@@ -4281,6 +4304,101 @@ bool CNEMOEulerSolver::Device_ViscousResidual(CGeometry *geometry, CSolver **sol
   (void)iMesh;
   return false;
 #endif
+}
+
+std::string CNEMOEulerSolver::Device_WallForceUnsupported(const CConfig *config) const {
+  if (!config->GetViscous()) return "inviscid";
+  if (const char* e = std::getenv("SU2_KOKKOS_NEMO_WALLFORCE_HOST")) {
+    if (std::atoi(e) != 0) return "SU2_KOKKOS_NEMO_WALLFORCE_HOST=1";
+  }
+  if (config->GetnRoughWall() > 0) return "rough walls";
+  if (config->GetSAParsedOptions().qcr2000) return "QCR";
+  for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++)
+    if (config->GetViscous_Wall(iMarker) &&
+        config->GetWallFunction_Treatment(config->GetMarker_All_TagBound(iMarker)) != WALL_FUNCTIONS::NONE)
+      return "wall functions";
+  return "";
+}
+
+bool CNEMOEulerSolver::GetWallFrictionVertex(unsigned short iMarker, unsigned long iVertex, su2double* tauElem,
+                                             su2double* tauTangent, su2double& viscosity, su2double& density,
+                                             su2double& heatFlux) const {
+#ifdef HAVE_KOKKOS
+  if (!kokkosData) return false;
+  const double* r = kokkosData->WallForceRow(iMarker, iVertex);
+  if (r == nullptr) return false;
+  for (unsigned short iDim = 0; iDim < nDim; iDim++) {
+    tauElem[iDim] = r[iDim];
+    tauTangent[iDim] = r[nDim + iDim];
+  }
+  heatFlux = r[2 * nDim];
+  density = r[2 * nDim + 1];
+  viscosity = r[2 * nDim + 2];
+  return true;
+#else
+  (void)iMarker; (void)iVertex; (void)tauElem; (void)tauTangent; (void)viscosity; (void)density; (void)heatFlux;
+  return false;
+#endif
+}
+
+void CNEMOEulerSolver::ComputeVertexTractions(CGeometry *geometry, const CConfig *config) {
+#ifdef HAVE_KOKKOS
+  /*--- 2(a)-force: every solid-wall marker must have current device rows (viscous runs), else host version. ---*/
+  bool dev = kokkosData && config->GetViscous();
+  for (auto iMarker = 0u; dev && iMarker < config->GetnMarker_All(); iMarker++)
+    if (config->GetSolid_Wall(iMarker) && geometry->nVertex[iMarker] > 0 &&
+        kokkosData->WallForceRow(iMarker, 0) == nullptr)
+      dev = false;
+  if (dev) {
+    /*--- Verbatim CSolver::ComputeVertexTractions; DotProduct(nDim, Tau[iDim], Normal) from the device row. ---*/
+    const bool viscous_flow = config->GetViscous();
+    const su2double Pressure_Inf = config->GetPressure_FreeStreamND();
+
+    for (auto iMarker = 0u; iMarker < config->GetnMarker_All(); iMarker++) {
+
+      /*--- If this is defined as a wall ---*/
+      if (!config->GetSolid_Wall(iMarker)) continue;
+
+      // Loop over the vertices
+      for (auto iVertex = 0ul; iVertex < geometry->nVertex[iMarker]; iVertex++) {
+
+        // Recover the point index
+        const auto iPoint = geometry->vertex[iMarker][iVertex]->GetNode();
+
+        su2double auxForce[3] = {0.0};
+
+        // Check if the node belongs to the domain (i.e, not a halo node).
+        if (geometry->nodes->GetDomain(iPoint)) {
+
+          // Get the normal at the vertex: this normal goes inside the fluid domain.
+          const su2double* Normal = geometry->vertex[iMarker][iVertex]->GetNormal();
+
+          // Retrieve the values of pressure
+          const su2double Pn = nodes->GetPressure(iPoint); // base_nodes is private to CSolver (same object)
+
+          // Calculate tn in the fluid nodes for the inviscid term --> Units of force (non-dimensional).
+          for (unsigned short iDim = 0; iDim < nDim; iDim++)
+            auxForce[iDim] = -(Pn-Pressure_Inf)*Normal[iDim];
+
+          // Calculate tn in the fluid nodes for the viscous term (device: Tau . Normal)
+          if (viscous_flow) {
+            const double* r = kokkosData->WallForceRow(iMarker, iVertex);
+            for (unsigned short iDim = 0; iDim < nDim; iDim++) {
+              auxForce[iDim] += r[2 * nDim + 3 + iDim];
+            }
+          }
+        }
+
+        // Redimensionalize the forces (Lref is 1, thus only Pref is needed).
+        for (unsigned short iDim = 0; iDim < nDim; iDim++) {
+          VertexTraction[iMarker][iVertex][iDim] = config->GetPressure_Ref() * auxForce[iDim];
+        }
+      }
+    }
+    return;
+  }
+#endif
+  CSolver::ComputeVertexTractions(geometry, config);
 }
 
 bool CNEMOEulerSolver::Device_ResidentActive() const {

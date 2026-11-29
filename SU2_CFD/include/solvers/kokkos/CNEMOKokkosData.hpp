@@ -196,6 +196,11 @@ class CNEMOKokkosData {
     View1D<double> BStateVisc;             /*!< far-field viscous state: Cvve | dTdU | dTvedU | gradient (node_infty) */
     View1D<unsigned long> viscWallPoints;  /*!< unique points of the viscous-wall markers (forces / heat flux) */
     View2D<double> viscWallStage;          /*!< (n, nPrimVarGrad*nDim + 3 + 2*nSpecies) staging */
+    /*--- 2(a)-force: per solid-wall vertex (flattened vertex index, marker order) wall quantities. ---*/
+    View1D<unsigned long> wallVtx;         /*!< flattened vertex index of each wall-force row */
+    View1D<int> wallCat;                   /*!< config Catalytic_Wall of the row's marker */
+    View2D<double> wallForce;              /*!< (nWallVtx, 3*nDim+3): TauElem | TauTangent | HeatFlux | Density |
+                                                Viscosity | Tau.Normal (traction viscous term, domain vertices) */
 
     /*--- Batch A (allocated on first use). Sensor above: device SetPressureDiffusionSensor (AUSM+M). ---*/
     View2D<double> AuxVar;                 /*!< (nPoint, 3) axisymmetric auxiliary variables (CVariable::AuxVar) */
@@ -550,6 +555,26 @@ class CNEMOKokkosData {
   size_t NumBoundarySyncPoints() const { return h_bndPoints.size() + h_bndPPoints.size(); }
   size_t NumBoundaryPressureOnlyPoints() const { return h_bndPPoints.size(); }
   size_t NumBoundaryPointsAll() const { return nBndPointsAll ? nBndPointsAll : h_bndPoints.size(); }
+  /*!
+   * \brief 2(a)-force: device per-vertex wall quantities of these (solid-wall) markers for Friction_Forces and
+   *        ComputeVertexTractions (CNEMOEulerSolver hooks). EnsureHostBoundaryPrimitive then computes them on the
+   *        device and downloads (3*nDim+3) doubles per vertex instead of the gradient / transport / Primitive rows
+   *        of the wall points. Call after EnableResident (NS only). catalytic[m] = config->GetCatalytic_Wall(m).
+   */
+  void SetWallForceMarkers(const std::vector<int>& markers, const std::vector<int>& catalytic);
+  /*! \brief Device kernel of the wall quantities (verbatim CFVMFlowSolverBase::Friction_Forces NEMO branch and
+   *         CSolver::ComputeVertexTractions viscous term) + DtoH of st.wallForce. */
+  void ComputeWallForces();
+  /*! \brief Row of (iMarker, iVertex) in the downloaded wall-force buffer, nullptr if not current / not a row. */
+  const double* WallForceRow(unsigned short iMarker, unsigned long iVertex) const {
+    if (!wallForceMode || !wallForceHost || !ResidentActive() || iMarker >= h_wallVtxOff.size() ||
+        h_wallVtxOff[iMarker] < 0)
+      return nullptr;
+    return &h_wallForce(size_t(h_wallVtxOff[iMarker]) + iVertex, 0);
+  }
+  bool WallForceMode() const { return wallForceMode; }
+  size_t NumWallForceVertices() const { return h_wallForce.extent(0); }
+  unsigned long WallForceFallbacks() const { return wallForceFallbacks; }
   /*! \brief The AUSM+M sensor on the device is stale (set false by SetPrimVar, true when uploaded). */
   bool SensorOnDevice() const { return sensorValid; }
   /*! \brief Copy of the host Non_Physical / Non_Physical_Counter (A/B snapshot), and restore. */
@@ -592,7 +617,10 @@ class CNEMOKokkosData {
   void EnsureHost(Group g);
   void EnsureDevice(Group g);
   void MarkDeviceWritten(Group g);
-  void MarkHostWritten(Group g) { if (resident) residency[g] = Residency::HOST; }
+  void MarkHostWritten(Group g) {
+    if (resident) residency[g] = Residency::HOST;
+    if (g == G_PRIMITIVE || g == G_GRADIENT) wallForceHost = false;
+  }
   /*! \brief DtoH of the Primitive rows of every marker-vertex point (force / traction computations), and (NS) of the
    *         gradient + transport rows of the viscous-wall points (Friction_Forces: shear stress, heat flux). */
   void EnsureHostBoundaryPrimitive();
@@ -856,6 +884,11 @@ class CNEMOKokkosData {
   View3D<double> symStageAux;  /*!< (nSymPoints, 3, nDim) staging of the AuxVar gradient symmetry rows */
   void AllocateAuxVar();
   std::vector<unsigned long> h_viscWallPoints;
+  /*--- 2(a)-force. ---*/
+  std::vector<long> h_wallVtxOff;  /*!< per marker: first wall-force row, -1 if the marker has none */
+  Kokkos::View<double**, Kokkos::LayoutRight, Kokkos::HostSpace> h_wallForce;
+  bool wallForceMode = false, wallForceHost = false;
+  unsigned long wallForceFallbacks = 0; /*!< syncs where a group was host-owned (old row download used) */
   std::vector<double> bstateViscCache;
  public:
   /*--- Public only because it encloses a KOKKOS_LAMBDA: nvcc rejects extended __host__ __device__ lambdas in
