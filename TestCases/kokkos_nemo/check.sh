@@ -128,6 +128,11 @@ declare -A EXPECT=( [invwedge_lax]="stage centered residual (LAX-FRIEDRICH): dev
                     [invper_ausm_permusclab]="periodic comms (4.6-Periodic): host|device-resident state (Step 6): OFF (SU2_KOKKOS_STAGE_VERIFY)"
                     [super_cat_iluteam]="ILU(0) device build: team-per-row|device-resident state (Step 6): ON"
                     [super_cat_ilurow]="ILU(0) device build: row-per-thread|device-resident state (Step 6): ON"
+                    [super_cat_ilun1]="ILU(n>0) device build (fill-in 1): team-per-row|device-resident state (Step 6): ON"
+                    [super_cat_ilun2]="ILU(n>0) device build (fill-in 2): team-per-row|device-resident state (Step 6): ON"
+                    [super_cat_ilun1row]="ILU(n>0) device build (fill-in 1): row-per-thread|device-resident state (Step 6): ON"
+                    [invwedge_ausm_ilun1]="ILU(n>0) device build (fill-in 1): team-per-row|device-resident state (Step 6): ON"
+                    [super_cat_ilun1host]="device-resident state (Step 6): ON"
                     [super_cat_pycustom]="stage bc:ISOTHERMAL (Wall) [non-catalytic] [py-custom Twall]: device|device-resident state (Step 6): ON"
                     [invwedge_dyn_dyn1st]="stage dynamic grid (grid-velocity dt/eigenvalue terms + GCL, metric re-upload per time step): device|stage time step (spectral radii + local dt + min/max reduce): device|stage dual-time source (1st order): device|device-resident state (Step 6): ON" )
 cases=("$@"); [ ${#cases[@]} -eq 0 ] && cases=(invwedge_ausm thermalbath super_cat axi_visccone)

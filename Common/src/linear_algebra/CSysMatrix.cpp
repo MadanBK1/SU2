@@ -90,6 +90,7 @@ CSysMatrix<ScalarType>::~CSysMatrix() {
   GPUMemoryAllocation::gpu_free(d_col_ind_ilu);
   GPUMemoryAllocation::gpu_free(d_ilu_level_ptr);
   GPUMemoryAllocation::gpu_free(d_ilu_level_rows);
+  GPUMemoryAllocation::gpu_free(d_ilu_to_mat);
   GPUMemoryAllocation::gpu_free(d_lusgs_fwd_ptr);
   GPUMemoryAllocation::gpu_free(d_lusgs_fwd_rows);
   GPUMemoryAllocation::gpu_free(d_lusgs_bwd_ptr);
@@ -733,9 +734,14 @@ void CSysMatrix<ScalarType>::ComputeJacobiPreconditioner(const CSysVector<Scalar
 template <class ScalarType>
 void CSysMatrix<ScalarType>::BuildILUPreconditioner() {
 #ifdef HAVE_KOKKOS
-  /*--- Device-authoritative values: ILU(0) is factorized on the device; ILU(n>0) downloads the values (host build). ---*/
+  /*--- Device-authoritative values: ILU(n) is factorized on the device (4.6: also n > 0, the fill-in blocks start
+   *    from zero as in InitIluRow); SU2_KOKKOS_ILUN_HOST=1 keeps the old ILU(n>0) path (download values, host build). ---*/
   if (kokkos_values_on_device && !kokkos_force_host_build) {
-    if (ilu_fill_in == 0 && !levels_ilu.empty()) {
+    static const bool ilunHost = [] {
+      const char* env = std::getenv("SU2_KOKKOS_ILUN_HOST");
+      return env && std::string(env) == "1";
+    }();
+    if ((ilu_fill_in == 0 || !ilunHost) && nVar == nEqn && !levels_ilu.empty()) {
       KokkosBuildILUPreconditioner();
       return;
     }

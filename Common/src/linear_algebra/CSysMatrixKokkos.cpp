@@ -521,6 +521,30 @@ void CSysMatrix<ScalarType>::EnsureKokkosILUStructure() {
   if (d_ilu_level_rows == nullptr)
     d_ilu_level_rows = GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(
         levels_ilu.innerIdx(), level_rows * sizeof(unsigned long));
+
+  /*--- 4.6 ILU(n>0) device build: InitIluRow's merge of the ILU row with the matrix row, as a fixed map (built once,
+   *    the patterns are immutable). Same result as the CPU walk: a matching column copies the matrix block, any other
+   *    ILU column (fill-in) is zeroed. ---*/
+  if (ilu_fill_in != 0 && d_ilu_to_mat == nullptr) {
+    std::vector<long> map(nnz_ilu, -1l);
+    for (unsigned long iPoint = 0; iPoint < nPoint; ++iPoint) {
+      auto indexMat = row_ptr[iPoint];
+      const auto endMat = row_ptr[iPoint + 1];
+      for (auto index = row_ptr_ilu[iPoint]; index < row_ptr_ilu[iPoint + 1];) {
+        const auto jPoint = col_ind_ilu[index];
+        if (indexMat == endMat || jPoint < col_ind[indexMat]) {
+          ++index;
+        } else {
+          if (jPoint == col_ind[indexMat]) {
+            map[index] = static_cast<long>(indexMat);
+            ++index;
+          }
+          ++indexMat;
+        }
+      }
+    }
+    d_ilu_to_mat = GPUMemoryAllocation::gpu_alloc_cpy<const long>(map.data(), nnz_ilu * sizeof(long));
+  }
 }
 
 /*--- KOKKOS DEVICE ILU APPLY --------------------------------------------------
@@ -886,8 +910,7 @@ void CSysMatrix<ScalarType>::KokkosBuildJacobiPreconditioner() {
 template <class ScalarType>
 void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
   if (ILU_matrix == nullptr || nnz_ilu == 0 || levels_ilu.empty()) return;
-  if (ilu_fill_in != 0 || nVar != nEqn)
-    SU2_MPI::Error("Kokkos ILU build supports ILU(0) with square blocks only.", CURRENT_FUNCTION);
+  if (nVar != nEqn) SU2_MPI::Error("Kokkos ILU build supports square blocks only.", CURRENT_FUNCTION);
   Kokkos::Timer timer;
   EnsureKokkosILUStructure();
 
@@ -899,6 +922,8 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
   const auto columns = d_col_ind_ilu;
   const auto level_rows = d_ilu_level_rows;
   const unsigned long nv = nVar, bs = nVar * nVar, end = nPointDomain;
+  const bool fillIn = (ilu_fill_in != 0);
+  const auto iluToMat = d_ilu_to_mat;
 
   /*--- 4.8 perf: one team per row, block entries / (k-block, entry) pairs spread over the team's threads.
    *    Every block entry is computed by exactly the same statement sequence as the per-row kernel below
@@ -912,7 +937,11 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
   static bool reported = false;
   if (!reported && SU2_MPI::GetRank() == MASTER_NODE) {
     reported = true;
-    std::cout << "[KOKKOS] ILU(0) device build: " << (teamBuild ? "team-per-row" : "row-per-thread") << std::endl;
+    if (fillIn)
+      std::cout << "[KOKKOS] ILU(n>0) device build (fill-in " << ilu_fill_in << "): "
+                << (teamBuild ? "team-per-row" : "row-per-thread") << std::endl;
+    else
+      std::cout << "[KOKKOS] ILU(0) device build: " << (teamBuild ? "team-per-row" : "row-per-thread") << std::endl;
   }
   if (teamBuild) {
     using execution_space = Kokkos::DefaultExecutionSpace;
@@ -939,9 +968,15 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
             scratch_view block(team.team_scratch(0), bs);
             const auto rowBeg = rows[iPoint] * bs, rowEnd = rows[iPoint + 1] * bs;
 
-            /*--- InitIluRow (ILU0: direct copy of the row's blocks). ---*/
-            Kokkos::parallel_for(Kokkos::TeamThreadRange(team, rowBeg, rowEnd),
-                                 [&](const unsigned long idx) { ilu[idx] = values[idx]; });
+            /*--- InitIluRow (ILU0: direct copy of the row's blocks; ILUn: copy the matching matrix block or zero). ---*/
+            Kokkos::parallel_for(Kokkos::TeamThreadRange(team, rowBeg, rowEnd), [&](const unsigned long idx) {
+              if (!fillIn) {
+                ilu[idx] = values[idx];
+              } else {
+                const auto m = iluToMat[idx / bs];
+                ilu[idx] = (m < 0) ? ScalarType(0.0) : values[static_cast<unsigned long>(m) * bs + idx % bs];
+              }
+            });
             team.team_barrier();
 
             if (!firstLevel) {
@@ -1014,8 +1049,15 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
         "SU2::KokkosILU0Build", range_policy(first, last), KOKKOS_LAMBDA(const unsigned long k) {
           const auto iPoint = level_rows[k];
 
-          /*--- InitIluRow (ILU0: direct copy of the row's blocks). ---*/
-          for (auto idx = rows[iPoint] * bs; idx < rows[iPoint + 1] * bs; ++idx) ilu[idx] = values[idx];
+          /*--- InitIluRow (ILU0: direct copy of the row's blocks; ILUn: copy the matching matrix block or zero). ---*/
+          for (auto idx = rows[iPoint] * bs; idx < rows[iPoint + 1] * bs; ++idx) {
+            if (!fillIn) {
+              ilu[idx] = values[idx];
+            } else {
+              const auto m = iluToMat[idx / bs];
+              ilu[idx] = (m < 0) ? ScalarType(0.0) : values[static_cast<unsigned long>(m) * bs + idx % bs];
+            }
+          }
 
           if (!firstLevel) {
             /*--- BuildIluRow(iPoint, 0, nPointDomain). ---*/

@@ -169,6 +169,8 @@ class CSysMatrix {
   const unsigned long* d_col_ind_ilu = nullptr;
   const unsigned long* d_ilu_level_ptr = nullptr;
   const unsigned long* d_ilu_level_rows = nullptr;
+  /*!< \brief 4.6 ILU(n>0) device build: per ILU block, the matrix block with the same column (-1: fill-in, zero). */
+  const long* d_ilu_to_mat = nullptr;
 #endif
 
   /*!< \brief Level structure for alternative shared memory parallelization of ILU. */
