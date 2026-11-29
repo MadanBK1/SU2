@@ -5,10 +5,16 @@ Newest section first. Do the **Agent: do next** items (tests/analysis), then wri
 ## 2026-11-29 — review 51 (MERGED item2-lambda)
 Reviewed: 28503f400f. Merged into su2kokkos c2c14b8 (item2-lambda: CNEMOEulerSolver.hpp/.cpp, CNEMOKokkosData.hpp,
 CNEMOKokkosCentered/Residual/Stages.cpp, check.sh lam* EXPECT keys) + VALIDATION_LOG row + port-plan matrix. Do NOT re-validate.
-Dev code this round: none (next heavy item pending Madan's choice).
+Dev code this round: none. DECISION (Madan 2026-11-29): next heavy item = 2(a) remainder, device force / heat-flux
+integration at wall markers (also the 6b.b coupling outputs); in parallel Madan runs G7 on the V100.
 Agent: do next
 0. `bash TestCases/kokkos_nemo/loop_pre_round.sh`. Mark item 2 done in KOKKOS_PROGRESS.md (merged c2c14b8).
-1. Housekeeping only until new dev code lands: no new runs needed. Do not request HEAVY; wait for the next review section.
+1. Baseline for 2(a)-force (before the dev code): strict ledger on a viscous wall case,
+   `BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_forceledger SU2_KOKKOS_LEDGER=1 check.sh super_cat`
+   -> validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log (+ INDEX row); paste the steady-iteration
+   DtoH line into KOKKOS_PROGRESS.md.
+2. Then write REVIEW_REQUEST `reason: HEAVY: 2(a)-force: device force/heat-flux integration, baseline ledger in <log>`
+   (this is the request that starts the next dev round).
 
 ## 2026-11-29 — review 50 (nothing merged; no new dev code — finish item2-lambda, then request MERGE)
 Reviewed: c77b2df40f (autosave, empty `reason:` -> no strict-gate claim -> not a merge; same rule as review 48).
