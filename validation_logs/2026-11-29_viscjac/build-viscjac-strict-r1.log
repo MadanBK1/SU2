@@ -1,0 +1,38 @@
+ninja: Entering directory `build-kokkos-strict'
+[1/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/numerics_NEMO_convection_ausm_slau.cpp.o
+[2/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/numerics_NEMO_convection_roe.cpp.o
+[3/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/numerics_NEMO_CNEMONumerics.cpp.o
+[4/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/solvers_kokkos_CNEMOKokkosResidualSource.cpp.o
+In file included from ../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualSource.cpp:17:
+../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualKernels.hpp:42:8: warning: ‘nemo_kokkos_res::ResArgs’ has a field ‘nemo_kokkos_res::ResArgs::a’ whose type uses the anonymous namespace [-Wsubobject-linkage]
+   42 | struct ResArgs {
+      |        ^~~~~~~
+[5/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/solvers_kokkos_CNEMOKokkosResidualWall.cpp.o
+In file included from ../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualWall.cpp:17:
+../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualKernels.hpp:42:8: warning: ‘nemo_kokkos_res::ResArgs’ has a field ‘nemo_kokkos_res::ResArgs::a’ whose type uses the anonymous namespace [-Wsubobject-linkage]
+   42 | struct ResArgs {
+      |        ^~~~~~~
+[6/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/solvers_kokkos_CNEMOKokkosResidualBCFlux2D.cpp.o
+In file included from ../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualBCFlux2D.cpp:17:
+../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualKernels.hpp:42:8: warning: ‘nemo_kokkos_res::ResArgs’ has a field ‘nemo_kokkos_res::ResArgs::a’ whose type uses the anonymous namespace [-Wsubobject-linkage]
+   42 | struct ResArgs {
+      |        ^~~~~~~
+[7/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/solvers_kokkos_CNEMOKokkosResidualBCFlux3D.cpp.o
+In file included from ../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualBCFlux3D.cpp:17:
+../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualKernels.hpp:42:8: warning: ‘nemo_kokkos_res::ResArgs’ has a field ‘nemo_kokkos_res::ResArgs::a’ whose type uses the anonymous namespace [-Wsubobject-linkage]
+   42 | struct ResArgs {
+      |        ^~~~~~~
+[8/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/solvers_kokkos_CNEMOKokkosViscous.cpp.o
+[9/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/numerics_NEMO_convection_lax.cpp.o
+[10/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/numerics_NEMO_NEMO_sources.cpp.o
+[11/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/numerics_NEMO_NEMO_diffusion.cpp.o
+[12/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/numerics_NEMO_convection_msw.cpp.o
+[13/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/solvers_CNEMONSSolver.cpp.o
+[14/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/solvers_kokkos_CNEMOKokkosResidual.cpp.o
+In file included from ../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidual.cpp:30:
+../SU2_CFD/src/solvers/kokkos/CNEMOKokkosResidualKernels.hpp:42:8: warning: ‘nemo_kokkos_res::ResArgs’ has a field ‘nemo_kokkos_res::ResArgs::a’ whose type uses the anonymous namespace [-Wsubobject-linkage]
+   42 | struct ResArgs {
+      |        ^~~~~~~
+[15/17] Compiling C++ object SU2_CFD/src/libSU2core.a.p/drivers_CDriver.cpp.o
+[16/17] Linking static target SU2_CFD/src/libSU2core.a
+[17/17] Linking target SU2_CFD/src/SU2_CFD

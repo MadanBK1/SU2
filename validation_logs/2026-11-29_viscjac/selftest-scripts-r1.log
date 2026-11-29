@@ -1,0 +1,25 @@
+== (a) mesh missing guard ==
+  mesh missing in run dir: invwedge.su2 (invwedge_ausm NO)
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named invwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+  mesh missing in run dir: invwedge.su2 (invwedge_ausm YES)
+invwedge_ausm YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named invwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+  field compare failed: list index out of range
+  invwedge_ausm: FAIL
+OVERALL: FAIL
+a rc=1 (expect rc=1, 'mesh missing in run dir')
+== (b) cmp_outputs malformed rows ==
+b rc=1 (expect rc=1, 'malformed rows')
+CMP_OUTPUTS convergence.dat: FAIL malformed rows (header has 2 columns; first bad: dev row 1 has 1; 1 bad rows)
+CMP_OUTPUTS soln_surface.csv: PASS cells_differ=0 max|d|=0.000e+00 cols=2 rows=1
+CMP_OUTPUTS OVERALL: FAIL
+SELFTESTS DONE 2026-11-29T12:46:08-05:00
