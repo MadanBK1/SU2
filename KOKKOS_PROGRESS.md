@@ -225,3 +225,13 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   Prepared .r2_wallf_axi_visccone.sh (same pattern) for the second step-3 case.
   NEXT: on partial_cat PASS+PASS -> run axi_visccone -> g1-wallf-axi_visccone-r1.log; then INDEX rows for both + progress entry;
   then queue step 4 (WALLFORCE_HOST control).
+  STEP 3a DONE (GREEN): .r2_wallf_partial_cat.sh -> g1-wallf-partial_cat-r1.log:
+    G1 strict partial_cat_wallf PASS bitwise (max|dres|=0.00e+00, maxfield=0.00e+00);
+    cmp_outputs: convergence.dat PASS (0 cells differ, 24 cols x 11 rows), soln_surface.csv PASS (0 cells differ, 12 cols x 350 rows), CMP_OUTPUTS OVERALL: PASS; check.sh rc=0, cmp_outputs rc=0.
+  Running (background): .r2_wallf_axi_visccone.sh -> g1-wallf-axi_visccone-r1.log.
+  STEP 3b DONE (GREEN): .r2_wallf_axi_visccone.sh -> g1-wallf-axi_visccone-r1.log:
+    G1 strict axi_visccone_wallf PASS bitwise (max|dres|=0.00e+00, maxfield=0.00e+00);
+    cmp_outputs: convergence.dat PASS (0 cells differ, 24 cols x 11 rows), soln_surface.csv PASS (0 cells differ, 12 cols x 350 rows), CMP_OUTPUTS OVERALL: PASS; check.sh rc=0, cmp_outputs rc=0.
+  STEP 3 COMPLETE (partial_cat + axi_visccone both GREEN, bitwise + CMP_OUTPUTS PASS).
+  INDEX.md: added 2 rows (g1-wallf-partial_cat-r1, g1-wallf-axi_visccone-r1); both logs + INDEX committed this round.
+  NEXT (queue step 4): control WALLFORCE_HOST — RUN_TAG=_wallfhost SU2_KOKKOS_NEMO_WALLFORCE_HOST=1 EXTRA_CFG="$FX" check.sh super_cat + cmp_outputs -> g1-wallfhost-super_cat-r1.log.
