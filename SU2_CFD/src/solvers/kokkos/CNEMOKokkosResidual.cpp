@@ -966,31 +966,46 @@ void CNEMOKokkosData::MarkDeviceWritten(Group g) {
   if (poison) PoisonGroup(g);
 }
 
-void CNEMOKokkosData::SetForceMarkers(const std::vector<int>& markers) {
+void CNEMOKokkosData::SetForceMarkers(const std::vector<int>& markers) { SetForceMarkers(markers, {}); }
+
+void CNEMOKokkosData::SetForceMarkers(const std::vector<int>& markers, const std::vector<int>& pressureOnlyMarkers) {
   /*--- Zero-copy steady state 2(a) step 1: the per-iteration HostSyncScope::BOUNDARY sync (Pressure_Forces,
    *    Momentum_Forces, Friction_Forces, ComputeVertexTractions, SetAnalyzeSurface) reads the Primitive rows only at
    *    the points of these markers; the rows of the other marker points (far field, symmetry, supersonic outlet,
    *    periodic, send/receive) are not read on the host between outputs (EnsureHostAll downloads everything).
-   *    Host arithmetic is unchanged (same values at the points that are read) -> bitwise. ---*/
+   *    Host arithmetic is unchanged (same values at the points that are read) -> bitwise.
+   *    2(a) step 2: on the pressure-only markers (inviscid solid walls) the host reads nodes->GetPressure only
+   *    (Pressure_Forces, ComputeVertexTractions with viscous_flow false): their points get the Pressure column
+   *    only, unless the point is also on a full-row marker. Same values at what is read -> bitwise. ---*/
   if (h_markerPtr.empty()) {
     auto hm = Kokkos::create_mirror_view_and_copy(HostSpace(), geo.marker_ptr);
     h_markerPtr.assign(hm.data(), hm.data() + geo.nMarker + 1);
   }
   auto hn = Kokkos::create_mirror_view_and_copy(HostSpace(), geo.vtx_node);
-  std::vector<char> seen(nPoint, 0);
-  nBndPointsAll = h_bndPoints.size();
-  h_bndPoints.clear();
-  for (int m : markers)
+  /*--- 0 = not synced, 1 = Pressure column only, 2 = full row. ---*/
+  std::vector<char> kind(nPoint, 0);
+  if (!nBndPointsAll) nBndPointsAll = h_bndPoints.size();
+  for (int m : markers) {
+    bool ponly = false;
+    for (int pm : pressureOnlyMarkers) ponly = ponly || (pm == m);
+    const char kk = ponly ? 1 : 2;
     for (auto k = h_markerPtr[m]; k < h_markerPtr[m + 1]; ++k)
-      if (!seen[hn(k)]) {
-        seen[hn(k)] = 1;
-        h_bndPoints.push_back(hn(k));
-      }
-  std::sort(h_bndPoints.begin(), h_bndPoints.end());
+      if (kind[hn(k)] < kk) kind[hn(k)] = kk;
+  }
+  h_bndPoints.clear();
+  h_bndPPoints.clear();
+  for (unsigned long i = 0; i < nPoint; ++i) {
+    if (kind[i] == 2) h_bndPoints.push_back(i);
+    if (kind[i] == 1) h_bndPPoints.push_back(i);
+  }
   st.bndPoints = View1D<unsigned long>("NEMO::bndPoints", h_bndPoints.size());
   st.bndStage = View2D<double>("NEMO::bndStage", h_bndPoints.size(), nPrimVar);
   Kokkos::deep_copy(st.bndPoints, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(h_bndPoints.data(),
                                                                                            h_bndPoints.size()));
+  st.bndPPoints = View1D<unsigned long>("NEMO::bndPPoints", h_bndPPoints.size());
+  st.bndPStage = View1D<double>("NEMO::bndPStage", h_bndPPoints.size());
+  Kokkos::deep_copy(st.bndPPoints, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(h_bndPPoints.data(),
+                                                                                            h_bndPPoints.size()));
   bndPrimHost = false;
 }
 
@@ -1082,6 +1097,20 @@ void CNEMOKokkosData::EnsureHostBoundaryPrimitive() {
     for (size_t k = 0; k < nb; ++k)
       std::memcpy(&nodes->Primitive(h_bndPoints[k], 0), &h(k, 0), size_t(nPrimVar) * sizeof(double));
     P.bytes_d2h += double(nb) * nPrimVar * sizeof(double);
+  }
+  /*--- 2(a) step 2: Pressure column only at the inviscid-wall points (host reads GetPressure only there). ---*/
+  const auto np = h_bndPPoints.size();
+  if (np > 0) {
+    const auto pts = st.bndPPoints;
+    const auto stage = st.bndPStage;
+    const auto V = st.Primitive;
+    const int iP = nSpecies + nDim + 2; /*--- CNEMOEulerVariable P_INDEX ---*/
+    Kokkos::parallel_for(
+        "NEMO::GatherBoundaryPressure", Kokkos::RangePolicy<exec_space>(0, np),
+        KOKKOS_LAMBDA(const size_t k) { stage(k) = V(pts(k), iP); });
+    auto h = Kokkos::create_mirror_view_and_copy(HostSpace(), st.bndPStage);
+    for (size_t k = 0; k < np; ++k) nodes->Primitive(h_bndPPoints[k], iP) = h(k);
+    P.bytes_d2h += double(np) * sizeof(double);
   }
   bndPrimHost = true;
   P.d2h += timer.seconds();

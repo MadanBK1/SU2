@@ -331,11 +331,26 @@ CNEMOEulerSolver::CNEMOEulerSolver(CGeometry *geometry, CConfig *config,
                 bc == ENGINE_EXHAUST || config->GetMarker_All_Analyze(iMarker) == YES)
               fm.push_back(iMarker);
           }
-          kokkosData->SetForceMarkers(fm);
+          /*--- 2(a) step 2: inviscid runs, inviscid solid walls (not analyzed): the host reads only GetPressure
+           *    there (Pressure_Forces; ComputeVertexTractions with viscous_flow false) -> Pressure column only.
+           *    Viscous runs keep full rows (ComputeVertexTractions reads viscosity / velocity gradient at every
+           *    solid wall). SU2_KOKKOS_NEMO_BND_FULLROW=1 = step-1 full rows (control). ---*/
+          bool fullRow = all || config->GetViscous();
+          const char* envFull = std::getenv("SU2_KOKKOS_NEMO_BND_FULLROW");
+          if (envFull != nullptr && std::atoi(envFull) != 0) fullRow = true;
+          std::vector<int> pm;
+          if (!fullRow)
+            for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++)
+              if (config->GetSolid_Wall(iMarker) && !config->GetViscous_Wall(iMarker) &&
+                  config->GetMarker_All_Analyze(iMarker) != YES)
+                pm.push_back(iMarker);
+          kokkosData->SetForceMarkers(fm, pm);
           if (rank == MASTER_NODE && iMesh == MESH_0)
             cout << "[KOKKOS_NEMO] stage boundary sync (force/analyze markers): device, "
                  << kokkosData->NumBoundarySyncPoints() << " of " << kokkosData->NumBoundaryPointsAll()
-                 << " marker points" << (all ? " (all markers kept)" : "") << endl;
+                 << " marker points" << (all ? " (all markers kept)" : "") << ", "
+                 << kokkosData->NumBoundaryPressureOnlyPoints() << " pressure-only (2(a) step 2"
+                 << (fullRow ? ": full rows" : "") << ")" << endl;
         }
       }
       if (rank == MASTER_NODE && iMesh == MESH_0 && config->GetKind_TimeIntScheme_Flow() == EULER_IMPLICIT &&
