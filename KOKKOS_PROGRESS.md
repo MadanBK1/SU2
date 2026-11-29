@@ -136,3 +136,13 @@ READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _b
   ledger-lamhost-r1), g1-lam-regress-r1 (19 cases), nf-lam-invwedge_lax-r1.
   Next after green: ledger DtoH bytes pasted into this file (review 50 step 4), then MERGE request
   `MERGE: item2-lambda — G1 bitwise single+MPI (NP=2, resident ON, halonone control FAILs), ledger, regress 19, NF`.
+
+- 2026-11-28T21:46:13-05:00 [loop] round 245 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_204548_245.log
+
+- 2026-11-29 r246 (this session): item 2 LAX residency (review-50 queue), steps 1-4 DONE (r242/245), working step 5 (regress+NF).
+  LEDGER (review step 4) invwedge_lax steady iteration 9: _lamdev HtoD 0.000e+00 B, DtoH 1.175e+04 B
+  (CenteredLAX 1.20e+02 B, sync Primitive+secondaries 2.82e+02 B, sync boundary Primitive 1.134e+04 B);
+  _lamhost HtoD 0.000e+00 B, DtoH 2.184e+05 B (MaxEigenvalue DtoH 2.066e+05 B removed by device-only Lambda = nPointDomain*8 B, as predicted).
+  r246: loop_pre OK (g7_all.sh pid 122; GPU absent -> G7 stays BLOCKED); r245 regress was killed by teardown (no .done) ->
+  re-running `bash lam_queue.sh 4` (skips 1-3 via markers) = g1-lam-regress-r1 (19 cases) + nf-lam-invwedge_lax-r1.
+  Next: if regress+NF green -> commit logs + INDEX rows -> READY FOR REVIEW: MERGE: item2-lambda (G1 bitwise single+MPI NP=2 incl. halonone control, ledger above, regress 19, NF).
