@@ -370,6 +370,14 @@ CNEMOEulerSolver::CNEMOEulerSolver(CGeometry *geometry, CConfig *config,
                                                "Jacobian, LinSysSol stay on the device; host copies on demand)")
                                 : "OFF (" + whyNotResident + ")")
              << endl;
+      /*--- 4.7: turbulence (SA / SST) stays host-only. Prominent notice so a RANS config is not mistaken for a
+       *    device-resident run: the turbulence solver and its eddy viscosity run on the host, so the NEMO flow
+       *    solver runs in host-authoritative (non-resident) mode. Device SA/SST kernels are a later (reviewer
+       *    HEAVY) item, not part of the 4.7 baseline. ---*/
+      if (rank == MASTER_NODE && iMesh == MESH_0 && config->GetKind_Turb_Model() != TURB_MODEL::NONE)
+        cout << "[KOKKOS_NEMO] turbulence model (SA/SST) is NOT device-resident (item 4.7, host-only): the "
+             << "turbulence solver and its eddy viscosity run on the host; the NEMO flow solver therefore runs in "
+             << "host-authoritative (non-resident) mode." << endl;
     } else if (rank == MASTER_NODE && iMesh == MESH_0) {
       cout << "[KOKKOS_NEMO] gas model is not SU2_NONEQ, device Cons2Prim disabled (host path)." << endl;
     }
