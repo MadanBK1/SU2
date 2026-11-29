@@ -116,3 +116,6 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
   STEP 7 STARTED (this session): `bash TestCases/kokkos_nemo/.ilun_step7_r1.sh` running in background (beuv4ke5a) ->
   g1-ilun-regress-r1.log (19-case strict, no EXTRA_CFG) + nf-ilun1-r1.log (NF super_cat F1, K=10 ITERS="11 100").
   NEXT: on GREEN -> INDEX rows, commit, then step 8 READY FOR REVIEW MERGE request (reason non-empty).
+  STEP 7 RESULT: regress 19/19 PASS bitwise (OVERALL: PASS; g1-ilun-regress-r1.log, check.sh rc=0; full run before r1 killed by loop 10-min bg limit).
+  NF r1 killed mid-run (ITER 11 PASS ratio 0.49; ITER 100 not reached) — kept archived. NF rerun r2 in background (b5ibt2e1s) -> nf-ilun1-r2.log.
+  NEXT: on NF r2 GREEN -> INDEX rows (regress + NF r2), commit, then step 8 READY FOR REVIEW MERGE (reason non-empty).
