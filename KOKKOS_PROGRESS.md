@@ -146,3 +146,5 @@ READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _b
   r246: loop_pre OK (g7_all.sh pid 122; GPU absent -> G7 stays BLOCKED); r245 regress was killed by teardown (no .done) ->
   re-running `bash lam_queue.sh 4` (skips 1-3 via markers) = g1-lam-regress-r1 (19 cases) + nf-lam-invwedge_lax-r1.
   Next: if regress+NF green -> commit logs + INDEX rows -> READY FOR REVIEW: MERGE: item2-lambda (G1 bitwise single+MPI NP=2 incl. halonone control, ledger above, regress 19, NF).
+
+- 2026-11-28T22:25:29-05:00 [loop] round 246 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_214633_246.log
