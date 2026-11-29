@@ -261,3 +261,19 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   NEXT: build rc=0 -> run script; on PASS+PASS copy logs+case files, INDEX row, progress, commit; then queue step 6 (ledger).
 
 - 2026-11-29T03:53:49-05:00 [loop] round 260 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_034237_260.log
+
+- 2026-11-29T04:41:45-05:00 [loop] round 261 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_035410_261.log
+
+- 2026-11-29 round 262 (this session): review-52 step 5 (MPI NP=2 _wallfnp2). Review 53: continue queue unchanged; also says
+  (a) move both step-5 scripts under TestCases/kokkos_nemo/, (b) never write REVIEW_REQUEST with an empty reason.
+  Step 0: loop_pre_round.sh attempted — /tmp not writable (sandbox); used $TMPDIR. g7_all.sh relaunched per script; GPU still absent -> G7 BLOCKED.
+  State: strict-mpi binary dated Nov 28 21:08 (predates dev code e67af44) -> REBUILD REQUIRED.
+  Review 53 fix: moved .bld_wallfmpi_r1.sh from repo root -> TestCases/kokkos_nemo/ (was `cd $(dirname $0)` + relative
+  ninja path, which breaks there). Rewrote it to resolve ROOT from its own location and use $ROOT for ninja/OUT.
+  .r2_wallfnp2_super_cat.sh already under TestCases/kokkos_nemo/ (unchanged, verified contents OK: NP=2, REF_MODE=HOST,
+  RES_TOL=0, FIELD_TOL=0, RUN_TAG=_wallfnp2, FX incl MARKER_PLOTTING=(Wall), cmp_outputs on chk_..._wallfnp2_NO/_YES).
+  Building: bash TestCases/kokkos_nemo/.bld_wallfmpi_r1.sh (harness run_in_background, task b0bhnjh9r) ->
+  validation_logs/2026-11-29_2a-force/build-wallf-strict-mpi-r1.log. NOTE: a `nohup ... &` launch earlier in this session was
+  killed by sandbox teardown (empty nohup, no log) — the loop must ALWAYS use harness run_in_background for long builds.
+  NEXT: build rc=0 -> run .r2_wallfnp2_super_cat.sh -> g1-wallfnp2-super_cat-r1.log; on PASS+PASS copy logs+case files, INDEX row,
+  progress entry, commit; then queue step 6 (ledger).
