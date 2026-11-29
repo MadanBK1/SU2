@@ -11,7 +11,7 @@
 - [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
 - [~] 2(c) zc2a step 2 bndp (pressure-only bnd sync, review 48 queue): MERGED into su2kokkos af66b75 (review 49). Queue was ALL GREEN r239: G1 _bndp ausm+lax bitwise, _bndp visccone bitwise, _bndfull control bitwise; 19-case regress bitwise; NF PASS 1.00/1.51; ledger steady-iter DtoH 5.296e+04 B (full) -> 1.175e+04 B (bndp)
 - [x] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code): **QUEUE ALL GREEN r242/245/246/250 — MERGE requested (review 50)**: G1 single-rank bitwise (g1-lamdev/lamhost, e4553e8f7d); G1 MPI NP=2 bitwise incl. halohost A/B + halonone NEG control FAILs as required (2e7dcb21fe, strict-mpi; r1 MPI FAILs were non-MPI-binary artifact); resident ON confirmed in chk log; ledger: invwedge_lax steady it9 DtoH 2.184e+05 B (lamhost) -> 1.175e+04 B (lamdev, MaxEigenvalue DtoH 2.066e+05 B removed); regress 19/19 bitwise (a760b07134); NF PASS ratios 1.13 (it11) / 0.61 (it100), NOISEFLOOR OVERALL PASS; LAX periodic/MG-LAX strict: N/A (no such cfgs exist); INDEX.md complete (r250). **MERGED into su2kokkos c2c14b8 (review 51, 2026-11-29) — do NOT re-validate.**
-- [~] 2(a)-force (next heavy item, Madan via review 51): agent baseline ledger on super_cat (strict, SU2_KOKKOS_LEDGER=1) -> then HEAVY request for device force/heat-flux integration (also 6b.b coupling outputs). IN PROGRESS r251.
+- [~] 2(a)-force (next heavy item, Madan via review 51): baseline ledger DONE (r251 run, finalized r253; super_cat strict OVERALL PASS bitwise; steady it9 HtoD 0.000e+00 B, DtoH 1.805e+05 B — dominant: sync boundary Primitive + viscous-wall gradient/transport 1.800e+05 B; log validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log, INDEX row added); HEAVY review requested r253; awaiting dev code for device force/heat-flux integration at wall markers (also 6b.b coupling outputs).
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -177,3 +177,14 @@ READY FOR REVIEW: MERGE: item2-lambda — G1 bitwise single+MPI NP=2 (halonone c
   -> validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log + INDEX row.
 
 - 2026-11-29T00:42:59-05:00 [loop] round 251 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_002908_251.log
+
+- 2026-11-29T00:49:35-05:00 [loop] round 252 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_004319_252.log
+
+- 2026-11-29 round 253 (this session): review 51 queue finalized.
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 122; GPU absent -> G7 stays BLOCKED).
+  Step 1: 2(a)-force baseline ledger (r251 run, verified/finalized now): super_cat strict OVERALL PASS bitwise (max|dres|=0.00e+00, maxfield=0.00e+00),
+  log validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log; steady iteration 9: HtoD 0.000e+00 B, DtoH 1.805e+05 B
+  (BC 1.360e+02 B; sync Primitive+secondaries 3.940e+02 B; sync boundary Primitive + viscous-wall gradient/transport 1.800e+05 B dominant)
+  = baseline for device force/heat-flux integration (2(a) + 6b.b outputs). INDEX row added; log+INDEX+progress committed this round.
+  Step 2: HEAVY review request (loop writes REVIEW_REQUEST from the READY line below).
+READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baseline ledger in validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log
