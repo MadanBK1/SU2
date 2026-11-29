@@ -329,3 +329,10 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
   g1-ilun2-r1.log super_cat F2=...2; strict, REF_MODE=HOST RES_TOL=0 FIELD_TOL=0). check.sh EXPECT entries verified present.
   NEXT (queue step 2): `bash TestCases/kokkos_nemo/.ilun_g1_r1.sh` -> g1-ilun1-r1.log + g1-ilun2-r1.log; on PASS INDEX rows + commit;
   then step 3 (SU2_KOKKOS_ILU_BUILD=row _ilun1row; SU2_KOKKOS_ILUN_HOST=1 _ilun1host).
+
+- 2026-11-29T05:56:38-05:00 [loop] round 266 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_054803_266.log
+- 2026-11-29 round 267 (this session): review-54 queue 4.6-ILUn, step 1 done r266 (strict+serial builds rc=0 at 6424c29).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 122; GPU absent -> G7 stays BLOCKED).
+  STEP 2 (this session): `bash TestCases/kokkos_nemo/.ilun_g1_r1.sh` running in background (bikv68pil) ->
+  validation_logs/2026-11-29_ilun/g1-ilun1-r1.log (super_cat+invwedge_ausm F1 fill_in=1) + g1-ilun2-r1.log (super_cat F2 fill_in=2).
+  NEXT: on PASS -> copy chk logs, INDEX rows, commit; then queue step 3 (SU2_KOKKOS_ILU_BUILD=row _ilun1row; SU2_KOKKOS_ILUN_HOST=1 _ilun1host).
