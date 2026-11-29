@@ -128,7 +128,7 @@ to the CPU at all, i.e. no host stages and no per-iteration host work beyond ker
 Scope = the primal NEMO solver only (adjoint / shape optimization not included). Heavy order from now on:
 Z1. Per-iteration host work -> device: Pressure_Forces / Momentum_Forces integration, SetAnalyzeSurface, Cp diff as
     device reductions (only scalar coefficients downloaded); unsteady time-averaging fields kept on the device (full
-    DtoH only at file writes). Z2. Remaining fallbacks: verification solution, wind gust, MG + periodic / MG + dynamic
+    DtoH only at file writes). Z2 (DEFERRED by Madan 2026-11-29: only after the V100 GPU speedup is shown to be a success; do NOT start or request HEAVY for it until Madan says so). Remaining fallbacks: verification solution, wind gust, MG + periodic / MG + dynamic
     grid / full MG cycle, rotational periodic, other linear solvers / preconditioners, LEAST_SQUARES gradient, other BC
     kinds (Giles, actuator disk), then 4.7 SA/SST + wall functions. CPU-undefined quirks (ionization with Roe/LAX/MSW,
     AUSM+-up2 implicit, AUSM+M supin ordering, Chapman-Enskog) and Mutation++ keep their standing decisions unless Madan
