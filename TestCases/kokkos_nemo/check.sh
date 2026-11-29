@@ -133,6 +133,8 @@ declare -A EXPECT=( [invwedge_lax]="stage centered residual (LAX-FRIEDRICH): dev
                     [super_cat_ilun1row]="ILU(n>0) device build (fill-in 1): row-per-thread|device-resident state (Step 6): ON"
                     [invwedge_ausm_ilun1]="ILU(n>0) device build (fill-in 1): team-per-row|device-resident state (Step 6): ON"
                     [super_cat_ilun1host]="device-resident state (Step 6): ON"
+                    [invwedge_mg_mgnp2]="device-resident state (Step 6): ON|MG level 1 device-resident state: ON|MG level 2 device-resident state: ON|MG device transfers="
+                    [invwedge_mg_mgnp2ctl]="device-resident state (Step 6): ON|MG level 1 device-resident state: OFF (MPI (SU2_KOKKOS_NEMO_MG_MPI=0))"
                     [super_cat_pycustom]="stage bc:ISOTHERMAL (Wall) [non-catalytic] [py-custom Twall]: device|device-resident state (Step 6): ON"
                     [invwedge_dyn_dyn1st]="stage dynamic grid (grid-velocity dt/eigenvalue terms + GCL, metric re-upload per time step): device|stage time step (spectral radii + local dt + min/max reduce): device|stage dual-time source (1st order): device|device-resident state (Step 6): ON" )
 cases=("$@"); [ ${#cases[@]} -eq 0 ] && cases=(invwedge_ausm thermalbath super_cat axi_visccone)
