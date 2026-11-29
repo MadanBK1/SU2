@@ -10,7 +10,8 @@
 - [x] 2(a) zc2a bndsync: MERGED into su2kokkos acd29c6 (review 46, 2026-11-28). Queue was ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; regress 13/13 PASS)
 - [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
 - [~] 2(c) zc2a step 2 bndp (pressure-only bnd sync, review 48 queue): MERGED into su2kokkos af66b75 (review 49). Queue was ALL GREEN r239: G1 _bndp ausm+lax bitwise, _bndp visccone bitwise, _bndfull control bitwise; 19-case regress bitwise; NF PASS 1.00/1.51; ledger steady-iter DtoH 5.296e+04 B (full) -> 1.175e+04 B (bndp)
-- [x] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code): **QUEUE ALL GREEN r242/245/246/250 — MERGE requested (review 50)**: G1 single-rank bitwise (g1-lamdev/lamhost, e4553e8f7d); G1 MPI NP=2 bitwise incl. halohost A/B + halonone NEG control FAILs as required (2e7dcb21fe, strict-mpi; r1 MPI FAILs were non-MPI-binary artifact); resident ON confirmed in chk log; ledger: invwedge_lax steady it9 DtoH 2.184e+05 B (lamhost) -> 1.175e+04 B (lamdev, MaxEigenvalue DtoH 2.066e+05 B removed); regress 19/19 bitwise (a760b07134); NF PASS ratios 1.13 (it11) / 0.61 (it100), NOISEFLOOR OVERALL PASS; LAX periodic/MG-LAX strict: N/A (no such cfgs exist); INDEX.md complete (r250)
+- [x] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code): **QUEUE ALL GREEN r242/245/246/250 — MERGE requested (review 50)**: G1 single-rank bitwise (g1-lamdev/lamhost, e4553e8f7d); G1 MPI NP=2 bitwise incl. halohost A/B + halonone NEG control FAILs as required (2e7dcb21fe, strict-mpi; r1 MPI FAILs were non-MPI-binary artifact); resident ON confirmed in chk log; ledger: invwedge_lax steady it9 DtoH 2.184e+05 B (lamhost) -> 1.175e+04 B (lamdev, MaxEigenvalue DtoH 2.066e+05 B removed); regress 19/19 bitwise (a760b07134); NF PASS ratios 1.13 (it11) / 0.61 (it100), NOISEFLOOR OVERALL PASS; LAX periodic/MG-LAX strict: N/A (no such cfgs exist); INDEX.md complete (r250). **MERGED into su2kokkos c2c14b8 (review 51, 2026-11-29) — do NOT re-validate.**
+- [~] 2(a)-force (next heavy item, Madan via review 51): agent baseline ledger on super_cat (strict, SU2_KOKKOS_LEDGER=1) -> then HEAVY request for device force/heat-flux integration (also 6b.b coupling outputs). IN PROGRESS r251.
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -166,3 +167,11 @@ READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _b
   CNEMOEulerSolver.cpp (SetMax_Eigenvalue), HaloExchange N_GROUPS guard, check.sh EXPECT keys — code shas e4553e8f7d (dev code),
   2e7dcb21fe (r2 MPI runs), a760b07134 (regress+NF runs).
 READY FOR REVIEW: MERGE: item2-lambda — G1 bitwise single+MPI NP=2 (halonone control FAILs as required), ledger DtoH 2.184e+05 -> 1.175e+04 B/iter (MaxEigenvalue DtoH 2.066e+05 B removed), regress 19/19 bitwise, NF ratios 1.13/0.61 (NOISEFLOOR OVERALL PASS); files: CNEMOKokkosData.hpp/.cpp, CNEMOKokkosStages/Centered, CNEMOEulerSolver.cpp, HaloExchange N_GROUPS guard, check.sh EXPECT keys (code shas e4553e8f7d / 2e7dcb21fe / a760b07134)
+
+- 2026-11-29T00:28:48-05:00 [loop] round 250 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_235700_250.log
+
+- 2026-11-29 round 251 (this session): review 51 says item2-lambda MERGED (c2c14b8) — item 2 marked done above.
+  New task (review 51 "Agent: do next"): baseline ledger for 2(a)-force (device force/heat-flux integration),
+  then HEAVY request. loop_pre_round.sh OK (g7_all.sh pid 122 relaunched; GPU absent -> G7 stays BLOCKED).
+  Running: BIN=strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_forceledger SU2_KOKKOS_LEDGER=1 check.sh super_cat
+  -> validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log + INDEX row.
