@@ -1,3 +1,3 @@
-id: 20261129T053740-c513154084
-head: c513154084bf3c5e6af66608a68ead3d6aaedbd6
-reason: READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (dev e67af44): steps 1-7 ALL GREEN — strict+serial build rc=0; G1 strict bitwise + cmp_outputs super_cat/partial_cat/axi_visccone (forces+heat flux+surface CSV bitwise); host control bitwise; MPI NP=2 bitwise + cmp_outputs; ledger steady DtoH 1.805e+05 B -> 3.963e+04 B (~78% down); regress 19/19 bitwise; NF super_cat ratios 0.39/0.73 PASS (K=10). Logs: validation_logs/2026-11-29_2a-force/ + INDEX.md
+id: 20261129T072610-3564ede7e6
+head: 3564ede7e6fbdb4a557a8dd8a9cc11c37b6cab45
+reason: READY FOR REVIEW: MERGE: 4.6-ILUn — device ILU(n>0) build (dev 6424c29): queue steps 1-7 ALL GREEN — strict/serial/strict-mpi builds rc=0; G1 strict super_cat+invwedge_ausm (fill_in 1/2), row-per-thread variant, HOST control all bitwise; A/B precond verify non-bitwise=0 (11 compares); ledger steady it9 HtoD 2.147e+08 -> 0 B, DtoH 8.316e+07 -> 3.963e+04 B (~99.95% down); MPI NP=2 bitwise; regress 19/19 bitwise; NF super_cat PASS ratios 0.49 (it11) / 0.75 (it100), K=10 (nf r1 KILLED by loop bg limit, r2 is the passing run; both archived). Logs: validation_logs/2026-11-29_ilun/ (32 files, all committed) + INDEX.md
