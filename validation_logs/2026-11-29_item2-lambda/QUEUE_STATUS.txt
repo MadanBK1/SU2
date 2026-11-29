@@ -1,0 +1,4 @@
+2026-11-28T20:10:32-05:00 START g1-lamdev-r1 (code e4553e8f7d)
+2026-11-28T20:11:05-05:00 END   g1-lamdev-r1 rc=0 wall=33s ::   invwedge_lax_lamdev: PASS OVERALL: PASS 
+2026-11-28T20:11:05-05:00 START g1-lamhost-r1 (code e4553e8f7d)
+2026-11-28T20:11:39-05:00 END   g1-lamhost-r1 rc=0 wall=34s ::   invwedge_lax_lamhost: PASS OVERALL: PASS 

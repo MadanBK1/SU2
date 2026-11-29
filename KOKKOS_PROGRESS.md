@@ -10,7 +10,7 @@
 - [x] 2(a) zc2a bndsync: MERGED into su2kokkos acd29c6 (review 46, 2026-11-28). Queue was ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; regress 13/13 PASS)
 - [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
 - [~] 2(c) zc2a step 2 bndp (pressure-only bnd sync, review 48 queue): MERGED into su2kokkos af66b75 (review 49). Queue was ALL GREEN r239: G1 _bndp ausm+lax bitwise, _bndp visccone bitwise, _bndfull control bitwise; 19-case regress bitwise; NF PASS 1.00/1.51; ledger steady-iter DtoH 5.296e+04 B (full) -> 1.175e+04 B (bndp)
-- [~] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code, HEAD 7a899e7fc8): builds clean r241 (strict+serial 19/19, validation_logs/2026-11-29_item2-lambda/ + INDEX rows); gate queue steps 2-5 pending (G1 single-rank, G1 MPI NP=2 incl. halonone negative control, ledger, regress+NF)
+- [~] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code, HEAD e4553e8f7d): builds clean r241; **review step 2 G1 single-rank PASS bitwise r242** (g1-lamdev 33s, g1-lamhost 34s); lam_queue.sh created (resumable, steps 1-4); next: step 3 MPI NP=2 (lamnp2/lamnp2host/halohost + halonone NEGATIVE control), step 4 ledger, step 5 regress 19 + NF
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -103,3 +103,12 @@ READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _b
   RUN_TAG=_lamhost SU2_KOKKOS_NEMO_LAMBDA_HOST=1 check.sh invwedge_lax -> g1-lamhost-r1.log.
   Then step 3 MPI NP=2 (_lamnp2 / _lamnp2host / _lamnp2-halohost + NEGATIVE control SU2_KOKKOS_NEMO_HALO=none MUST FAIL),
   step 4 ledger (SU2_KOKKOS_LEDGER=1 _lamdev vs _lamhost), step 5 regress 19 + LAX-extra + NF invwedge_lax, then MERGE request.
+
+- 2026-11-29 round 242 (this session): review 49 MERGED (zc2a-bndp -> af66b75); working review-50 dev code (item 2 LAX residency), HEAD e4553e8f7d.
+  loop_pre_round.sh rc=0 (g7_all.sh pid 121; GPU absent -> G7 stays BLOCKED).
+  Created TestCases/kokkos_nemo/lam_queue.sh (resumable, .done markers; steps 1-4 = review-50 queue:
+  g1-lamdev, g1-lamhost, g1-lamnp2, g1-lamnp2host, g1-lamnp2-halohost, neg-lamnp2-halonone (MUST FAIL = control passes),
+  ledger-lamdev/lamhost, g1-lam-regress (19 cases; no invper_lax*/*_mg-LAX cfgs exist -> LAX-extra N/A, invwedge_lax in list), nf-lam-invwedge_lax).
+  **Step 2 (review) DONE r242: G1 single-rank ALL PASS bitwise** — g1-lamdev-r1 rc=0 wall=33s (invwedge_lax_lamdev PASS),
+  g1-lamhost-r1 rc=0 wall=34s (invwedge_lax_lamhost PASS). Logs validation_logs/2026-11-29_item2-lambda/{g1-lamdev,g1-lamhost}-r1.log + QUEUE_STATUS.
+  Next: lam_queue.sh maxstep=2 (MPI NP=2 incl. halonone negative control), then steps 3-4 (ledger, regress+NF), then MERGE request.
