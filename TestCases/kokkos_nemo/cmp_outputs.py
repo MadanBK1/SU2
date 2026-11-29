@@ -35,6 +35,10 @@ def main():
     for names in (("convergence.dat", "convergence.csv", "history.csv"), ("soln_surface.csv", "surface_flow.csv")):
         fa = next((os.path.join(a, n) for n in names if os.path.exists(os.path.join(a, n))), None)
         fb = next((os.path.join(b, n) for n in names if os.path.exists(os.path.join(b, n))), None)
+        if not fa and not fb:
+            # Neither run produces this file (e.g. analyze gates without SURFACE_CSV): nothing to compare.
+            print(f"CMP_OUTPUTS {names[0]}: SKIP (absent in both dirs)")
+            continue
         if not fa or not fb:
             print(f"CMP_OUTPUTS {names[0]}: MISSING (ref={fa}, dev={fb})")
             ok = False
@@ -69,8 +73,9 @@ def main():
         for s in first:
             print("   " + s)
         ok = ok and nd == 0
-    print(f"CMP_OUTPUTS OVERALL: {'PASS' if ok and seen == 2 else 'FAIL'}")
-    sys.exit(0 if ok and seen == 2 else 1)
+    # seen >= 1: at least one file class actually compared (a case with no surface output still compares history).
+    print(f"CMP_OUTPUTS OVERALL: {'PASS' if ok and seen >= 1 else 'FAIL'}")
+    sys.exit(0 if ok and seen >= 1 else 1)
 
 
 if __name__ == "__main__":

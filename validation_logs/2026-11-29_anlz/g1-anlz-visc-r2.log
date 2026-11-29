@@ -1,0 +1,18 @@
+== G1-ANLZ r2 (review-57 step 7; fixed check.sh) case=axi_visccone start 2026-11-29T16:04:16-05:00 ==
+axi_visccone NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=16.79s
+axi_visccone YES exit=0 wall=17.62s
+  residual row NO : [-5.2985500e+00 -5.8230310e+00 -2.0330692e+01 -2.0368713e+01
+ -2.0310533e+01  1.0674660e+00 -3.2510010e+00 -1.5489000e-02
+  9.5136000e-02  2.4939000e+04]
+  residual row YES: [-5.2985500e+00 -5.8230310e+00 -2.0330692e+01 -2.0368713e+01
+ -2.0310533e+01  1.0674660e+00 -3.2510010e+00 -1.5489000e-02
+  9.5136000e-02  2.4939000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  axi_visccone_anlz: PASS
+OVERALL: PASS
+check rc=0 2026-11-29T16:04:51-05:00
+CMP_OUTPUTS convergence.dat: PASS cells_differ=0 max|d|=0.000e+00 cols=25 rows=11
+CMP_OUTPUTS soln_surface.csv: SKIP (absent in both dirs)
+CMP_OUTPUTS OVERALL: PASS
+cmp_outputs rc=0 2026-11-29T16:04:51-05:00
