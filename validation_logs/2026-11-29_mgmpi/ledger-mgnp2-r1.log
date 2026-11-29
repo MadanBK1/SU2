@@ -1,0 +1,11 @@
+invwedge_mg NO (REF_MODE=HOST: YES, all NEMO stages host) np=2 exit=0 wall=28.61s
+invwedge_mg YES np=2 exit=0 wall=24.02s
+  residual row NO : [-0.68143  -0.908988 -3.792377 -1.414626 -0.97655   2.598573  2.836737
+  6.138985  5.943512]
+  residual row YES: [-0.68143  -0.908988 -3.792377 -1.414626 -0.97655   2.598573  2.836737
+  6.138985  5.943512]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invwedge_mg_mgnp2: PASS
+OVERALL: PASS
+step rc=0

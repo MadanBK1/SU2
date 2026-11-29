@@ -1,0 +1,738 @@
+
+-------------------------------------------------------------------------
+|    ___ _   _ ___                                                      |
+|   / __| | | |_  )   Release 8.5.0 "Harrier"                           |
+|   \__ \ |_| |/ /                                                      |
+|   |___/\___//___|   Suite (Computational Fluid Dynamics Code)         |
+|                                                                       |
+-------------------------------------------------------------------------
+| SU2 Project Website: https://su2code.github.io                        |
+|                                                                       |
+| The SU2 Project is maintained by the SU2 Foundation                   |
+| (http://su2foundation.org)                                            |
+-------------------------------------------------------------------------
+| Copyright 2012-2026, SU2 Contributors                                 |
+|                                                                       |
+| SU2 is free software; you can redistribute it and/or                  |
+| modify it under the terms of the GNU Lesser General Public            |
+| License as published by the Free Software Foundation; either          |
+| version 2.1 of the License, or (at your option) any later version.    |
+|                                                                       |
+| SU2 is distributed in the hope that it will be useful,                |
+| but WITHOUT ANY WARRANTY; without even the implied warranty of        |
+| MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU      |
+| Lesser General Public License for more details.                       |
+|                                                                       |
+| You should have received a copy of the GNU Lesser General Public      |
+| License along with SU2. If not, see <http://www.gnu.org/licenses/>.   |
+-------------------------------------------------------------------------
+
+Parsing config file for zone 0
+
+----------------- Physical Case Definition ( Zone 0 ) -------------------
+Compressible two-temperature thermochemical non-equilibrium Euler equations.
+Mach number: 5.
+Angle of attack (AoA): 0 deg, and angle of sideslip (AoS): 0 deg.
+No restart solution, use the values at infinity (freestream).
+Dimensional simulation.
+The reference area is 1 m^2.
+The semi-span will be computed using the max y(3D) value.
+The reference length is 1 m.
+Reference origin for moment evaluation is (0, 0, 0).
+Surface(s) where the force coefficients are evaluated: Wall.
+
+Input mesh file name: invwedge.su2
+
+--------------- Space Numerical Integration ( Zone 0 ) ------------------
+AUSM solver for the flow inviscid terms.
+Second order integration in space, with slope limiter.
+Venkatakrishnan slope-limiting method, with constant: 0.05.
+The reference element size is: 1. 
+Gradient for upwind reconstruction: inverse-distance weighted Least-Squares.
+Gradient for viscous and source terms: inverse-distance weighted Least-Squares.
+
+--------------- Time Numerical Integration  ( Zone 0 ) ------------------
+Local time stepping (steady state simulation).
+Euler implicit method for the flow equations.
+BCGSTAB is used for solving the linear system.
+Using a ILU(0) preconditioning.
+Convergence criteria of the linear solver: 1e-06.
+Max number of linear iterations: 5.
+V Multigrid Cycle, with 2 multigrid levels.
+Damping factor for the residual restriction: 0.75.
+Damping factor for the correction prolongation: 0.75.
+No CFL adaptation.
++-------------------------------------------+
+|  MG Level| Presmooth|PostSmooth|CorrectSmo|
++-------------------------------------------+
+|         0|         1|         0|         0|
+|         1|         2|         0|         0|
+|         2|         3|         0|         0|
++-------------------------------------------+
+Courant-Friedrichs-Lewy number:        3
+
+------------------ Convergence Criteria  ( Zone 0 ) ---------------------
+Maximum number of solver subiterations: 11.
+Begin convergence monitoring at iteration 10.
+Residual minimum value: 1e-50.
+Cauchy series min. value: 1e-10.
+Number of Cauchy elements: 100.
+Begin windowed time average at iteration 0.
+
+-------------------- Output Information ( Zone 0 ) ----------------------
+File writing frequency: 
++------------------------------------+
+|                     File| Frequency|
++------------------------------------+
+|            RESTART_ASCII|       100|
+|           PARAVIEW_ASCII|       100|
++------------------------------------+
+Writing the convergence history file every 1 inner iterations.
+Writing the screen convergence history every 1 inner iterations.
+The tabular file format is Tecplot (.dat).
+Convergence history file name: convergence.
+Forces breakdown file name: forces_breakdown.dat.
+Surface file name: soln_surface.
+Volume file name: soln_volume.
+Restart file name: restart_flow.
+
+------------- Config File Boundary Information ( Zone 0 ) ---------------
++-----------------------------------------------------------------------+
+|                        Marker Type|                        Marker Name|
++-----------------------------------------------------------------------+
+|                         Euler wall|                              Euler|
+|                                   |                               Wall|
++-----------------------------------------------------------------------+
+|                          Far-field|                           Farfield|
+|                                   |                              Inlet|
++-----------------------------------------------------------------------+
+|                    Outlet boundary|                               Exit|
++-----------------------------------------------------------------------+
+
+-------------------- Output Preprocessing ( Zone 0 ) --------------------
+
+WARNING: SURFACE_PRESSURE_DROP can only be computed for at least 2 surfaces (outlet, inlet, ...)
+
+Screen output fields: INNER_ITER, RMS_DENSITY_0, RMS_DENSITY_1, RMS_DENSITY_2, RMS_DENSITY_3, RMS_DENSITY_4, RMS_MOMENTUM-X, RMS_MOMENTUM-Y, RMS_ENERGY, RMS_ENERGY_VE
+History output group(s): ITER, RMS_RES
+Convergence field(s): RMS_DENSITY_0
+Warning: No (valid) fields chosen for time convergence monitoring. Time convergence monitoring inactive.
+Volume output fields: COORDINATES, SOLUTION, PRIMITIVE, AUXILIARY
+
+------------------- Geometry Preprocessing ( Zone 0 ) -------------------
+Two dimensional problem.
+25830 grid points before partitioning.
+25392 volume elements before partitioning.
+5 surface markers.
+69 boundary elements in index 0 (Marker = Inlet).
+349 boundary elements in index 1 (Marker = Wall).
+69 boundary elements in index 2 (Marker = Exit).
+368 boundary elements in index 3 (Marker = Farfield).
+19 boundary elements in index 4 (Marker = Euler).
+Executing the partitioning functions.
+Building the graph adjacency structure.
+Calling ParMETIS... graph partitioning complete (106 edge cuts).
+Distributing ParMETIS coloring.
+Rebalancing vertices.
+Rebalancing volume element connectivity.
+Rebalancing markers and surface elements.
+26042 vertices including ghost points. 
+25497 interior elements including halo cells. 
+25497 quadrilaterals.
+Establishing MPI communication patterns.
+Setting point connectivity.
+Renumbering points (Reverse Cuthill McKee Ordering).
+Recomputing point connectivity.
+Setting element connectivity.
+Checking the numerical grid orientation.
+All volume elements are correctly oriented.
+All surface elements are correctly oriented.
+Identifying edges and vertices.
+Setting the control volume structure.
+Area of the computational grid: 0.225611.
+Searching for the closest normal neighbors to the surfaces.
+Storing a mapping from global to local point index.
+Compute the surface curvature.
+Max K: 768.759. Mean K: 3.66666. Standard deviation K: 37.4822.
+Computing mesh quality statistics for the dual control volumes.
++--------------------------------------------------------------+
+|           Mesh Quality Metric|        Minimum|        Maximum|
++--------------------------------------------------------------+
+|    Orthogonality Angle (deg.)|         66.913|        89.9961|
+|     CV Face Area Aspect Ratio|        1.00187|        83.1257|
+|           CV Sub-Volume Ratio|        1.00007|        2.37912|
++--------------------------------------------------------------+
+Setting the multigrid structure. NMG=2
++-------------------------------------------+
+|  MG Level|       CVs|Aggl. Rate|       CFL|
++-------------------------------------------+
+|         0|     25830|    1/1.00|         3|
+|         1|      6853|    1/3.77|         2|
+
+Euler Wall Agglomeration Statistics (45° curvature threshold):
+----------------------------------------------------------------
+  Marker: Wall
+    Seeds agglomerated:       78 (100.0%)
+    Seeds rejected (>45° curv): 0 (0.0%)
+  Marker: Euler
+    Seeds agglomerated:       9 (100.0%)
+    Seeds rejected (>45° curv): 0 (0.0%)
+----------------------------------------------------------------
+|         2|      1942|    1/3.53|  1.333333|
++-------------------------------------------+
+
+Euler Wall Agglomeration Statistics (45° curvature threshold):
+----------------------------------------------------------------
+  Marker: Wall
+    Seeds agglomerated:       39 (100.0%)
+    Seeds rejected (>45° curv): 0 (0.0%)
+  Marker: Euler
+    Seeds agglomerated:       5 (100.0%)
+    Seeds rejected (>45° curv): 0 (0.0%)
+----------------------------------------------------------------
+Finding max control volume width.
+Communicating number of neighbors.
+Wetted area = 1.0 m.
+Area projection in the x-plane = 0.2 m, y-plane = 0.0 m.
+Max. coordinate in the x-direction = 1.0 m, y-direction = 0.2 m.
+Min. coordinate in the x-direction = 0.0 m, y-direction = 0.0 m.
+Computing wall distances.
+
+-------------------- Solver Preprocessing ( Zone 0 ) --------------------
+Inviscid flow: Computing density based on free-stream
+and pressure using the the equation of state for multi-species and multi-temperatures.
+Force coefficients computed using free-stream values.
+
+-- Models:
++-----------------------------------------------------------------------------+
+|                  Mixture|              Fluid Model|          Transport Model|
++-----------------------------------------------------------------------------+
+|                    AIR-5|                SU2 NonEq|                        -|
++-----------------------------------------------------------------------------+
+-- Fluid properties:
++------------------------------------------------------------------------------+
+|                  Name|    Dim. value|    Ref. value|      Unit|Non-dim. value|
++------------------------------------------------------------------------------+
+|          Gas Constant|       287.399|             1|  N.m/kg.K|       287.399|
+|      Spec. Heat Ratio|             -|             -|         -|           1.4|
++------------------------------------------------------------------------------+
+-- Initial and free-stream conditions:
++------------------------------------------------------------------------------+
+|                  Name|    Dim. value|    Ref. value|      Unit|Non-dim. value|
++------------------------------------------------------------------------------+
+|       Static Pressure|        101325|             1|        Pa|        101325|
+|               Density|        1.2197|             1|    kg/m^3|        1.2197|
+|       T-R Temperature|        288.15|             1|         K|        288.15|
+|       V-E Temperature|        288.15|             1|         K|        288.15|
+|          Total Energy|   1.66154e+06|             1|   m^2/s^2|   1.66154e+06|
+|            Velocity-X|       1705.16|             1|       m/s|       1705.16|
+|            Velocity-Y|             0|             1|       m/s|             0|
+|    Velocity Magnitude|       1705.16|             1|       m/s|       1705.16|
++------------------------------------------------------------------------------+
+|           Mach Number|             -|             -|         -|             5|
++------------------------------------------------------------------------------+
+Initialize Jacobian structure (Euler). MG level: 0.
+[KOKKOS_NEMO] device Cons2Prim enabled (exec space Serial, nPoint 13089, nEdge 25903, nSpecies 5, implicit)
+[KOKKOS_NEMO] edge assembly (upwind, viscous): atomic (Kokkos atomics; SU2_KOKKOS_NEMO_EDGE=color|level for the deterministic coloured assembly)
+[KOKKOS_NEMO] stage Cons2Prim (SetPrimVar + non-physical reduce): device
+[KOKKOS_NEMO] stage gradient (WEIGHTED_LEAST_SQUARES, into Gradient_Reconstruction): device
+[KOKKOS_NEMO] stage symmetry gradient correction (2(b)): device (no symmetry-row staging)
+[KOKKOS_NEMO] stage limiter (VENKATAKRISHNAN): device
+[KOKKOS_NEMO] stage time step (spectral radii + local dt + min/max reduce): device
+[KOKKOS_NEMO] stage max eigenvalue (centered only): not used
+[KOKKOS_NEMO] stage upwind (AUSM + MUSCL, residual + Jacobian): device
+[KOKKOS_NEMO] stage source (finite-rate chemistry + V-T relaxation, residual + Jacobian): device
+[KOKKOS_NEMO] stage bc:FAR_FIELD (Inlet): device
+[KOKKOS_NEMO] stage bc:FAR_FIELD (Farfield): device
+[KOKKOS_NEMO] stage bc:EULER_WALL (Wall): device
+[KOKKOS_NEMO] stage bc:EULER_WALL (Euler): device
+[KOKKOS_NEMO] residual sync: deferred, the device residual + Jacobian are downloaded once after the BCs (FinalizeSpaceIntegration), or before the first host stage
+[KOKKOS_NEMO] stage update (EULER_IMPLICIT): device
+[KOKKOS_NEMO] host: MPI/periodic comms, Velocity2, linear solve
+[KOKKOS_NEMO] sync: SetPrimVar HtoD U,U_old,V,secondaries + DtoH all; stages reuse device V, DtoH domain rows of gradient/limiter/min/max/dt/lambda; dt HtoD LocalCFL (+mu,k,k_ve for NS); upwind reuses device V/secondaries/gradient/limiter (HtoD halo rows, Non_Physical, sensor); source/BCs reuse device U/V/secondaries (HtoD node_infty once); residual accumulator DtoH (see residual sync)
+[KOKKOS_NEMO] stage boundary sync (force/analyze markers): device, 178 of 650 marker points, 178 pressure-only (2(a) step 2)
+[KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, secondaries, gradient, limiter, dt, Non_Physical, residual, Jacobian, LinSysSol stay on the device; host copies on demand)
+Initialize Jacobian structure (Euler). MG level: 1.
+[KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfers)
+Initialize Jacobian structure (Euler). MG level: 2.
+[KOKKOS_NEMO] MG level 2 device-resident state: ON (device MG transfers)
+
+------------------- Numerics Preprocessing ( Zone 0 ) -------------------
+
+----------------- Integration Preprocessing ( Zone 0 ) ------------------
+
+------------------- Iteration Preprocessing ( Zone 0 ) ------------------
+Euler/Navier-Stokes/RANS fluid iteration.
+
+------------------------------ Begin Solver -----------------------------
+
+Simulation Run using the Single-zone Driver
+[KOKKOS] ILU(0) device build: team-per-row
++---------------------------------------------------------------------------------------------------------------------------------+
+|  Inner_Iter|  rms[Rho_0]|  rms[Rho_1]|  rms[Rho_2]|  rms[Rho_3]|  rms[Rho_4]|   rms[RhoU]|   rms[RhoV]|   rms[RhoE]| rms[RhoEve]|
++---------------------------------------------------------------------------------------------------------------------------------+
+|           0|   -0.918169|   -1.442932|  -32.000000|  -32.000000|  -24.921797|    2.427107|  -13.293473|    5.437040|    0.990754|
+|           1|   -0.998093|   -1.522856|  -32.000000|  -32.000000|  -24.931760|    2.343317|    1.085882|    5.363893|    1.707328|
+Warning. The initial solution contains 28 points that are not physical.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    37
+Vib. Relax:  37
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    37
+Vib. Relax:  37
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+CSysSolve::BCGSTAB(): system solved by initial guess.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    37
+Vib. Relax:  37
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+CSysSolve::BCGSTAB(): system solved by initial guess.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    37
+Vib. Relax:  37
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+CSysSolve::BCGSTAB(): system solved by initial guess.
+Warning. The initial solution contains 300 points that are not physical.
+|           2|   -1.149826|   -1.674589|  -20.268329|  -20.621702|  -13.647697|    2.185019|    1.539933|    5.211022|    3.727939|
+Warning. The initial solution contains 15 points that are not physical.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    1
+Vib. Relax:  1
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    1
+Vib. Relax:  1
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    1
+Vib. Relax:  1
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    34
+Vib. Relax:  34
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    34
+Vib. Relax:  34
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    34
+Vib. Relax:  34
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    34
+Vib. Relax:  34
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning. The initial solution contains 288 points that are not physical.
+|           3|   -0.752432|   -1.275018|  -18.710179|   -8.819953|   -3.352062|    2.515366|    2.656195|    5.923034|    5.160415|
+Warning. The initial solution contains 1 points that are not physical.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    41
+Vib. Relax:  41
+Warning. The initial solution contains 293 points that are not physical.
+|           4|   -0.747863|   -0.937576|   -3.796220|   -1.338750|   -0.994465|    2.509382|    2.649540|    5.924720|    6.043911|
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    36
+Vib. Relax:  36
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning. The initial solution contains 291 points that are not physical.
+|           5|   -0.747912|   -0.937586|   -3.796220|   -1.338750|   -0.994465|    2.509354|    2.649462|    5.924639|    6.043909|
+Warning. The initial solution contains 11 points that are not physical.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    1
+Vib. Relax:  1
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    1
+Vib. Relax:  1
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    1
+Vib. Relax:  1
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning. The initial solution contains 275 points that are not physical.
+|           6|   -0.747775|   -0.937557|   -3.796220|   -1.338750|   -0.994465|    2.509459|    2.649589|    5.924721|    6.043910|
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning. The initial solution contains 273 points that are not physical.
+|           7|   -0.731899|   -0.934049|   -3.796199|   -1.338750|   -0.994464|    2.529041|    2.659242|    5.937385|    6.044080|
+Warning. The initial solution contains 3 points that are not physical.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    40
+Vib. Relax:  40
+Warning. The initial solution contains 273 points that are not physical.
+|           8|   -0.732135|   -0.934103|   -3.796199|   -1.338750|   -0.994464|    2.528761|    2.659163|    5.937297|    6.044079|
+Warning. The initial solution contains 1 points that are not physical.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning. The initial solution contains 269 points that are not physical.
+|           9|   -0.732135|   -0.934103|   -3.796199|   -1.338750|   -0.994464|    2.528784|    2.659139|    5.937280|    6.044079|
+Warning. The initial solution contains 13 points that are not physical.
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    3
+Vib. Relax:  3
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    3
+Vib. Relax:  3
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    3
+Vib. Relax:  3
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    33
+Vib. Relax:  33
+Warning!! Instances of NaN in the following source terms: 
+Axisymmetry: 0
+Chemical:    39
+Vib. Relax:  39
+Warning. The initial solution contains 263 points that are not physical.
+|          10|   -0.731783|   -0.934017|   -3.796156|   -1.338750|   -0.994464|    2.529011|    2.659538|    5.937764|    6.044094|
+
+----------------------------- Solver Exit -------------------------------
+
+Maximum number of iterations reached (ITER = 11) before convergence.
++-----------------------------------------------------------------------+
+|      Convergence Field     |     Value    |   Criterion  |  Converged |
++-----------------------------------------------------------------------+
+|                  rms[Rho_0]|     -0.731783|         < -50|          No|
++-----------------------------------------------------------------------+
+-------------------------------------------------------------------------
++-----------------------------------------------------------------------+
+|        File Writing Summary       |              Filename             |
++-----------------------------------------------------------------------+
+|SU2 ASCII restart                  |restart_flow.csv                   |
+|Paraview ASCII                     |soln_volume.vtk                    |
++-----------------------------------------------------------------------+
+Warning: there are 263 non-physical points in the solution.
+Warning: 3195 reconstructed states for upwinding are non-physical.
+
+--------------------------- Finalizing Solver ---------------------------
+Deleted CNumerics container.
+Deleted CIntegration container.
+[KOKKOS_NEMO_PERF] device preconditioner builds=11 (1.05893 s incl. verification)
+[KOKKOS_NEMO_PERF] MG device transfers=66 (level 0)
+[KOKKOS_NEMO_PERF] MG 0 SetPrimVar calls=33 nPoint=13089 | h2d 1.028e-03 s (3.114e-05/call, 0.000e+00 MB/call) | kernel 2.026e+00 s (6.139e-02/call) | d2h 5.058e-06 s (1.533e-07/call, 0.000e+00 MB/call) | host post 2.689e-04 s (8.149e-06/call)
+[KOKKOS_NEMO_PERF] MG 0 Gradient calls=22 | h2d 6.770e-04 s (0.000e+00 MB/call) | kernel 3.985e-02 s (1.811e-03/call) | d2h 1.379e-06 s (0.000e+00 MB/call) | host 1.520e-05 s (6.909e-07/call)
+[KOKKOS_NEMO_PERF] MG 0 Limiter calls=22 | h2d 2.132e-03 s (0.000e+00 MB/call) | kernel 4.606e-02 s (2.094e-03/call) | d2h 4.096e-06 s (0.000e+00 MB/call) | host 1.134e-05 s (5.155e-07/call)
+[KOKKOS_NEMO_PERF] MG 0 TimeStep calls=11 | h2d 1.765e-04 s (0.000e+00 MB/call) | kernel 4.645e-03 s (4.223e-04/call) | d2h 1.397e-06 s (0.000e+00 MB/call) | host 1.609e-04 s (1.463e-05/call)
+[KOKKOS_NEMO_PERF] MG 0 Upwind calls=22 | h2d 7.212e-04 s (0.000e+00 MB/call) | kernel 1.458e+00 s (6.629e-02/call) | d2h 2.181e-05 s (1.200e-04 MB/call) | host 2.667e-04 s (1.212e-05/call)
+[KOKKOS_NEMO_PERF] MG 0 Source calls=22 | h2d 5.130e-06 s (0.000e+00 MB/call) | kernel 2.760e+00 s (1.254e-01/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 0 BC calls=88 | h2d 6.491e-05 s (6.000e-05 MB/call) | kernel 3.697e-03 s (4.201e-05/call) | d2h 2.121e-06 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO] WARNING MG 0: 10 pending device residual accumulators were discarded (missing host sync)
+[KOKKOS_NEMO_PERF] MG 0 Update | prepare 2.507e-02 s (2.279e-03/call) | complete 3.356e-03 s (3.051e-04/call) | explicit 0.000e+00 s (0.000e+00/call) | old solution 1.030e-03 s | residual norm 4.774e-03 s (33 calls)
+[KOKKOS_NEMO_PERF] MG 0 sync Solution calls=2 | h2d 9.424e-01 MB (1.318e-04 s) | d2h 9.424e-01 MB (7.938e-05 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Solution_Old calls=2 | h2d 9.424e-01 MB (1.315e-04 s) | d2h 9.424e-01 MB (1.332e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Primitive+secondaries calls=2 | h2d 5.550e+00 MB (7.587e-04 s) | d2h 5.554e+00 MB (9.789e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Gradient calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 3.116e+00 MB (3.948e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Limiter calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 4.674e+00 MB (6.357e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync TimeStep calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 2.077e-01 MB (3.075e-05 s)
+[KOKKOS_NEMO_PERF] MG 0 sync LocalCFL calls=1 | h2d 1.047e-01 MB (1.467e-05 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Non_Physical calls=2 | h2d 3.927e-02 MB (1.448e-05 s) | d2h 3.927e-02 MB (7.922e-06 s)
+[KOKKOS_NEMO_PERF] MG 0 sync UnderRelaxation calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 1.047e-01 MB (1.402e-05 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Res_TruncError calls=2 | h2d 9.424e-01 MB (1.373e-04 s) | d2h 9.424e-01 MB (1.311e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync LinSysRes+LinSysSol calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 1.885e+00 MB (2.303e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync boundary Primitive (+ viscous-wall gradient/transport) calls=11 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 1.566e-02 MB (8.196e-05 s)
+[KOKKOS_NEMO_LEDGER] MG 0 21 closed iterations (device-resident); non-output iterations >= 1: max HtoD 1.529e+05 B, max DtoH 1.529e+05 B; output iterations: 0, DtoH 0.000e+00 B in total
+[KOKKOS_NEMO_LEDGER] MG 0 steady iteration 20: HtoD 1.529e+05 B, DtoH 1.529e+05 B
+[KOKKOS_NEMO_LEDGER]     Upwind DtoH: 1.200e+02 B
+[KOKKOS_NEMO_LEDGER]     BC HtoD: 2.400e+02 B
+[KOKKOS_NEMO_LEDGER]     sync Primitive+secondaries DtoH: 1.370e+02 B
+[KOKKOS_NEMO_LEDGER]     linear algebra halo HtoD: 1.526e+05 B
+[KOKKOS_NEMO_LEDGER]     linear algebra halo DtoH: 1.526e+05 B
+[KOKKOS_NEMO_LEDGER] MG 0 rank 0 steady iteration 20: HtoD 1.529e+05 B, DtoH 1.529e+05 B; of which halo rows: NEMO HtoD 0.000e+00 B / DtoH 0.000e+00 B, linear algebra HtoD 1.526e+05 B / DtoH 1.526e+05 B; other 4.970e+02 B; NEMO halo MPI messages 0.000e+00 B/iteration (avg)
+[KOKKOS_NEMO_LEDGER] MG 0 rank 1 steady iteration 20: HtoD 1.529e+05 B, DtoH 1.529e+05 B; of which halo rows: NEMO HtoD 0.000e+00 B / DtoH 0.000e+00 B, linear algebra HtoD 1.526e+05 B / DtoH 1.526e+05 B; other 5.050e+02 B; NEMO halo MPI messages 0.000e+00 B/iteration (avg)
+[KOKKOS_NEMO_PERF] device preconditioner builds=12 (0.435 s incl. verification)
+[KOKKOS_NEMO_PERF] MG device transfers=77 (level 1)
+[KOKKOS_NEMO_PERF] MG 1 SetPrimVar calls=34 nPoint=3503 | h2d 2.213e-04 s (6.509e-06/call, 0.000e+00 MB/call) | kernel 8.089e+00 s (2.379e-01/call) | d2h 3.621e-06 s (1.065e-07/call, 0.000e+00 MB/call) | host post 2.086e-04 s (6.136e-06/call)
+[KOKKOS_NEMO_PERF] MG 1 TimeStep calls=12 | h2d 1.286e-05 s (0.000e+00 MB/call) | kernel 1.490e-03 s (1.242e-04/call) | d2h 6.860e-07 s (0.000e+00 MB/call) | host 1.395e-04 s (1.162e-05/call)
+[KOKKOS_NEMO_PERF] MG 1 Upwind calls=34 | h2d 1.514e-04 s (0.000e+00 MB/call) | kernel 2.445e-01 s (7.192e-03/call) | d2h 2.257e-06 s (0.000e+00 MB/call) | host 1.328e-06 s (3.906e-08/call)
+[KOKKOS_NEMO_PERF] MG 1 Source calls=34 | h2d 5.058e-06 s (0.000e+00 MB/call) | kernel 9.209e-01 s (2.708e-02/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 1 BC calls=136 | h2d 6.787e-05 s (4.059e-05 MB/call) | kernel 1.484e-03 s (1.091e-05/call) | d2h 2.808e-06 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO] WARNING MG 1: 21 pending device residual accumulators were discarded (missing host sync)
+[KOKKOS_NEMO_PERF] MG 1 Update | prepare 4.402e-03 s (3.668e-04/call) | complete 9.646e-04 s (8.038e-05/call) | explicit 0.000e+00 s (0.000e+00/call) | old solution 1.961e-04 s | residual norm 1.359e-03 s (35 calls)
+[KOKKOS_NEMO_PERF] MG 1 sync Solution calls=1 | h2d 2.522e-01 MB (3.369e-05 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 1 sync Solution_Old calls=1 | h2d 2.522e-01 MB (3.384e-05 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 1 sync Primitive+secondaries calls=1 | h2d 1.485e+00 MB (1.830e-04 s) | d2h 4.658e-03 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 1 sync LocalCFL calls=1 | h2d 2.802e-02 MB (4.450e-06 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 1 sync Res_TruncError calls=1 | h2d 2.522e-01 MB (3.135e-05 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_LEDGER] MG 1 33 closed iterations (device-resident); non-output iterations >= 1: max HtoD 1.788e+05 B, max DtoH 1.787e+05 B; output iterations: 0, DtoH 0.000e+00 B in total
+[KOKKOS_NEMO_LEDGER] MG 1 steady iteration 32: HtoD 1.608e+04 B, DtoH 1.626e+04 B
+[KOKKOS_NEMO_LEDGER]     BC HtoD: 2.400e+02 B
+[KOKKOS_NEMO_LEDGER]     sync Primitive+secondaries DtoH: 1.370e+02 B
+[KOKKOS_NEMO_LEDGER]     linear algebra halo HtoD: 1.584e+04 B
+[KOKKOS_NEMO_LEDGER]     linear algebra halo DtoH: 1.613e+04 B
+[KOKKOS_NEMO_LEDGER] MG 1 rank 0 steady iteration 32: HtoD 1.608e+04 B, DtoH 1.626e+04 B; of which halo rows: NEMO HtoD 0.000e+00 B / DtoH 0.000e+00 B, linear algebra HtoD 1.584e+04 B / DtoH 1.613e+04 B; other 3.770e+02 B; NEMO halo MPI messages 0.000e+00 B/iteration (avg)
+[KOKKOS_NEMO_LEDGER] MG 1 rank 1 steady iteration 32: HtoD 1.637e+04 B, DtoH 1.598e+04 B; of which halo rows: NEMO HtoD 0.000e+00 B / DtoH 0.000e+00 B, linear algebra HtoD 1.613e+04 B / DtoH 1.584e+04 B; other 3.850e+02 B; NEMO halo MPI messages 0.000e+00 B/iteration (avg)
+[KOKKOS_NEMO_PERF] device preconditioner builds=29 (0.358 s incl. verification)
+[KOKKOS_NEMO_PERF] MG device transfers=11 (level 2)
+[KOKKOS_NEMO_PERF] MG 2 SetPrimVar calls=40 nPoint=1013 | h2d 6.592e-05 s (1.648e-06/call, 0.000e+00 MB/call) | kernel 4.124e+00 s (1.031e-01/call) | d2h 3.084e-06 s (7.710e-08/call, 0.000e+00 MB/call) | host post 2.070e-04 s (5.174e-06/call)
+[KOKKOS_NEMO_PERF] MG 2 TimeStep calls=29 | h2d 1.087e-05 s (0.000e+00 MB/call) | kernel 1.166e-03 s (4.020e-05/call) | d2h 1.257e-06 s (0.000e+00 MB/call) | host 2.269e-04 s (7.823e-06/call)
+[KOKKOS_NEMO_PERF] MG 2 Upwind calls=40 | h2d 6.410e-05 s (0.000e+00 MB/call) | kernel 1.579e-01 s (3.947e-03/call) | d2h 1.696e-06 s (0.000e+00 MB/call) | host 1.140e-06 s (2.850e-08/call)
+[KOKKOS_NEMO_PERF] MG 2 Source calls=40 | h2d 4.902e-06 s (0.000e+00 MB/call) | kernel 4.960e-01 s (1.240e-02/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 2 BC calls=160 | h2d 6.806e-05 s (3.300e-05 MB/call) | kernel 1.399e-03 s (8.746e-06/call) | d2h 3.587e-06 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO] WARNING MG 2: 11 pending device residual accumulators were discarded (missing host sync)
+[KOKKOS_NEMO_PERF] MG 2 Update | prepare 1.569e-03 s (5.410e-05/call) | complete 8.946e-04 s (3.085e-05/call) | explicit 0.000e+00 s (0.000e+00/call) | old solution 8.419e-05 s | residual norm 5.060e-04 s (49 calls)
+[KOKKOS_NEMO_PERF] MG 2 sync Solution calls=1 | h2d 7.294e-02 MB (1.201e-05 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 2 sync Solution_Old calls=1 | h2d 7.294e-02 MB (9.905e-06 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 2 sync Primitive+secondaries calls=1 | h2d 4.295e-01 MB (5.305e-05 s) | d2h 5.480e-03 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 2 sync LocalCFL calls=1 | h2d 8.104e-03 MB (1.424e-06 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 2 sync Res_TruncError calls=1 | h2d 7.294e-02 MB (9.376e-06 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_LEDGER] MG 2 39 closed iterations (device-resident); non-output iterations >= 1: max HtoD 1.964e+05 B, max DtoH 1.937e+05 B; output iterations: 0, DtoH 0.000e+00 B in total
+[KOKKOS_NEMO_LEDGER] MG 2 steady iteration 38: HtoD 8.640e+03 B, DtoH 8.777e+03 B
+[KOKKOS_NEMO_LEDGER]     sync Primitive+secondaries DtoH: 1.370e+02 B
+[KOKKOS_NEMO_LEDGER]     linear algebra halo HtoD: 8.640e+03 B
+[KOKKOS_NEMO_LEDGER]     linear algebra halo DtoH: 8.640e+03 B
+[KOKKOS_NEMO_LEDGER] MG 2 rank 0 steady iteration 38: HtoD 8.640e+03 B, DtoH 8.777e+03 B; of which halo rows: NEMO HtoD 0.000e+00 B / DtoH 0.000e+00 B, linear algebra HtoD 8.640e+03 B / DtoH 8.640e+03 B; other 1.370e+02 B; NEMO halo MPI messages 0.000e+00 B/iteration (avg)
+[KOKKOS_NEMO_LEDGER] MG 2 rank 1 steady iteration 38: HtoD 8.640e+03 B, DtoH 8.785e+03 B; of which halo rows: NEMO HtoD 0.000e+00 B / DtoH 0.000e+00 B, linear algebra HtoD 8.640e+03 B / DtoH 8.640e+03 B; other 1.450e+02 B; NEMO halo MPI messages 0.000e+00 B/iteration (avg)
+Deleted CSolver container.
+Deleted CIteration container.
+Deleted CInterface container.
+Deleted CGeometry container.
+Deleted CFreeFormDefBox class.
+Deleted CSurfaceMovement class.
+Deleted CVolumetricMovement class.
+Deleted CConfig container.
+Deleted nInst container.
+Deleted COutput class.
+-------------------------------------------------------------------------
+
+------------------------- Exit Success (SU2_CFD) ------------------------
+
