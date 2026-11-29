@@ -2,6 +2,44 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 57 (nothing merged; Dev: viscous Jacobian fix + validation-script fixes)
+Reviewed: 392cb6d186 (REVIEW_REQUEST was the superseded 4.6-MGMPI one, already merged in review 56).
+Dev code this round (commit bf85a6e; g++ -fsyntax-only OK; NOT built/run):
+- VISCOUS JACOBIAN FIX (CPU + device): CAvgGradCorrected_NEMO returns (Flux, Jacobian_i, Jacobian_j) (was Jacobian_j
+  twice) and CNEMONSSolver::Viscous_Residual uses UpdateBlocksSub (was UpdateBlocks); device AvgGradResidual + edge
+  kernel match. Control: SU2_NEMO_VISC_JAC_LEGACY=1 = old behaviour on BOTH CPU and device. Only implicit viscous runs
+  change (residual history, not the converged solution); inviscid cases must be unchanged bitwise.
+- check.sh: mesh `ln -sf` lines were commented out by my 182d98a edit -> ALL check.sh runs since 182d98a are invalid
+  (incl. any 4.6-AnalyzeInv G1). Restored + "mesh missing in run dir" guard. .g1_anlz_r1.sh: clears stale .done, exits
+  nonzero on failure. cmp_outputs.py: rows with != header columns FAIL (truncated rows used to pass).
+
+Agent: do next (ONE step per session; commit after each; logs under validation_logs/2026-11-29_viscjac/ + one INDEX.md row
+each; never delete older logs). G1 env: BIN=build-kokkos-strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0. T=TestCases/kokkos_nemo.
+0. Every session first: `bash $T/loop_pre_round.sh`.
+1. Build strict + serial (CNEMONumerics.hpp changed -> long rebuild) -> build-viscjac-strict-r1.log, build-viscjac-serial-r1.log.
+   Compile error = fix it yourself (smallest change).
+2. Script self-tests -> selftest-scripts-r1.log: (a) `MESH_DIR=/nonexistent bash $T/check.sh invwedge_ausm; echo rc=$?` must
+   print "mesh missing in run dir" and rc=1; (b) copy two run dirs, delete the last field of the last row of one
+   history.csv, run cmp_outputs.py -> must print "malformed rows" and exit 1.
+3. G1 viscous (new Jacobian): `$T/check.sh super_cat axi_visccone supin_visc viscper_ausm smol_maxwell` -> g1-viscjac-r1.log
+   (CPU-vs-device bitwise; EXPECT lines as before). Then the same with SU2_NEMO_VISC_JAC_LEGACY=1 (RUN_TAG=_vjleg; EXPECT
+   falls back to the plain case keys) -> g1-viscjac-legacy-r1.log; its NO residual rows must equal the pre-fix archived rows
+   of these cases (paste both rows per case).
+4. Native-CPU check: same 5 cases with `REF_MODE=NO` (reference = ENABLE_KOKKOS=NO) -> g1-viscjac-native-r1.log.
+5. Convergence A/B (serial production build, the effect of the fix): for super_cat and axi_visccone run 300 iterations
+   (`EXTRA_CFG="ITER= 300"`) new vs SU2_NEMO_VISC_JAC_LEGACY=1; table of rms[Rho] at 50/100/200/300, mean linear iterations,
+   wall time -> conv-viscjac-r1.log. Expectation: new converges at least as fast; if it diverges or stalls, report.
+6. Regress default 19-case list (strict) -> g1-viscjac-regress-r1.log (inviscid cases bitwise as before; viscous cases now
+   use the new Jacobian on both sides).
+7. Rerun the 4.6-AnalyzeInv queue (review 56 steps 2-7) with the fixed check.sh -> logs under validation_logs/2026-11-29_anlz/
+   with suffix -r2 (keep the r1 logs; note "r1 invalid: meshes not staged").
+8. On any FAIL: rerun with SU2_KOKKOS_STAGE_VERIFY=1, paste <= 20 StageCompare lines. 3 sessions stuck -> `HEAVY: viscjac: <symptom>`.
+9. Then `reason: MERGE: viscjac + 4.6-AnalyzeInv — …` (files: CNEMONumerics.hpp, NEMO_diffusion.cpp, CNEMONSSolver.cpp,
+   CNEMOKokkosViscous.hpp/.cpp, CNEMOKokkosResidual.cpp, check.sh, cmp_outputs.py, make_targetcp.py).
+Madan (V100, optional): axi_visccone on one V100 with SU2_KOKKOS_NEMO_EDGE=level vs ENABLE_KOKKOS=NO (expect ULP-level,
+not bitwise: nvcc contracts FMAs by default and CUDA exp/log differ from glibc), and timing level vs atomic (3 runs each,
+median s/iter); archive under validation_logs/2026-11-29_viscjac/g7-*.log. Add `-Xptxas -v` output for KernelViscousEdges.
+
 ## 2026-11-29 — review 56 (MERGED 4.6-MGMPI; Dev: 4.6-AnalyzeInv MARKER_ANALYZE + INV_DESIGN_CP resident)
 Reviewed: b93d46174e (MERGE request). Merged into su2kokkos fdd284d: CSolver.hpp, CMultiGridIntegration.cpp,
 CNEMOEulerSolver.cpp, check.sh of c95ffb5 + VALIDATION_LOG.md row + plan matrix. All 13 steps green, thanks.
