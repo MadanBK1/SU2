@@ -235,3 +235,13 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   STEP 3 COMPLETE (partial_cat + axi_visccone both GREEN, bitwise + CMP_OUTPUTS PASS).
   INDEX.md: added 2 rows (g1-wallf-partial_cat-r1, g1-wallf-axi_visccone-r1); both logs + INDEX committed this round.
   NEXT (queue step 4): control WALLFORCE_HOST — RUN_TAG=_wallfhost SU2_KOKKOS_NEMO_WALLFORCE_HOST=1 EXTRA_CFG="$FX" check.sh super_cat + cmp_outputs -> g1-wallfhost-super_cat-r1.log.
+
+- 2026-11-29T03:30:06-05:00 [loop] round 258 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_024606_258.log
+
+- 2026-11-29 round 259 (this session): review-52 step 4 (WALLFORCE_HOST control).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 121; GPU absent -> G7 stays BLOCKED).
+  Script TestCases/kokkos_nemo/.r2_wallfhost_super_cat.sh (mirrors r257 pattern;
+  BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_wallfhost SU2_KOKKOS_NEMO_WALLFORCE_HOST=1 EXTRA_CFG="$FX(MARKER_PLOTTING=(Wall))"
+  check.sh super_cat + cmp_outputs.py chk_super_cat_wallfhost_NO/_YES) -> g1-wallfhost-super_cat-r1.log (running in background at session end).
+  EXPECT key super_cat_wallfhost present in check.sh (expects host (SU2_KOKKOS_NEMO_WALLFORCE_HOST=1) + device-resident ON).
+  NEXT: on PASS+PASS -> copy logs+case files, add INDEX row, progress entry, commit; then queue step 5 (MPI NP=2 _wallfnp2).
