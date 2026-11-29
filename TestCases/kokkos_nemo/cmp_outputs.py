@@ -46,11 +46,17 @@ def main():
             print(f"CMP_OUTPUTS {os.path.basename(fa)}: FAIL header/rows differ ({len(ra)} vs {len(rb)} rows)")
             ok = False
             continue
+        bad = [(n, i, len(r)) for n, rows in (("ref", ra), ("dev", rb)) for i, r in enumerate(rows) if len(r) != len(ha)]
+        if not ra or bad:
+            print(f"CMP_OUTPUTS {os.path.basename(fa)}: FAIL malformed rows (header has {len(ha)} columns; "
+                  f"{'no data rows' if not ra else 'first bad: %s row %d has %d' % bad[0]}; {len(bad)} bad rows)")
+            ok = False
+            continue
         cols = [j for j, h in enumerate(ha) if "Time" not in h]
         nd, maxd, first = 0, 0.0, []
         for i, (x, y) in enumerate(zip(ra, rb)):
             for j in cols:
-                if j < len(x) and j < len(y) and x[j] != y[j]:
+                if x[j] != y[j]:
                     nd += 1
                     try:
                         maxd = max(maxd, abs(float(x[j]) - float(y[j])))

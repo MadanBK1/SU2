@@ -8,6 +8,7 @@ export REF_MODE=HOST RES_TOL=0 FIELD_TOL=0
 T=$SU2_ROOT/TestCases/kokkos_nemo
 OUT=$SU2_ROOT/validation_logs/2026-11-29_anlz
 mkdir -p "$OUT"
+rm -f "$OUT/.g1-anlz-r1.done" "$OUT/.g1-anlz-visc-r1.done"  # no stale markers survive a rerun
 ANLZ='MARKER_ANALYZE= ( Exit );MARKER_ANALYZE_AVERAGE= AREA;HISTORY_OUTPUT= (ITER, RMS_RES, FLOW_COEFF)'
 ANLZV='MARKER_ANALYZE= ( Exit, Wall );MARKER_ANALYZE_AVERAGE= AREA;HISTORY_OUTPUT= (ITER, RMS_RES, FLOW_COEFF)'
 
@@ -22,4 +23,6 @@ RUN_TAG=_anlz EXTRA_CFG="$ANLZV" bash $T/check.sh axi_visccone >> "$OUT/g1-anlz-
 python3 $T/cmp_outputs.py "$RUN_DIR/chk_axi_visccone_anlz_NO" "$RUN_DIR/chk_axi_visccone_anlz_YES" >> "$OUT/g1-anlz-visc-r1.log" 2>&1; rv2=$?
 echo "G1-ANLZ-VISC check rc=$rv1 cmp rc=$rv2" >> "$OUT/g1-anlz-visc-r1.log"
 [ $rv1 -eq 0 ] && [ $rv2 -eq 0 ] && touch "$OUT/.g1-anlz-visc-r1.done"
-echo "ANLZ-G1 DONE $(date -Is)" >> "$OUT/g1-anlz-r1.log"
+rc=0; for x in $rc1 $rc2 $rv1 $rv2; do [ "$x" -ne 0 ] && rc=1; done
+echo "ANLZ-G1 DONE rc=$rc $(date -Is)" >> "$OUT/g1-anlz-r1.log"
+exit $rc

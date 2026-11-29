@@ -330,6 +330,7 @@ CNEMOKokkosData::BCResult CNEMOKokkosData::ComputeBCResidual(const BCParams& p, 
     r.vc.nHeavy = nSpecies - p.upw.nElNumerics;
     r.vc.implicit = p.upw.implicit;
     r.vc.Ru = 1000.0 * UNIVERSAL_GAS_CONSTANT;
+    r.vc.legacyJac = nemo_visc::ViscJacLegacyEnv();
     r.grad = st.GradPrim;
     r.coord = geo.coord;
     r.Ds = st.DiffCoeff;

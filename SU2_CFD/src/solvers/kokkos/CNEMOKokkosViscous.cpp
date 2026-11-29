@@ -81,17 +81,26 @@ KOKKOS_INLINE_FUNCTION void ViscousEdge(const EdgeArgs& a, const unsigned long i
 
   if (!implicit) return;
 
-  /*--- Jacobian.UpdateBlocks(iEdge, iPoint, jPoint, jacobian_i, jacobian_j). ---*/
+  /*--- Jacobian.UpdateBlocksSub(iEdge, iPoint, jPoint, jacobian_i, jacobian_j) (legacy: UpdateBlocks). ---*/
   const unsigned long bs = static_cast<unsigned long>(nVar) * nVar;
   double* bii = &a.jac(a.dia_ptr(iPoint) * bs);
   double* bjj = &a.jac(a.dia_ptr(jPoint) * bs);
   double* bij = &a.jac(a.edge_nnz(iEdge, 0) * bs);
   double* bji = &a.jac(a.edge_nnz(iEdge, 1) * bs);
-  for (unsigned long q = 0; q < bs; ++q) {
-    nemo_edge::Add<ATOMIC>(&bii[q], Jac_i[q]);
-    nemo_edge::Add<ATOMIC>(&bij[q], Jac_j[q]);
-    nemo_edge::Sub<ATOMIC>(&bji[q], Jac_i[q]);
-    nemo_edge::Sub<ATOMIC>(&bjj[q], Jac_j[q]);
+  if (a.c.legacyJac) {
+    for (unsigned long q = 0; q < bs; ++q) {
+      nemo_edge::Add<ATOMIC>(&bii[q], Jac_i[q]);
+      nemo_edge::Add<ATOMIC>(&bij[q], Jac_j[q]);
+      nemo_edge::Sub<ATOMIC>(&bji[q], Jac_i[q]);
+      nemo_edge::Sub<ATOMIC>(&bjj[q], Jac_j[q]);
+    }
+  } else {
+    for (unsigned long q = 0; q < bs; ++q) {
+      nemo_edge::Sub<ATOMIC>(&bii[q], Jac_i[q]);
+      nemo_edge::Sub<ATOMIC>(&bij[q], Jac_j[q]);
+      nemo_edge::Add<ATOMIC>(&bji[q], Jac_i[q]);
+      nemo_edge::Add<ATOMIC>(&bjj[q], Jac_j[q]);
+    }
   }
 }
 
@@ -163,6 +172,7 @@ void CNEMOKokkosData::ComputeViscousResidual(const ViscousParams& p, bool upload
   a.c.nHeavy = nSpecies - p.nElNumerics;
   a.c.implicit = p.implicit;
   a.c.Ru = 1000.0 * UNIVERSAL_GAS_CONSTANT;
+  a.c.legacyJac = nemo_visc::ViscJacLegacyEnv();
   a.edge_nodes = geo.edge_nodes;
   a.edge_nnz = geo.edge_nnz;
   a.edge_normal = geo.edge_normal;

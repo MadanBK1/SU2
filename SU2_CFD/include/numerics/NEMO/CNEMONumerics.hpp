@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <cstdlib>
 #include "../CNumerics.hpp"
 #include "../../fluid/CNEMOGas.hpp"
 #include "../../fluid/CMutationTCLib.hpp"
@@ -38,6 +39,21 @@
  * \brief Base class template NEMO numerics.
  * \author C. Garbacz., W. Maier
  */
+/*!
+ * \brief Viscous edge Jacobian convention (fix 2026-11-29). Default: CAvgGradCorrected_NEMO returns
+ *        (Jacobian_i, Jacobian_j) = (dF/dU_i, dF/dU_j) and CNEMONSSolver::Viscous_Residual assembles them with
+ *        UpdateBlocksSub (R_i -= F, R_j += F), as CFVMFlowSolverBase::Viscous_Residual_impl and the NEMO viscous
+ *        BCs (SubtractBlock2Diag(jacobian_i)) do. SU2_NEMO_VISC_JAC_LEGACY=1 restores the previous behaviour
+ *        ((Jacobian_j, Jacobian_j) assembled with UpdateBlocks) for A/B comparisons with old references.
+ */
+inline bool NEMOViscJacLegacy() {
+  static const bool legacy = [] {
+    const char* e = std::getenv("SU2_NEMO_VISC_JAC_LEGACY");
+    return e != nullptr && std::atoi(e) != 0;
+  }();
+  return legacy;
+}
+
 class CNEMONumerics : public CNumerics {
 public:
   bool implicit, ionization;

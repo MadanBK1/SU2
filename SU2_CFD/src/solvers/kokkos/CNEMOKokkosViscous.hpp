@@ -7,7 +7,9 @@
  *
  * CPU semantics reproduced on purpose (pre-existing, not fixed):
  *  - CAvgGrad_NEMO passes the SQUARED distance as dist_ij to the Jacobian (CAvgGradCorrected_NEMO the distance).
- *  - CAvgGradCorrected_NEMO returns (Flux, Jacobian_j, Jacobian_j): the edge update uses Jacobian_j for both blocks.
+ *  - (Fixed 2026-11-29, CPU and device together) CAvgGradCorrected_NEMO now returns (Flux, Jacobian_i, Jacobian_j)
+ *    and the edge update is UpdateBlocksSub; ViscConst::legacyJac (SU2_NEMO_VISC_JAC_LEGACY=1) = the old
+ *    (Jacobian_j, Jacobian_j) + UpdateBlocks.
  *  - The species diffusion terms use CNEMONumerics::nHeavy (config IONIZATION), the Jacobian uses the laminar
  *    viscosity only (no eddy viscosity), and the mean "primitive" holds mean mass fractions at the species indices.
  *
@@ -22,6 +24,7 @@
 
 #ifdef HAVE_KOKKOS
 
+#include <cstdlib>
 #include "../../../include/solvers/kokkos/CNEMOKokkosData.hpp"
 
 namespace nemo_visc {
@@ -47,7 +50,14 @@ struct ViscConst {
   int ns, nVar, nPrimVar, nPrimVarGrad, nHeavy;
   bool implicit;
   double Ru; /*!< 1000*UNIVERSAL_GAS_CONSTANT (ComputeViscousJacs_impl) */
+  bool legacyJac = false; /*!< SU2_NEMO_VISC_JAC_LEGACY=1: corrected Jac_i = Jac_j + UpdateBlocks (old CPU) */
 };
+
+/*! \brief Host: same switch as NEMOViscJacLegacy (CNEMONumerics.hpp). */
+inline bool ViscJacLegacyEnv() {
+  const char* e = std::getenv("SU2_NEMO_VISC_JAC_LEGACY");
+  return e != nullptr && std::atoi(e) != 0;
+}
 
 /*! \brief CNEMONumerics::GetViscousProjFlux (val_primvar holds Y_s at the species indices). */
 template <int ND>
@@ -356,7 +366,7 @@ KOKKOS_INLINE_FUNCTION void ViscousProjJacs(const ViscConst& c, const double* V_
 
 /*!
  * \brief CAvgGrad_NEMO::ComputeResidual (corrected = false) / CAvgGradCorrected_NEMO::ComputeResidual (true).
- * \param[out] Jac_i, Jac_j - the residual's jacobian_i / jacobian_j (corrected: both are the CPU Jacobian_j).
+ * \param[out] Jac_i, Jac_j - the residual's jacobian_i / jacobian_j (legacy corrected: both = Jacobian_j).
  */
 template <int ND>
 KOKKOS_INLINE_FUNCTION void AvgGradResidual(const ViscConst& c, bool corrected, const double* Coord_i,
@@ -450,18 +460,15 @@ KOKKOS_INLINE_FUNCTION void AvgGradResidual(const ViscConst& c, bool corrected, 
     for (int iDim = 0; iDim < nDim; ++iDim) dist_ij += d[iDim] * d[iDim];
   }
 
-  double JiCPU[MAXV * MAXV];
   for (int k = 0; k < nVar * nVar; k++) {
-    JiCPU[k] = 0.0;
+    Jac_i[k] = 0.0;
     Jac_j[k] = 0.0;
   }
   ViscousProjJacs<ND>(c, V_i, V_j, pi.dTdU, pj.dTdU, pi.dTvedU, pj.dTvedU, Mean_PrimVar, Mean_Eve, Mean_Cvve,
                       Mean_Diffusion_Coeff, Mean_Laminar_Viscosity, Mean_Thermal_Conductivity,
-                      Mean_Thermal_Conductivity_ve, dist_ij, UnitNormal, Area, Proj_Flux_Tensor, JiCPU, Jac_j);
-  if (corrected) {
+                      Mean_Thermal_Conductivity_ve, dist_ij, UnitNormal, Area, Proj_Flux_Tensor, Jac_i, Jac_j);
+  if (corrected && c.legacyJac) {
     for (int k = 0; k < nVar * nVar; k++) Jac_i[k] = Jac_j[k];
-  } else {
-    for (int k = 0; k < nVar * nVar; k++) Jac_i[k] = JiCPU[k];
   }
 }
 
