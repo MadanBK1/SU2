@@ -99,8 +99,11 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
 - 2026-11-29T06:41:58-05:00 [loop] round 269 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_062817_269.log
 - 2026-11-29 round 270 (this session): review-54 queue 4.6-ILUn; steps 1-4 GREEN (committed).
   Step 0: loop_pre_round.sh rc=0 (g7_all.sh pid 121; GPU absent -> G7 stays BLOCKED).
-  STEP 5 (ledger) launched in background (bkfw6yppi) -> validation_logs/2026-11-29_ilun/ledger-ilun1-r1.log
-  (SU2_KOKKOS_LEDGER=1, F1) + ledger-ilun1host-r1.log (SU2_KOKKOS_ILUN_HOST=1); expected: PRECOND_H2D -> 0 on device build,
-  per-build matrix DtoH gone vs host build; steady it9 HtoD/DtoH compared.
-  NEXT: on PASS collect chk logs, INDEX rows, commit; then queue step 6 (strict-mpi build -> build-ilun-strict-mpi-r1.log,
-  NP=2 RUN_TAG=_ilun1np2 -> g1-ilun1np2-r1.log); step 7 regress+NF; step 8 MERGE request.
+  STEP 5 (ledger) GREEN: ledger-ilun1-r1.log + ledger-ilun1host-r1.log both OVERALL PASS bitwise (check.sh rc=0).
+  steady it9 super_cat: DEVICE build HtoD 0.000e+00 B, DtoH 3.963e+04 B (BC 1.36e+02 + sync 3.94e+02 + boundary 3.91e+04;
+  NO matrix-DtoH / precond-HtoD lines) vs HOST build HtoD 2.147e+08 B, DtoH 8.316e+07 B (precond HtoD 2.147e+08 B,
+  matrix DtoH 8.312e+07 B) -> reviewer's expected result: PRECOND_H2D -> 0, per-build matrix DtoH gone. chk logs copied,
+  2 INDEX rows added, committed.
+  NEXT (queue step 6): strict-mpi build (ninja -C build-kokkos-strict-mpi -j10 -> validation_logs/2026-11-29_ilun/build-ilun-strict-mpi-r1.log),
+  then NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_ilun1np2 EXTRA_CFG=$F1 check.sh super_cat -> g1-ilun1np2-r1.log;
+  step 7 regress (19-case) + NF super_cat ($F1); step 8 MERGE request.
