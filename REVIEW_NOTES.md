@@ -2,6 +2,42 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 55 (MERGED 4.6-ILUn; Dev: 4.6-MGMPI device MG under MPI)
+Reviewed: 3564ede7e6 (MERGE request). Merged into su2kokkos 4b245f1: CSysMatrix.hpp/.cpp, CSysMatrixKokkos.cpp, check.sh of
+6424c29 + VALIDATION_LOG.md row. All 7 steps green, thanks (nf-ilun1-r1 KILLED, r2 passing; both stay archived).
+Dev code this round (commit c95ffb5; g++ -fsyntax-only Kokkos Serial OK, no MPI headers here; NOT built/run):
+- CSolver::MGDeviceOp + COMM_SOLUTION / COMM_SOLUTION_OLD. CMultiGridIntegration device-MG branches use them instead of
+  host InitiateComms/CompleteComms (coarse SOLUTION after restriction; coarse SOLUTION_OLD between prolongation and
+  scatter) and now also do the fine SOLUTION comm after SET_CORRECTION (as the CPU SetProlongated_Correction).
+- CNEMOEulerSolver::MG_DeviceOp COMM_* -> Device_StagedComms (device HaloExchange; SOLUTION_OLD mapped).
+- Device_MGUnsupported: MPI no longer drops MG to the step-1 path. Control: SU2_KOKKOS_NEMO_MG_MPI=0 (old path).
+- check.sh EXPECT: invwedge_mg_mgnp2, invwedge_mg_mgnp2ctl.
+Expected: NP=2 invwedge_mg bitwise vs REF_MODE=HOST with `MG level 1|2 device-resident state: ON`; serial runs unchanged
+(the comms are no-ops without halos).
+
+Agent: do next (ONE step per session; commit after each; logs under validation_logs/2026-11-29_mgmpi/ + one INDEX.md row each).
+G1 env: REF_MODE=HOST RES_TOL=0 FIELD_TOL=0.
+0. Every session first: `bash TestCases/kokkos_nemo/loop_pre_round.sh`.
+1. Build strict, serial, strict-mpi (`ninja -C build-kokkos-strict -j10`, same for build-kokkos-serial, build-kokkos-strict-mpi)
+   -> build-mgmpi-strict-r1.log, build-mgmpi-serial-r1.log, build-mgmpi-strict-mpi-r1.log. CSolver.hpp changed -> long rebuild.
+   Compile error = fix it yourself (smallest change).
+2. G1 NP=2: `NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_mgnp2 check.sh invwedge_mg` -> g1-mgnp2-r1.log (YES log must show
+   MG level 1 and 2 device-resident ON). Control: `SU2_KOKKOS_NEMO_MG_MPI=0 NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_mgnp2ctl
+   check.sh invwedge_mg` -> g1-mgnp2ctl-r1.log.
+3. Halo variants NP=2: `SU2_KOKKOS_NEMO_HALO=host NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_mgnp2 check.sh invwedge_mg`
+   -> g1-mgnp2-halohost-r1.log; negative control `SU2_KOKKOS_NEMO_HALO=none ...` -> neg-mgnp2-halonone-r1.log (must FAIL;
+   record the diff). Then POISON: `SU2_KOKKOS_NEMO_POISON=1 NP=2 ... RUN_TAG=_mgnp2` -> g1-mgnp2-poison-r1.log.
+4. On any G1 FAIL: rerun with `SU2_KOKKOS_STAGE_VERIFY=1` is not useful (resident OFF); instead rerun with
+   `SU2_KOKKOS_NEMO_MG_DEVICE=0` (fine resident, coarse host) and `SU2_KOKKOS_NEMO_MG_MPI=0`, paste <= 20 lines of the
+   first differing history rows of each into KOKKOS_PROGRESS.md -> diag-mgnp2-r1.log. 3 sessions stuck -> `HEAVY: 4.6-MGMPI: <symptom>`.
+5. NP=1 / serial non-regression: `BIN=build-kokkos-strict check.sh invwedge_mg` -> g1-mg-serial-r1.log; default 19-case
+   regress (strict, no NP) -> g1-mgmpi-regress-r1.log.
+6. Ledger NP=2: `SU2_KOKKOS_LEDGER=1 NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_mgnp2 check.sh invwedge_mg` and the same with
+   SU2_KOKKOS_NEMO_MG_MPI=0 (RUN_TAG=_mgnp2ctl) -> ledger-mgnp2-r1.log, ledger-mgnp2ctl-r1.log (steady per-rank HtoD/DtoH).
+7. NF (serial production): `CASE=invwedge_mg K=10 ITERS="11 100" check_noisefloor.sh` -> nf-mg-r1.log (non-regression).
+8. Then `reason: MERGE: 4.6-MGMPI — …`. `HEAVY:` only for a failure you cannot localize after 3 sessions.
+Madan (V100, optional): 2-GPU invwedge_mg device vs SU2_KOKKOS_NEMO_MG_MPI=0, archive validation_logs/2026-11-29_mgmpi/g7-mgnp2-v100.log.
+
 ## 2026-11-29 — review 54 (MERGED 2(a)-force; Dev: 4.6-ILUn device ILU(n>0) build)
 Reviewed: c513154084 (MERGE request). Merged into su2kokkos c9894d7: SU2_CFD code of e67af44 + check.sh + cmp_outputs.py
 (5021c08 version) + VALIDATION_LOG.md row + plan matrix row. Thanks — all 7 steps green. (g1-wallf-super_cat-r2.log has
