@@ -251,3 +251,11 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
     YES run stage lines: "wall force/heat flux/traction (2(a)-force): host (SU2_KOKKOS_NEMO_WALLFORCE_HOST=1)" + "boundary sync ... 0 pressure-only (2(a) step 2: full rows)" + "device-resident state (Step 6): ON".
     Logs + 4 case files + INDEX row committed.
   NEXT (queue step 5): MPI NP=2 — RUN_TAG=_wallfnp2 EXTRA_CFG="$FX(+MARKER_PLOTTING=(Wall))" check.sh super_cat + cmp_outputs chk_super_cat_wallfnp2_NO/_YES -> g1-wallfnp2-super_cat-r1.log (strict-mpi binary; if NP=2 differs also with WALLFORCE_HOST=1, use REF_NP=2).
+
+- 2026-11-29 round 260 (this session): review-52 step 5 (MPI NP=2 _wallfnp2).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 121; GPU absent -> G7 stays BLOCKED).
+  strict-mpi binary (Nov 28) predates dev code e67af44 -> rebuilding build-kokkos-strict-mpi (ninja -j10, background).
+  Script TestCases/kokkos_nemo/.r2_wallfnp2_super_cat.sh ready (NP=2 BIN=strict-mpi REF_MODE=HOST RES_TOL=0 FIELD_TOL=0
+  RUN_TAG=_wallfnp2 EXTRA_CFG="$FX(MARKER_PLOTTING=(Wall))" check.sh super_cat + cmp_outputs chk_super_cat_wallfnp2_NO/_YES)
+  -> validation_logs/2026-11-29_2a-force/g1-wallfnp2-super_cat-r1.log.
+  NEXT: build rc=0 -> run script; on PASS+PASS copy logs+case files, INDEX row, progress, commit; then queue step 6 (ledger).
