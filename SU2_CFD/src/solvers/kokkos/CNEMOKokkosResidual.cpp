@@ -1231,8 +1231,8 @@ void CNEMOKokkosData::HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpu
   Group g = G_SOLUTION;
   double* dev = HaloDevicePtr(q, rowLen, g);
   if (dev == nullptr) SU2_MPI::Error("CNEMOKokkosData: halo exchange of an unallocated device array.", CURRENT_FUNCTION);
-  /*--- The device copy must be current (it is, after the stage that produced it). ---*/
-  EnsureDevice(g);
+  /*--- The device copy must be current (it is, after the stage that produced it). N_GROUPS = no residency group. ---*/
+  if (g != N_GROUPS) EnsureDevice(g);
   auto& P = syncPerf[SYNC_HALO];
   auto& H = haloPerf[static_cast<int>(q)];
 
@@ -1294,7 +1294,7 @@ void CNEMOKokkosData::HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpu
   if (nMsgS > 0) SU2_MPI::Waitall(nMsgS, reqS.data(), MPI_STATUSES_IGNORE);
 
   /*--- The host copy (if it was current) no longer has the received rows. ---*/
-  if (residency[g] != Residency::DEVICE) MarkDeviceWritten(g);
+  if (g != N_GROUPS && residency[g] != Residency::DEVICE) MarkDeviceWritten(g);
   P.calls++;
   H.calls++;
   H.bytesMsg += double(haloSend) * rowLen * sizeof(double);

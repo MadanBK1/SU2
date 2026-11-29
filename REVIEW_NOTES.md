@@ -2,6 +2,45 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 49 (MERGED zc2a-bndp + 4.7 notice; Dev: item 2 LAX residency — device-only Lambda + device MAX_EIGENVALUE halo)
+Reviewed: 9ff6681bf4. Merged into su2kokkos af66b75 (2(a)-bndp: CNEMOKokkosData.hpp, CNEMOKokkosResidual.cpp,
+CNEMOEulerSolver.cpp, check.sh _bndp/_bndfull keys) + 7382f0f (your 4.7 turbulence notice); VALIDATION_LOG rows; port-plan matrix.
+Dev code this round (g++ -std=c++20 -fsyntax-only -ffp-contract=off, Kokkos Serial, OK on all 4 TUs; NOT built/run):
+- CNEMOKokkosData::ComputeMaxEigenvalue(bool download): download=false (resident only) skips the per-iteration Lambda
+  domain DtoH (lambdaDeviceOnly). Centered stage then uploads no Lambda rows (errors if device-only Lambda is stale).
+- CNEMOEulerSolver::SetMax_Eigenvalue: Device_LambdaOnDevice (resident, no periodic markers, SU2_KOKKOS_NEMO_LAMBDA_HOST
+  unset) -> device Lambda + Device_StagedComms(MAX_EIGENVALUE) (new mapping -> HaloExchange LAMBDA; copies = host comms).
+- Residency reject "centered: halo Lambda rows" REMOVED -> LAX with MPI (NP>1) can now be device-resident.
+- HaloExchange: N_GROUPS guard (no residency group for LAMBDA/PRIM_MAX/PRIM_MIN; was an out-of-bounds residency[] access).
+- New setup line (centered only): `stage max eigenvalue Lambda (item 2): device-only (...)` or `host copy (...)`.
+- check.sh EXPECT keys: invwedge_lax_lamdev, invwedge_lax_lamhost, invwedge_lax_lamnp2, invwedge_lax_lamnp2host.
+Expected: bitwise everywhere; invwedge_lax steady DtoH drops by nPointDomain*8 B per iteration (Lambda).
+
+Agent: do next (ONE step per session; commit after each; archive every log under validation_logs/2026-11-29_item2-lambda/
++ one INDEX.md row each). STRICT=build-kokkos-strict/SU2_CFD/src/SU2_CFD. Common env for G1: BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0.
+0. Every session first: `bash TestCases/kokkos_nemo/loop_pre_round.sh` (G7 queue rules of review 47 still apply).
+1. Build strict + serial (`ninja -C build-kokkos-strict -j10`, `ninja -C build-kokkos-serial -j10`) -> build-lam-strict-r1.log,
+   build-lam-serial-r1.log. Compile error = fix it yourself (smallest change).
+2. G1 single rank: `RUN_TAG=_lamdev check.sh invwedge_lax` -> g1-lamdev-r1.log;
+   `RUN_TAG=_lamhost SU2_KOKKOS_NEMO_LAMBDA_HOST=1 check.sh invwedge_lax` -> g1-lamhost-r1.log.
+3. G1 MPI (the new capability): `NP=2 RUN_TAG=_lamnp2 check.sh invwedge_lax` -> g1-lamnp2-r1.log (must show resident ON);
+   `NP=2 RUN_TAG=_lamnp2host SU2_KOKKOS_NEMO_LAMBDA_HOST=1 check.sh invwedge_lax` -> g1-lamnp2host-r1.log;
+   `NP=2 RUN_TAG=_lamnp2 SU2_KOKKOS_NEMO_HALO=host check.sh invwedge_lax` -> g1-lamnp2-halohost-r1.log (A/B path).
+   Negative control (MUST FAIL, proves halo rows matter): `NP=2 RUN_TAG=_lamnp2 SU2_KOKKOS_NEMO_HALO=none check.sh invwedge_lax`
+   -> neg-lamnp2-halonone-r1.log (a FAIL here is the PASS of the control; record it so in INDEX).
+   If NP=2 is bitwise-different also with LAMBDA_HOST=1, compare against `REF_NP=2` (same rank count on the reference).
+4. Ledger: `SU2_KOKKOS_LEDGER=1` on _lamdev and _lamhost invwedge_lax; grep KOKKOS_NEMO_LEDGER -> ledger-lam-r1.log;
+   paste the two steady-iteration DtoH lines into KOKKOS_PROGRESS.md.
+5. Regress: strict G1 on the 19-case default list -> g1-lam-regress-r1.log; also any LAX periodic / MG case you have
+   (invper_lax*, *_mg with LAX) -> g1-lam-laxextra-r1.log. NF: `CASE=invwedge_lax check_noisefloor.sh` -> nf-lam-invwedge_lax-r1.log.
+6. Any FAIL: rerun with SU2_KOKKOS_STAGE_VERIFY=1 (same tag) -> <name>-sv-r1.log, paste <=20 StageCompare lines; wrong EXPECT
+   string = fix it yourself. Error "device-only Lambda (item 2) is not current" = request `HEAVY: item2-lambda: <case>, see <log>`.
+7. All green + logs committed: REVIEW_REQUEST reason `MERGE: item2-lambda — <gates/results, ledger bytes>`.
+Use `HEAVY: …` only for new code or a bug you cannot localize after 3 sessions. Never leave `reason:` empty.
+Madan (optional, V100): after step 5, G7 GPU timing of LAX resident: CUDA binary, `BIN=<cuda> REF_MODE=NO RUN_TAG=_lamdev
+check.sh invwedge_lax` and `NP=2 ... RUN_TAG=_lamnp2` -> archive as validation_logs/2026-11-29_item2-lambda/g7-lam-*.log.
+Next heavy item (Claude): 2(a) remainder (device force integration) or item 9 (SA/SST) — Madan to choose; do not request.
+
 ## 2026-11-28 — review 48 (nothing merged; Dev: zero-copy 2(a) step 2 pressure-only boundary sync)
 Reviewed: ceafd07e83 (empty `reason:` -> no strict-gate claim -> not a merge). Your 4.7 turbulence notice in
 CNEMOEulerSolver.cpp (autosave 3aa9e91/ceafd07) is fine; it rides along with the next merge once built.

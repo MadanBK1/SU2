@@ -1131,7 +1131,7 @@ void CNEMOKokkosData::ComputeTimeStep(bool viscous, double maxDeltaTime, double&
   P.calls++;
 }
 
-void CNEMOKokkosData::ComputeMaxEigenvalue() {
+void CNEMOKokkosData::ComputeMaxEigenvalue(bool download) {
   auto& P = stagePerf[ST_MAXEIG];
   Kokkos::Timer timer;
   if (st.Lambda.size() == 0) st.Lambda = View1D<double>("NEMO::Lambda", nPoint);
@@ -1146,8 +1146,11 @@ void CNEMOKokkosData::ComputeMaxEigenvalue() {
   Kokkos::fence();
   P.kernel += timer.seconds();
   timer.reset();
-  P.bytes_d2h += DownloadRows(nodes->Lambda.data(), st.Lambda, geo.nPointDomain);
-  lambdaValid = true; /*--- domain rows; halo rows come from the host MAX_EIGENVALUE comms ---*/
+  /*--- item 2: device-only Lambda only in resident mode (the host Lambda rows are then stale; nothing on the host reads
+   *    them: the host centered residual and the host MAX_EIGENVALUE comms are not used). ---*/
+  lambdaDeviceOnly = !download && ResidentActive();
+  if (!lambdaDeviceOnly) P.bytes_d2h += DownloadRows(nodes->Lambda.data(), st.Lambda, geo.nPointDomain);
+  lambdaValid = true; /*--- domain rows; halo rows: host MAX_EIGENVALUE comms, or the device exchange (item 2) ---*/
   P.d2h += timer.seconds();
   P.calls++;
 }

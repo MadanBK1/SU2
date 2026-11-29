@@ -149,6 +149,9 @@ protected:
   static std::vector<char> s_mgLevelDevice; /*!< \brief 4.6-MG2: per MG level, mgDevice (levels are built in order). */
   bool hostAccNeedsZero = false; /*!< \brief Resident: host LinSysRes / Jacobian were not zeroed (stale). */
   bool Device_ResidentActive() const;
+  /*! \brief Item 2 (LAX residency): Lambda stays on the device and its MPI halo rows use the device exchange
+   *         (resident, no periodic markers, SU2_KOKKOS_NEMO_LAMBDA_HOST unset). */
+  bool Device_LambdaOnDevice(const CConfig *config, bool resident) const;
   /*! \brief Device-resident MPI comms: download the send rows of the group, host comms, upload the receive rows. */
   void Device_StagedComms(CGeometry *geometry, const CConfig *config, MPI_QUANTITIES comm, int group);
   /*!
