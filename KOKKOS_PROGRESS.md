@@ -217,3 +217,11 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
     Root causes fixed: cmp_outputs.py filename list (r256) + FX now includes MARKER_PLOTTING=(Wall) (base super_cat.cfg has MARKER_PLOTTING=NONE) + MESH_DIR exported (r2 mesh-link failure was unexpanded glob -> literal "*.su2" symlink).
     Logs + 4 case files + INDEX row committed (63bc82340c).
   NEXT (queue step 3): RUN_TAG=_wallf EXTRA_CFG="$FX(+MARKER_PLOTTING=(Wall))" check.sh partial_cat + cmp_outputs -> g1-wallf-partial_cat-r1.log; same for axi_visccone -> g1-wallf-axi_visccone-r1.log.
+
+- 2026-11-29 round 258 (this session): review-52 step 3 (partial_cat + axi_visccone, RUN_TAG=_wallf).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 122; GPU absent -> G7 stays BLOCKED).
+  Reused r257 super_cat script pattern (FX incl MARKER_PLOTTING=(Wall); MESH_DIR/RUN_DIR exported).
+  Running now (background): .r2_wallf_partial_cat.sh -> g1-wallf-partial_cat-r1.log (G1 strict + cmp_outputs.py NO vs YES).
+  Prepared .r2_wallf_axi_visccone.sh (same pattern) for the second step-3 case.
+  NEXT: on partial_cat PASS+PASS -> run axi_visccone -> g1-wallf-axi_visccone-r1.log; then INDEX rows for both + progress entry;
+  then queue step 4 (WALLFORCE_HOST control).
