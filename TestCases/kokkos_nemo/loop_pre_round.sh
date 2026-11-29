@@ -15,17 +15,19 @@ for d in "$L" "$Bd" "$Sy" "$G7"; do
     git commit -q -m "Archive queue logs $d (loop_pre_round.sh; INDEX rows by agent)" -- "$d" && echo "pre_round: archived $d"
   fi
 done
-if pgrep -f 'limfix_build_and_run.sh|limfix_queue.sh|bnd_queue.sh|sym_queue.sh|g7_all.sh|mgmpi_queue_r1.sh' >/dev/null; then
-  echo "pre_round: queue running"; exit 0
-fi
-# review 55 (4.6-MGMPI): active CPU queue — relaunch if dead (resumable via .done markers)
+# review 55 (4.6-MGMPI): active CPU queue. LAUNCHED FIRST, before the pgrep guard below
+# (r275 race: a queue dying at session teardown still matched pgrep, so the relaunch was
+# skipped and the queue stayed dead). flock in the queue script dedupes a live instance.
 MG=validation_logs/2026-11-29_mgmpi
 if grep -q "BUILD FAILED" "$MG/QUEUE_STATUS.txt" 2>/dev/null; then
   echo "pre_round: mgmpi queue BUILD FAILED - agent must fix, delete that line + .done marker, relaunch"; exit 0
 fi
-if fin "$MG"; then :; else
+if ! fin "$MG"; then
   setsid nohup bash TestCases/kokkos_nemo/.mgmpi_queue_r1.sh > /dev/null 2>&1 < /dev/null &
   echo "pre_round: launched mgmpi queue (pid $!)"
+fi
+if pgrep -f 'limfix_build_and_run.sh|limfix_queue.sh|bnd_queue.sh|sym_queue.sh|g7_all.sh' >/dev/null; then
+  echo "pre_round: queue running"; exit 0
 fi
 if grep -q "BUILD FAILED" "$G7/QUEUE_STATUS.txt" 2>/dev/null; then
   echo "pre_round: BUILD FAILED marker present in $G7 - agent must fix the compile error, delete that line, relaunch"; exit 0
