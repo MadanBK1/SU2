@@ -1,0 +1,6 @@
+ninja: Entering directory `build-kokkos-strict-mpi'
+[0/1] Regenerating build files
+/usr/bin/python3: Error while finding module specification for 'mesonbuild.mesonmain' (ModuleNotFoundError: No module named 'mesonbuild')
+FAILED: build.ninja 
+/usr/bin/python3 -m mesonbuild.mesonmain --internal regenerate /home/mpr7366/software/AgenticTest/SU2 .
+ninja: error: rebuilding 'build.ninja': subcommand failed

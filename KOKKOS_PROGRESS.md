@@ -10,7 +10,7 @@
 - [x] 2(a) zc2a bndsync: MERGED into su2kokkos acd29c6 (review 46, 2026-11-28). Queue was ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; regress 13/13 PASS)
 - [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
 - [~] 2(c) zc2a step 2 bndp (pressure-only bnd sync, review 48 queue): MERGED into su2kokkos af66b75 (review 49). Queue was ALL GREEN r239: G1 _bndp ausm+lax bitwise, _bndp visccone bitwise, _bndfull control bitwise; 19-case regress bitwise; NF PASS 1.00/1.51; ledger steady-iter DtoH 5.296e+04 B (full) -> 1.175e+04 B (bndp)
-- [~] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code, HEAD e4553e8f7d): builds clean r241; **review step 2 G1 single-rank PASS bitwise r242** (g1-lamdev 33s, g1-lamhost 34s); lam_queue.sh created (resumable, steps 1-4); next: step 3 MPI NP=2 (lamnp2/lamnp2host/halohost + halonone NEGATIVE control), step 4 ledger, step 5 regress 19 + NF
+- [~] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code, HEAD e4553e8f7d): builds clean r241; **review step 2 G1 single-rank PASS bitwise r242** (g1-lamdev 33s, g1-lamhost 34s); lam_queue.sh created (resumable, steps 1-4); next: step 3 MPI NP=2 (lamnp2/lamnp2host/halohost + halonone NEGATIVE control), step 4 ledger, step 5 regress 19 + NF; r245: r1 MPI FAILs diagnosed as artifact (non-MPI binary under mpirun), strict-mpi rebuild + g1mpi -r2 steps in flight
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -116,3 +116,17 @@ READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _b
 - 2026-11-28T20:15:09-05:00 [loop] round 242 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_200007_242.log
 
 - 2026-11-28T20:27:28-05:00 [loop] round 243 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_201529_243.log
+
+- 2026-11-28T20:45:28-05:00 [loop] round 244 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_202748_244.log
+
+- 2026-11-29 round 245 (this session): item 2 LAX residency, review-50 queue, working step 3 (MPI NP=2).
+  DIAGNOSIS: the r242 MPI FAILs (g1-lamnp2{,host,-halohost}-r1, neg-halonone-r1) are a TOOLING ARTIFACT —
+  lam_queue.sh used BIN=$STRICT (non-MPI) with NP=2; check.sh mpiruns $BIN, so 2 independent single-rank
+  processes interleaved stdout ("got 12 columns instead of 5"). strict-mpi build was stale (binary Nov 24);
+  r243 rebuild died at meson regen (mesonbuild not on python path).
+  r245 fixes: .bld_lammpi_r245.sh sets PYTHONPATH=externals/meson (ninja -n verified regen OK) -> build running,
+  log build-lam-strict-mpi-r245.log; lam_queue.sh gains g1mpi() (BIN=strict-mpi) and the 4 MPI steps renamed
+  -r1 -> -r2 (old artifact logs + .done markers kept, no deletion); INDEX.md: 4 rows marking the r1 runs as artifacts.
+  Next: on build rc=0 run `bash TestCases/kokkos_nemo/lam_queue.sh 2` (re-runs only the 4 MPI -r2 steps);
+  expect lamnp2/lamnp2host/halohost PASS bitwise + halonone MUST FAIL (control). Then steps 3-5: ledger
+  (lamdev/lamhost), regress 19 (g1-lam-regress-r1), NF invwedge_lax, then MERGE request per review 50 step 7.

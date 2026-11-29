@@ -13,6 +13,7 @@ export RUN_DIR="$HOME/software/AgenticTest/kk/runs"
 OUT="$SU2/validation_logs/2026-11-29_item2-lambda"
 ST="$OUT/QUEUE_STATUS.txt"
 STRICT="$SU2/build-kokkos-strict/SU2_CFD/src/SU2_CFD"
+STRICT_MPI="$SU2/build-kokkos-strict-mpi/SU2_CFD/src/SU2_CFD"
 MAXSTEP="${1:-99}"
 mkdir -p "$OUT" "$RUN_DIR"
 exec 9> "$OUT/.queue.lock"; flock -n 9 || { echo "lam_queue already running"; exit 0; }
@@ -38,16 +39,26 @@ g1() {  # g1 <num> <name> [ENV=VAL ...] -- <cases...>
   step "$num" "$name" 1800 env BIN="$STRICT" REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 "${envs[@]}" \
     bash TestCases/kokkos_nemo/check.sh "$@"
 }
+g1mpi() {  # like g1 but with the strict-mpi binary (NP>=2 runs; a non-MPI binary under mpirun is two
+           # independent single-rank runs -> interleaved stdout, guaranteed FAIL)
+  local num=$1 name=$2; shift 2
+  local envs=()
+  while [ "$1" != "--" ]; do envs+=("$1"); shift; done; shift
+  step "$num" "$name" 1800 env BIN="$STRICT_MPI" REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 "${envs[@]}" \
+    bash TestCases/kokkos_nemo/check.sh "$@"
+}
 
 # step 2 (review): G1 single rank — device-only Lambda (default) vs host Lambda control
 g1 1 g1-lamdev-r1 RUN_TAG=_lamdev -- invwedge_lax
 g1 1 g1-lamhost-r1 RUN_TAG=_lamhost SU2_KOKKOS_NEMO_LAMBDA_HOST=1 -- invwedge_lax
 # step 3 (review): G1 MPI NP=2 (new capability: device MAX_EIGENVALUE halo via HaloExchange)
-g1 2 g1-lamnp2-r1 NP=2 RUN_TAG=_lamnp2 -- invwedge_lax
-g1 2 g1-lamnp2host-r1 NP=2 RUN_TAG=_lamnp2host SU2_KOKKOS_NEMO_LAMBDA_HOST=1 -- invwedge_lax
-g1 2 g1-lamnp2-halohost-r1 NP=2 RUN_TAG=_lamnp2 SU2_KOKKOS_NEMO_HALO=host -- invwedge_lax
+# r245: NP=2 MUST use the MPI-built binary (r1 FAILs were a tooling artifact: non-MPI strict binary under
+# mpirun -> two independent single-rank runs, interleaved stdout "12 columns instead of 5")
+g1mpi 2 g1-lamnp2-r2 NP=2 RUN_TAG=_lamnp2 -- invwedge_lax
+g1mpi 2 g1-lamnp2host-r2 NP=2 RUN_TAG=_lamnp2host SU2_KOKKOS_NEMO_LAMBDA_HOST=1 -- invwedge_lax
+g1mpi 2 g1-lamnp2-halohost-r2 NP=2 RUN_TAG=_lamnp2 SU2_KOKKOS_NEMO_HALO=host -- invwedge_lax
 # step 3 (review) NEGATIVE control: HALO=none MUST FAIL (proves halo Lambda rows matter) — a FAIL here is the PASS of the control
-g1 2 neg-lamnp2-halonone-r1 NP=2 RUN_TAG=_lamnp2 SU2_KOKKOS_NEMO_HALO=none -- invwedge_lax
+g1mpi 2 neg-lamnp2-halonone-r2 NP=2 RUN_TAG=_lamnp2 SU2_KOKKOS_NEMO_HALO=none -- invwedge_lax
 # step 4 (review): ledger (separate RUN_TAGs so the G1 chk dirs stay intact)
 step 3 ledger-lamdev-r1 1800 env BIN="$STRICT" REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_lamdevledger SU2_KOKKOS_LEDGER=1 \
   bash TestCases/kokkos_nemo/check.sh invwedge_lax
