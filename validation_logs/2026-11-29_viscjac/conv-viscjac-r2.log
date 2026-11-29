@@ -1,0 +1,21 @@
+conv A/B: new vs SU2_NEMO_VISC_JAC_LEGACY=1 | BIN=/home/mpr7366/software/AgenticTest/SU2/build-kokkos-serial/SU2_CFD/src/SU2_CFD | ITER=300 | 2026-11-29T13:59:36-05:00
+super_cat new exit=0 wall=461.68s (run dir: /home/mpr7366/software/AgenticTest/kk/runs/convab_super_cat_new)
+  rms[Rho_0] @ inner 50:    -5.369143
+  rms[Rho_0] @ inner 100:    -5.460147
+  rms[Rho_0] @ inner 200:    -5.618200
+  rms[Rho_0] @ inner 299:    -5.774324
+super_cat legacy exit=0 wall=462.23s (run dir: /home/mpr7366/software/AgenticTest/kk/runs/convab_super_cat_legacy)
+  rms[Rho_0] @ inner 50:    -5.335403
+  rms[Rho_0] @ inner 100:    -5.444002
+  rms[Rho_0] @ inner 200:    -5.619051
+  rms[Rho_0] @ inner 299:    -5.774652
+axi_visccone new exit=0 wall=503.43s (run dir: /home/mpr7366/software/AgenticTest/kk/runs/convab_axi_visccone_new)
+  rms[Rho_0] @ inner 50:    -5.331374
+  rms[Rho_0] @ inner 100:    -5.478240
+  rms[Rho_0] @ inner 200:    -5.794612
+  rms[Rho_0] @ inner 299:    -6.095336
+axi_visccone legacy exit=0 wall=502.07s (run dir: /home/mpr7366/software/AgenticTest/kk/runs/convab_axi_visccone_legacy)
+  rms[Rho_0] @ inner 50:    -5.282400
+  rms[Rho_0] @ inner 100:    -5.479594
+  rms[Rho_0] @ inner 200:    -5.795517
+  rms[Rho_0] @ inner 299:    -6.081372

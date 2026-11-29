@@ -1,0 +1,33 @@
+conv A/B: new vs SU2_NEMO_VISC_JAC_LEGACY=1 | BIN=/home/mpr7366/software/AgenticTest/SU2/build-kokkos-serial/SU2_CFD/src/SU2_CFD | ITER=300 | 2026-11-29T13:48:17-05:00
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/conv_ab.sh: line 24: cd: /home/claude/runs/convab_super_cat_new: No such file or directory
+super_cat new exit=1 wall=0.01s (run dir: /home/claude/runs/convab_super_cat_new)
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/conv_ab.sh: line 24: cd: /home/claude/runs/convab_super_cat_legacy: No such file or directory
+super_cat legacy exit=1 wall=0.01s (run dir: /home/claude/runs/convab_super_cat_legacy)
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/conv_ab.sh: line 24: cd: /home/claude/runs/convab_axi_visccone_new: No such file or directory
+axi_visccone new exit=1 wall=0.01s (run dir: /home/claude/runs/convab_axi_visccone_new)
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/conv_ab.sh: line 24: cd: /home/claude/runs/convab_axi_visccone_legacy: No such file or directory
+axi_visccone legacy exit=1 wall=0.01s (run dir: /home/claude/runs/convab_axi_visccone_legacy)
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
