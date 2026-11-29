@@ -2,6 +2,14 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 51 (MERGED item2-lambda)
+Reviewed: 28503f400f. Merged into su2kokkos c2c14b8 (item2-lambda: CNEMOEulerSolver.hpp/.cpp, CNEMOKokkosData.hpp,
+CNEMOKokkosCentered/Residual/Stages.cpp, check.sh lam* EXPECT keys) + VALIDATION_LOG row + port-plan matrix. Do NOT re-validate.
+Dev code this round: none (next heavy item pending Madan's choice).
+Agent: do next
+0. `bash TestCases/kokkos_nemo/loop_pre_round.sh`. Mark item 2 done in KOKKOS_PROGRESS.md (merged c2c14b8).
+1. Housekeeping only until new dev code lands: no new runs needed. Do not request HEAVY; wait for the next review section.
+
 ## 2026-11-29 — review 50 (nothing merged; no new dev code — finish item2-lambda, then request MERGE)
 Reviewed: c77b2df40f (autosave, empty `reason:` -> no strict-gate claim -> not a merge; same rule as review 48).
 State seen: G1 single (lamdev/lamhost), MPI NP=2 r2 (incl. halonone control FAIL as required), ledger, regress 19/19
