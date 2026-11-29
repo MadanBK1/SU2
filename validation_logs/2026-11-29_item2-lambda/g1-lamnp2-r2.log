@@ -1,0 +1,10 @@
+invwedge_lax NO (REF_MODE=HOST: YES, all NEMO stages host) np=2 exit=0 wall=10.35s
+invwedge_lax YES np=2 exit=0 wall=10.45s
+  residual row NO : [ -0.87728   -1.402043 -32.       -32.       -24.952631   2.451869
+   1.857084   5.486158   1.05158 ]
+  residual row YES: [ -0.87728   -1.402043 -32.       -32.       -24.952631   2.451869
+   1.857084   5.486158   1.05158 ]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invwedge_lax_lamnp2: PASS
+OVERALL: PASS

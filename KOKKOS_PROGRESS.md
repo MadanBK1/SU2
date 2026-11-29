@@ -127,6 +127,12 @@ READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _b
   r245 fixes: .bld_lammpi_r245.sh sets PYTHONPATH=externals/meson (ninja -n verified regen OK) -> build running,
   log build-lam-strict-mpi-r245.log; lam_queue.sh gains g1mpi() (BIN=strict-mpi) and the 4 MPI steps renamed
   -r1 -> -r2 (old artifact logs + .done markers kept, no deletion); INDEX.md: 4 rows marking the r1 runs as artifacts.
-  Next: on build rc=0 run `bash TestCases/kokkos_nemo/lam_queue.sh 2` (re-runs only the 4 MPI -r2 steps);
-  expect lamnp2/lamnp2host/halohost PASS bitwise + halonone MUST FAIL (control). Then steps 3-5: ledger
-  (lamdev/lamhost), regress 19 (g1-lam-regress-r1), NF invwedge_lax, then MERGE request per review 50 step 7.
+  RESULTS r245: strict-mpi build rc=0 (102/102, build-lam-strict-mpi-r245.log); MPI step (code 2e7dcb21fe):
+  g1-lamnp2-r2 PASS bitwise (max|dres|=0, maxfield=0), lamnp2host-r2 PASS, lamnp2-halohost-r2 PASS,
+  neg-halonone-r2 FAIL as REQUIRED (max|dres|=2.53e-04, maxfield=0.447 -> control PASS);
+  residency confirmed ON in chk_invwedge_lax_lamnp2_YES/log.txt ("device-only (no DtoH; MPI halo rows:
+  device exchange)", "device-resident state (Step 6): ON").
+  In flight: `bash TestCases/kokkos_nemo/lam_queue.sh 4` -> ledger-lamdev/lamhost-r3? (steps 3: ledger-lamdev-r1/
+  ledger-lamhost-r1), g1-lam-regress-r1 (19 cases), nf-lam-invwedge_lax-r1.
+  Next after green: ledger DtoH bytes pasted into this file (review 50 step 4), then MERGE request
+  `MERGE: item2-lambda — G1 bitwise single+MPI (NP=2, resident ON, halonone control FAILs), ledger, regress 19, NF`.

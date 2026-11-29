@@ -10,3 +10,16 @@
 2026-11-28T20:14:18-05:00 END   g1-lamnp2-halohost-r1 rc=1 wall=35s ::   invwedge_lax_lamnp2: FAIL OVERALL: FAIL 
 2026-11-28T20:14:18-05:00 START neg-lamnp2-halonone-r1 (code 174dd04933)
 2026-11-28T20:14:52-05:00 END   neg-lamnp2-halonone-r1 rc=1 wall=34s ::   invwedge_lax_lamnp2: FAIL OVERALL: FAIL 
+2026-11-28T21:15:29-05:00 START g1-lamnp2-r2 (code 2e7dcb21fe)
+2026-11-28T21:15:51-05:00 END   g1-lamnp2-r2 rc=0 wall=22s ::   invwedge_lax_lamnp2: PASS OVERALL: PASS 
+2026-11-28T21:15:51-05:00 START g1-lamnp2host-r2 (code 2e7dcb21fe)
+2026-11-28T21:16:12-05:00 END   g1-lamnp2host-r2 rc=0 wall=21s ::   invwedge_lax_lamnp2host: PASS OVERALL: PASS 
+2026-11-28T21:16:12-05:00 START g1-lamnp2-halohost-r2 (code 2e7dcb21fe)
+2026-11-28T21:16:33-05:00 END   g1-lamnp2-halohost-r2 rc=0 wall=21s ::   invwedge_lax_lamnp2: PASS OVERALL: PASS 
+2026-11-28T21:16:33-05:00 START neg-lamnp2-halonone-r2 (code 2e7dcb21fe)
+2026-11-28T21:16:55-05:00 END   neg-lamnp2-halonone-r2 rc=1 wall=22s ::   invwedge_lax_lamnp2: FAIL OVERALL: FAIL 
+2026-11-28T21:27:27-05:00 START ledger-lamdev-r1 (code 2e7dcb21fe)
+2026-11-28T21:28:02-05:00 END   ledger-lamdev-r1 rc=0 wall=35s ::   invwedge_lax_lamdevledger: PASS OVERALL: PASS 
+2026-11-28T21:28:02-05:00 START ledger-lamhost-r1 (code 2e7dcb21fe)
+2026-11-28T21:28:38-05:00 END   ledger-lamhost-r1 rc=0 wall=36s ::   invwedge_lax_lamhostledger: PASS OVERALL: PASS 
+2026-11-28T21:28:38-05:00 START g1-lam-regress-r1 (code 2e7dcb21fe)
