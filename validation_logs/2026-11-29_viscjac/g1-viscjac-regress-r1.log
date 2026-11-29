@@ -1,0 +1,98 @@
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_invwedge_ausm_NO: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/invwedge/invwedge_ausm.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (invwedge_ausm NO)
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_invwedge_ausm_YES: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/invwedge/invwedge_ausm.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (invwedge_ausm YES)
+invwedge_ausm YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+  File "<stdin>", line 6, in lastrow
+FileNotFoundError: [Errno 2] No such file or directory: '/home/claude/runs/chk_invwedge_ausm_NO/log.txt'
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_thermalbath_NO: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/thermalbath/finitechemistry/thermalbath.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (thermalbath NO)
+thermalbath NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_thermalbath_YES: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/thermalbath/finitechemistry/thermalbath.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (thermalbath YES)
+thermalbath YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+  File "<stdin>", line 6, in lastrow
+FileNotFoundError: [Errno 2] No such file or directory: '/home/claude/runs/chk_thermalbath_NO/log.txt'
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_super_cat_NO: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/visc_wedge/super_cat.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (super_cat NO)
+super_cat NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_super_cat_YES: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/visc_wedge/super_cat.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (super_cat YES)
+super_cat YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+  File "<stdin>", line 6, in lastrow
+FileNotFoundError: [Errno 2] No such file or directory: '/home/claude/runs/chk_super_cat_NO/log.txt'
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_axi_visccone_NO: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/visc_wedge/axi_visccone.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (axi_visccone NO)
+axi_visccone NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+mkdir: cannot create directory ‘/home/claude’: Read-only file system
+TestCases/kokkos_nemo/check.sh: line 149: cd: /home/claude/runs/chk_axi_visccone_YES: No such file or directory
+cp: cannot stat '/home/claude/su2/TestCases/nonequilibrium/visc_wedge/axi_visccone.cfg': No such file or directory
+  mesh missing in run dir: viscwedge.su2 (axi_visccone YES)
+axi_visccone YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+  File "<stdin>", line 6, in lastrow
+FileNotFoundError: [Errno 2] No such file or directory: '/home/claude/runs/chk_axi_visccone_NO/log.txt'
+OVERALL: FAIL
+regress rc=1 2026-11-29T14:39:28-05:00
