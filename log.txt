@@ -32,7 +32,7 @@ Parsing config file for zone 0
 
 Error in "static short unsigned int CConfig::GetnDim(const std::string&, short unsigned int)": 
 -------------------------------------------------------------------------
-The SU2 mesh file named invwedge.su2 was not found.
+The SU2 mesh file named viscwedge.su2 was not found.
 ------------------------------ Error Exit -------------------------------
 
 
