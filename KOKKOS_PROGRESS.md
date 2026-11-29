@@ -104,6 +104,8 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
   NO matrix-DtoH / precond-HtoD lines) vs HOST build HtoD 2.147e+08 B, DtoH 8.316e+07 B (precond HtoD 2.147e+08 B,
   matrix DtoH 8.312e+07 B) -> reviewer's expected result: PRECOND_H2D -> 0, per-build matrix DtoH gone. chk logs copied,
   2 INDEX rows added, committed.
-  NEXT (queue step 6): strict-mpi build (ninja -C build-kokkos-strict-mpi -j10 -> validation_logs/2026-11-29_ilun/build-ilun-strict-mpi-r1.log),
-  then NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_ilun1np2 EXTRA_CFG=$F1 check.sh super_cat -> g1-ilun1np2-r1.log;
-  step 7 regress (19-case) + NF super_cat ($F1); step 8 MERGE request.
+  STEP 6 GREEN: strict-mpi build [91/91] rc=0 (build-ilun-strict-mpi-r1.log); NP=2 g1-ilun1np2-r1.log OVERALL PASS bitwise
+  (both ranks "[KOKKOS] ILU(n>0) device build (fill-in 1): team-per-row"; halo NEMO 5.851e+04 B + lin-algebra 9.158e+04 B/rank);
+  chk logs copied, INDEX row added, committed. (First background attempt died after NO case — sandbox teardown; foreground rerun passed.)
+  NEXT (queue step 7): regress 19-case strict (no EXTRA_CFG) -> g1-ilun-regress-r1.log; NF super_cat with $F1
+  (EXTRA_CFG="$F1" CASE=super_cat K=10 ITERS="11 100" check_noisefloor.sh) -> nf-ilun1-r1.log; then step 8 MERGE request.
