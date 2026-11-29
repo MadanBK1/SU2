@@ -188,3 +188,12 @@ READY FOR REVIEW: MERGE: item2-lambda — G1 bitwise single+MPI NP=2 (halonone c
   = baseline for device force/heat-flux integration (2(a) + 6b.b outputs). INDEX row added; log+INDEX+progress committed this round.
   Step 2: HEAVY review request (loop writes REVIEW_REQUEST from the READY line below).
 READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baseline ledger in validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log
+
+- 2026-11-29T01:56:04-05:00 [loop] round 253 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_004955_253.log
+
+- 2026-11-29 round 254 (this session): review 52 dev code (e67af44) 2(a)-force device wall quantities — build + gate (Agent-do-next 1).
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 121; GPU absent -> G7 stays BLOCKED, queue self-manages).
+  Step 1: build strict + serial via `.bld_wallf_r254.sh` (CSolver.hpp / CFVMFlowSolverBase.inl changed -> long rebuild):
+    -> validation_logs/2026-11-29_2a-force/build-wallf-strict-r1.log, build-wallf-serial-r1.log.
+  Gate script cmp_outputs.py + check.sh wallf EXPECT keys verified present (e67af44).
+  Next: G1 + cmp_outputs super_cat (RUN_TAG=_wallf EXTRA_CFG FX) -> g1-wallf-super_cat-r1.log.
