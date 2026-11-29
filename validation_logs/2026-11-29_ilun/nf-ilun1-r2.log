@@ -1,0 +1,4 @@
+super_cat ITER 11: field |YES-NO| = 2.692e-15, CPU strict-vs-prod |NO-NO| = 5.492e-15 (ratio 0.49, K 10); history 0.00e+00 vs 0.00e+00: PASS
+super_cat ITER 100: field |YES-NO| = 2.481e-15, CPU strict-vs-prod |NO-NO| = 3.308e-15 (ratio 0.75, K 10); history 0.00e+00 vs 0.00e+00: PASS
+NOISEFLOOR OVERALL: PASS
+nf rc=0

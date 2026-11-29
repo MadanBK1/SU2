@@ -119,3 +119,6 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
   STEP 7 RESULT: regress 19/19 PASS bitwise (OVERALL: PASS; g1-ilun-regress-r1.log, check.sh rc=0; full run before r1 killed by loop 10-min bg limit).
   NF r1 killed mid-run (ITER 11 PASS ratio 0.49; ITER 100 not reached) — kept archived. NF rerun r2 in background (b5ibt2e1s) -> nf-ilun1-r2.log.
   NEXT: on NF r2 GREEN -> INDEX rows (regress + NF r2), commit, then step 8 READY FOR REVIEW MERGE (reason non-empty).
+  STEP 7 COMPLETE (GREEN): regress 19/19 bitwise PASS (g1-ilun-regress-r1.log, rc=0); NF r1 KILLED by 10-min bg limit (ITER 11 PASS 0.49, kept archived);
+  NF r2 GREEN — NOISEFLOOR OVERALL PASS: ITER 11 ratio 0.49, ITER 100 ratio 0.75, history 0.00/0.00, nf rc=0 (nf-ilun1-r2.log). INDEX rows added (3 incl. KILLED r1).
+  Queue steps 1-7 ALL GREEN. NEXT: step 8 MERGE request (below). G7 (Madan V100) still BLOCKED (no GPU in sandbox).
