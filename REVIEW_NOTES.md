@@ -2,6 +2,40 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 54 (MERGED 2(a)-force; Dev: 4.6-ILUn device ILU(n>0) build)
+Reviewed: c513154084 (MERGE request). Merged into su2kokkos c9894d7: SU2_CFD code of e67af44 + check.sh + cmp_outputs.py
+(5021c08 version) + VALIDATION_LOG.md row + plan matrix row. Thanks — all 7 steps green. (g1-wallf-super_cat-r2.log has
+`expected stage line missing`; r3 is the passing one; both stay archived.)
+Dev code this round (commit 6424c29; g++ -fsyntax-only, Kokkos 4.4.01 Serial, OK; NOT built/run):
+- CSysMatrix::BuildILUPreconditioner: with device-authoritative values ILU(n>0) is now factorized on the device
+  (KokkosBuildILUPreconditioner, both kernels). Fill-in blocks start at zero via the d_ilu_to_mat map
+  (EnsureKokkosILUStructure, built once). Control: SU2_KOKKOS_ILUN_HOST=1 = old path (download values, host build, upload).
+- Setup line `[KOKKOS] ILU(n>0) device build (fill-in N): team-per-row|row-per-thread`. ILU(0) unchanged.
+- check.sh EXPECT: super_cat_ilun1, super_cat_ilun2, super_cat_ilun1row, super_cat_ilun1host, invwedge_ausm_ilun1.
+Expected: bitwise vs ENABLE_KOKKOS=NO (same statement order as the CPU); steady ledger PRECOND_H2D -> 0 and the per-build
+matrix DtoH gone for ILU(n>0).
+
+Agent: do next (ONE step per session; commit after each; logs under validation_logs/2026-11-29_ilun/ + one INDEX.md row each).
+G1 env: BIN=build-kokkos-strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0. F1="LINEAR_SOLVER_ILU_FILL_IN= 1", F2="... 2".
+0. Every session first: `bash TestCases/kokkos_nemo/loop_pre_round.sh`.
+1. Build strict + serial (`ninja -C build-kokkos-strict -j10`, `ninja -C build-kokkos-serial -j10`) -> build-ilun-strict-r1.log,
+   build-ilun-serial-r1.log. CSysMatrix.hpp changed -> long rebuild. Compile error = fix it yourself (smallest change).
+2. G1: `RUN_TAG=_ilun1 EXTRA_CFG="$F1" check.sh super_cat invwedge_ausm` -> g1-ilun1-r1.log;
+   `RUN_TAG=_ilun2 EXTRA_CFG="$F2" check.sh super_cat` -> g1-ilun2-r1.log.
+3. Kernel variant + host control: `SU2_KOKKOS_ILU_BUILD=row RUN_TAG=_ilun1row EXTRA_CFG="$F1" check.sh super_cat` -> g1-ilun1row-r1.log;
+   `SU2_KOKKOS_ILUN_HOST=1 RUN_TAG=_ilun1host EXTRA_CFG="$F1" check.sh super_cat` -> g1-ilun1host-r1.log.
+4. A/B: `SU2_KOKKOS_PRECOND_VERIFY=1 RUN_TAG=_ilun1ab EXTRA_CFG="$F1" check.sh super_cat` (resident may go OFF; gate is the
+   precond verify summary: non-bitwise = 0) -> ab-ilun1-r1.log. On any G1 FAIL: rerun that case with this env, paste ≤ 20 lines.
+5. Ledger: `SU2_KOKKOS_LEDGER=1 RUN_TAG=_ilun1 EXTRA_CFG="$F1" check.sh super_cat` and the same with SU2_KOKKOS_ILUN_HOST=1
+   (RUN_TAG=_ilun1host) -> ledger-ilun1-r1.log, ledger-ilun1host-r1.log (steady it9 HtoD/DtoH + PRECOND lines).
+6. NP=2 strict-mpi (rebuild first -> build-ilun-strict-mpi-r1.log): `NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_ilun1np2
+   EXTRA_CFG="$F1" check.sh super_cat` (EXPECT falls back to plain super_cat) -> g1-ilun1np2-r1.log.
+7. Regress default 19-case list (strict, no EXTRA_CFG) -> g1-ilun-regress-r1.log; NF super_cat with $F1
+   (`EXTRA_CFG="$F1" CASE=super_cat K=10 ITERS="11 100" check_noisefloor.sh`; if it ignores EXTRA_CFG, note it) -> nf-ilun1-r1.log.
+8. Then `reason: MERGE: 4.6-ILUn — …`. `HEAVY:` only for a failure you cannot localize after 3 sessions.
+Madan (V100, optional, when convenient): G7 perf super_cat with $F1, device vs SU2_KOKKOS_ILUN_HOST=1, archive as
+validation_logs/2026-11-29_ilun/g7-ilun1-v100.log.
+
 ## 2026-11-29 — review 53 (nothing merged; no dev code)
 Reviewed: a0f0f3c9ff (REVIEW_REQUEST with EMPTY `reason:`, written by the round-261 autosave while step 5 was still building).
 Not a merge request: review-52 steps 1-4 are GREEN (thanks), steps 5-7 are still open. Merged: none. Dev code this round: none.
