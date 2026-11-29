@@ -2,24 +2,37 @@
 """2(a)-force gate: bitwise comparison of the force / heat-flux outputs of two check.sh run directories.
 
 Usage: cmp_outputs.py <dir_ref> <dir_dev>   (e.g. $RUN/chk_super_cat_wallf_NO $RUN/chk_super_cat_wallf_YES)
-Compares history (convergence.csv / history.csv) and surface_flow.csv cell by cell as printed (columns whose header
+Compares the history file (convergence.dat [SU2 VTK-ASCII] / convergence.csv / history.csv) and the surface file
+(soln_surface.csv [SU2 SURFACE_CSV] / surface_flow.csv) cell by cell as printed (columns whose header
 contains "Time" are skipped). Run check.sh with
   EXTRA_CFG="HISTORY_OUTPUT= (ITER, RMS_RES, AERO_COEFF, HEAT);OUTPUT_PRECISION= 17;OUTPUT_FILES= (RESTART_ASCII, PARAVIEW_ASCII, SURFACE_CSV)"
 Prints "CMP_OUTPUTS <file>: PASS|FAIL ..." per file and "CMP_OUTPUTS OVERALL: PASS|FAIL"; exit 1 on FAIL.
 """
-import csv, os, sys
+import csv, os, re, sys
 
 
 def load(p):
     with open(p, newline="") as f:
-        rows = [[c.strip().strip('"') for c in r] for r in csv.reader(f) if r]
+        lines = f.read().splitlines()
+    if lines and lines[0].lstrip().startswith("VARIABLES"):
+        # SU2 VTK legacy ASCII: quoted column names, backslash-continued header, comma-separated rows.
+        hdr, body, inhdr = [], [], True
+        for ln in lines:
+            if inhdr:
+                hdr += [h.strip() for h in re.findall(r'"([^"]*)"', ln)]
+                if not ln.rstrip().endswith("\\"):
+                    inhdr = False
+            elif ln.strip():
+                body.append([c.strip() for c in ln.split(",") if c.strip() != ""])
+        return hdr, body
+    rows = [[c.strip().strip('"') for c in r] for r in csv.reader(lines) if r]
     return rows[0], rows[1:]
 
 
 def main():
     a, b = sys.argv[1], sys.argv[2]
     ok, seen = True, 0
-    for names in (("convergence.csv", "history.csv"), ("surface_flow.csv",)):
+    for names in (("convergence.dat", "convergence.csv", "history.csv"), ("soln_surface.csv", "surface_flow.csv")):
         fa = next((os.path.join(a, n) for n in names if os.path.exists(os.path.join(a, n))), None)
         fb = next((os.path.join(b, n) for n in names if os.path.exists(os.path.join(b, n))), None)
         if not fa or not fb:
