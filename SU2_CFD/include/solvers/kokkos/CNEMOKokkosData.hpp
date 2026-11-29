@@ -368,7 +368,9 @@ class CNEMOKokkosData {
    */
   void ComputeTimeStep(bool viscous, double maxDeltaTime, double& minDt, double& maxDt);
   /*! \brief Device part of SetMax_Eigenvalue_impl, downloads Lambda for [0, nPointDomain). */
-  void ComputeMaxEigenvalue();
+  /*! \brief download=false (item 2, resident): Lambda stays on the device (no domain-row DtoH); the halo rows then come
+   *         from the device MAX_EIGENVALUE exchange (HaloExchange LAMBDA) and the centered stage uploads nothing. */
+  void ComputeMaxEigenvalue(bool download = true);
 
   /*!
    * \brief Stage A/B verification (env SU2_KOKKOS_STAGE_VERIFY=1): each device stage re-uploads its host inputs
@@ -819,6 +821,7 @@ class CNEMOKokkosData {
   bool limGeoValid = false;    /*!< st.LimiterGeo uploaded (SetLimiterGeoFactor) */
   bool consDeviceValid = false; /*!< device Solution == host (set by SetPrimVar, cleared by InvalidatePrimitive) */
   bool sensorValid = false;     /*!< device Sensor == host (uploaded by the upwind/BC stages, cleared by SetPrimVar) */
+  bool lambdaDeviceOnly = false; /*!< item 2: last ComputeMaxEigenvalue kept Lambda device-only (host rows stale) */
   bool lambdaValid = false;     /*!< device Lambda domain rows == host (set by ComputeMaxEigenvalue, cleared with Primitive) */
   bool accOnDevice = false;     /*!< the device accumulator (Res, JacVal) is authoritative */
   bool hostAccZero = false;     /*!< host LinSysRes / Jacobian are known to be zero */

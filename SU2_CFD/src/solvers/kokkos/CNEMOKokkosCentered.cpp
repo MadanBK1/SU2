@@ -141,8 +141,11 @@ std::vector<double> CNEMOKokkosData::ComputeCenteredResidual(bool implicit, doub
 
   /*--- Lambda: domain rows resident from ComputeMaxEigenvalue, halo rows from the host MAX_EIGENVALUE comms. ---*/
   if (st.Lambda.size() == 0) st.Lambda = View1D<double>("NEMO::Lambda", nPoint);
+  if (lambdaDeviceOnly && (uploadAll || !lambdaValid))
+    SU2_MPI::Error("CNEMOKokkosData: device-only Lambda (item 2) is not current for the centered stage.", CURRENT_FUNCTION);
   {
-    const unsigned long first = (uploadAll || !lambdaValid) ? 0ul : geo.nPointDomain;
+    /*--- item 2: device-only Lambda = domain rows from ComputeMaxEigenvalue, halo rows from the device exchange. ---*/
+    const unsigned long first = lambdaDeviceOnly ? nPoint : ((uploadAll || !lambdaValid) ? 0ul : geo.nPointDomain);
     const unsigned long count = nPoint - first;
     if (count) {
       Kokkos::deep_copy(Kokkos::View<double*, mem_space, Unmanaged>(st.Lambda.data() + first, count),

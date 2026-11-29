@@ -364,6 +364,12 @@ CNEMOEulerSolver::CNEMOEulerSolver(CGeometry *geometry, CConfig *config,
       if (rank == MASTER_NODE && iMesh == MESH_0 && config->GetnMarker_Periodic() > 0)
         cout << "[KOKKOS_NEMO] periodic comms (4.6-Periodic): "
              << (deviceResident ? "device (staged periodic rows)" : "host") << endl;
+      if (rank == MASTER_NODE && iMesh == MESH_0 && config->GetKind_ConvNumScheme_Flow() == SPACE_CENTERED)
+        cout << "[KOKKOS_NEMO] stage max eigenvalue Lambda (item 2): "
+             << (Device_LambdaOnDevice(config, deviceResident)
+                     ? "device-only (no DtoH; MPI halo rows: device exchange)"
+                     : "host copy (domain rows downloaded; halo rows: host MAX_EIGENVALUE comms)")
+             << endl;
       if (rank == MASTER_NODE && iMesh == MESH_0)
         cout << "[KOKKOS_NEMO] device-resident state (Step 6): "
              << (deviceResident ? std::string("ON (U, V, secondaries, gradient, limiter, dt, Non_Physical, residual, "
@@ -783,8 +789,17 @@ void CNEMOEulerSolver::SetMax_Eigenvalue(CGeometry *geometry, CConfig *config) {
   if (kokkosData && Device_TimeStepUnsupported(config).empty()) {
     const bool verify = CNEMOKokkosData::StageVerifyEnabled();
     if (verify) kokkosData->UploadPrimitiveOnly();
-    kokkosData->ComputeMaxEigenvalue();
+    /*--- Item 2 (LAX residency): resident without periodic markers -> Lambda stays on the device and the MPI halo rows
+     *    use the device exchange (same values as the host MAX_EIGENVALUE comms: copies of the owner rows). ---*/
+    const bool lamDev = !verify && Device_LambdaOnDevice(config, Device_ResidentActive());
+    kokkosData->ComputeMaxEigenvalue(!lamDev);
 
+    if (lamDev) {
+      Kokkos::Timer timer;
+      Device_StagedComms(geometry, config, MPI_QUANTITIES::MAX_EIGENVALUE, -1);
+      kokkosData->stagePerf[CNEMOKokkosData::ST_MAXEIG].host += timer.seconds();
+      return;
+    }
     if (!verify) {
       Kokkos::Timer timer;
       /*--- Same comms as SetMax_Eigenvalue_impl. ---*/
@@ -4276,6 +4291,21 @@ bool CNEMOEulerSolver::Device_ResidentActive() const {
 #endif
 }
 
+bool CNEMOEulerSolver::Device_LambdaOnDevice(const CConfig *config, bool resident) const {
+#ifdef HAVE_KOKKOS
+  /*--- Item 2. Periodic markers: PERIODIC_MAX_EIG combines the periodic pairs on the host -> host copy (4.6-Periodic). ---*/
+  if (!kokkosData || !resident || config->GetnMarker_Periodic() > 0) return false;
+  static const bool hostControl = [] {
+    const char* e = std::getenv("SU2_KOKKOS_NEMO_LAMBDA_HOST");
+    return e != nullptr && std::atoi(e) != 0;
+  }();
+  return !hostControl;
+#else
+  (void)config; (void)resident;
+  return false;
+#endif
+}
+
 std::vector<char> CNEMOEulerSolver::s_mgLevelDevice;
 
 std::string CNEMOEulerSolver::Device_MGUnsupported(const CConfig *config) const {
@@ -4419,10 +4449,11 @@ std::string CNEMOEulerSolver::Device_ResidentUnsupported(const CConfig *config) 
   const bool centered = (config->GetKind_ConvNumScheme_Flow() == SPACE_CENTERED);
   if (!centered && config->GetKind_ConvNumScheme_Flow() != SPACE_UPWIND) return "convective scheme (host)";
   if (centered) {
-    /*--- 4.4-LAX: device centered residual; Lambda halo rows come from the host MAX_EIGENVALUE comms. ---*/
+    /*--- 4.4-LAX: device centered residual. Item 2: with MPI halos, the Lambda halo rows come from the device
+     *    MAX_EIGENVALUE exchange (Device_LambdaOnDevice), or, with SU2_KOKKOS_NEMO_LAMBDA_HOST=1 / periodic markers,
+     *    from the host comms on the downloaded domain rows (the centered stage uploads the halo rows). ---*/
     why = Device_CenteredUnsupported(config);
     if (!why.empty()) return "centered: " + why;
-    if (kokkosData->geo.nPointDomain != nPoint) return "centered: halo Lambda rows (no device MAX_EIGENVALUE exchange)";
   } else {
     /*--- Batch A: AUSM+M pressure sensor on the device (Device_PressureSensor). ---*/
     why = Device_UpwindUnsupported(config, MESH_0);
@@ -4588,6 +4619,7 @@ void CNEMOEulerSolver::Device_StagedComms(CGeometry *geometry, const CConfig *co
     case MPI_QUANTITIES::PRIMITIVE_LIMITER: q = HQ::LIMITER; break;
     case MPI_QUANTITIES::SENSOR: q = HQ::SENSOR; break;
     case MPI_QUANTITIES::AUXVAR_GRADIENT: q = HQ::AUXVAR_GRADIENT; break;
+    case MPI_QUANTITIES::MAX_EIGENVALUE: q = HQ::LAMBDA; break; /*--- item 2: device-only Lambda (SetMax_Eigenvalue) ---*/
     default:
       SU2_MPI::Error("Device-resident NEMO: no device halo exchange for this MPI quantity.", CURRENT_FUNCTION);
       return;

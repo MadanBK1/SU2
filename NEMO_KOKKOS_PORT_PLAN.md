@@ -265,7 +265,7 @@ All five items make device-resident mode ON where it was OFF before; every new p
 | Convection | AUSM+-up2 (explicit residual) | device-resident | G1 strict bitwise + A/B + noise floor (r52/r53); merge pending |
 | Convection | AUSM+-up2 (implicit) | host fallback | CPU Jacobian reads uninitialised M_L/M_R (documented quirk) |
 | Convection | Roe, LAX-FRIEDRICH, MSW | device-resident | Roe/LAX/MSW merged; with IONIZATION= YES -> host by decision (Madan 2026-11-26: CPU ComputedPdU with ionization is undefined, not ported/patched) |
-| Convection | other upwind / centered (JST) | host fallback | not ported |
+| Convection | other upwind / centered (JST) | n/a | the NEMO CPU solver has no JST / other centered schemes (CDriver errors) |
 | Reconstruction | MUSCL (GG, WLS), Venkatakrishnan, BJ, Venkat-Wang, van Albada, none | device-resident | |
 | Reconstruction | LEAST_SQUARES (unweighted) gradients | device (stage) / resident OFF | resident needs GG or WLS |
 | Reconstruction | SHARP_EDGES, WALL_DISTANCE limiters | device-resident (4.6-Limiters, merged 2026-11-27: G1 strict invwedge_ausm SHARP_EDGES + super_cat WALL_DISTANCE bitwise, A/B Limiter non-bitwise=0, 8-case regressions bitwise; noise floor pending) | geometric factor host-evaluated (CLimiterDetails) and uploaded once; dynamic grid -> host |
@@ -298,5 +298,6 @@ All five items make device-resident mode ON where it was OFF before; every new p
 | Time | dynamic grid / mesh motion (GCL): per-iter metric re-upload, grid-velocity dt/eigenvalue, dual-time GCL (1st/2nd order), inviscid + viscous, device-resident | device (6b.a, merged 2026-11-26) | MG / periodic / adjoint + dynamic grid stay host; wind gust host |
 | Output | boundary sync for forces / heat flux (zero-copy 2(a)) | device: only force/analyze marker rows downloaded (2(a)-bndsync, merged 2026-11-28: _bnd/_bndall bitwise, HIST identical, regress 13/13; boundary DtoH 1.80e5 vs 2.39e5 B axi_visccone) | `SU2_KOKKOS_NEMO_BND_ALL=1` = all markers; 2(a) step 2 pressure-only sync at inviscid solid walls merged 2026-11-29 (bitwise strict, regress 19/19; steady it9 boundary DtoH 1.13e4 vs 5.26e4 B invwedge_ausm; viscous markers keep full rows; `SU2_KOKKOS_NEMO_BND_FULLROW=1` = full-row control); 2(b) device symmetry correction default merged 2026-11-28 (bitwise strict, regress 19/19; steady it9 HtoD 0 B vs 8.86e4 B, DtoH 5.30e4 vs 1.42e5 B invwedge_ausm; `SU2_KOKKOS_NEMO_DEVICE_SYM=0` = host control) |
 | Other | MPI (device halo exchange host-staged or GPU-aware) | device-resident | |
+| Other | LAX max eigenvalue (Lambda) incl. MPI halo rows | device-resident, device-only (item 2, merged 2026-11-29) | no per-iteration Lambda DtoH (invwedge_lax steady DtoH 2.184e+05 -> 1.175e+04 B/iter); LAX with NP>1 now resident; control SU2_KOKKOS_NEMO_LAMBDA_HOST=1; periodic markers keep the host copy |
 | Other | MARKER_ANALYZE, inverse design, verification solutions, adjoint (cont./discrete), Newton-Krylov | host fallback | |
 | Other | mixed-precision linear solver | host fallback | |
