@@ -9,7 +9,8 @@
 - [~] 4.6 Solver options: ILU(n>0) done (device-resident), LU-SGS merged, MG levels merged, periodic markers MERGED (b8b11be), periodic+NS MERGED (review 39), **periodic+DT + periodic+AUSMM MERGED into su2kokkos a69acea (review 40 — do NOT re-validate)**, periodic+Lim: limfix queue ALL GREEN (round 228, strict a79ba65db2: off/pervenkoff/r1/ab/regress-13 PASS bitwise; hostlim PASS bitwise in verify mode — queue EXPECT fixed r228); deforming grids pending
 - [x] 2(a) zc2a bndsync: MERGED into su2kokkos acd29c6 (review 46, 2026-11-28). Queue was ALL GREEN (round 228, strict cf5529207b: g1-bnd/g1-bndall PASS bitwise; HIST 4/4 IDENTICAL 12x25830; regress 13/13 PASS)
 - [~] 2(b) zc2b devsym (device symmetry gradient correction DEFAULT): queue ALL GREEN (round 230, strict dd74485e70: g1-sym 4/4 bitwise, symgg, ab-sym STAGE_VERIFY 2/2 bitwise, symoff control bitwise, regress 19/19 bitwise; NF ratios 1.51/0.73/1.00 all PASS; ledger: steady it9 HtoD 0 B vs 8.856e+04 B, DtoH 5.296e+04 B vs 1.415e+05 B); hostlim rerun PASS (gap closed); MERGE requested
-- [~] 2(c) zc2a step 2 bndp (pressure-only bnd sync, review 48 queue): ALL GATES GREEN r239 — builds r238; G1 _bndp ausm+lax bitwise, _bndp visccone bitwise, _bndfull control bitwise; 19-case regress bitwise; NF PASS 1.00/1.51; ledger steady-iter DtoH 5.296e+04 B (full) -> 1.175e+04 B (bndp); MERGE requested (round 239)
+- [~] 2(c) zc2a step 2 bndp (pressure-only bnd sync, review 48 queue): MERGED into su2kokkos af66b75 (review 49). Queue was ALL GREEN r239: G1 _bndp ausm+lax bitwise, _bndp visccone bitwise, _bndfull control bitwise; 19-case regress bitwise; NF PASS 1.00/1.51; ledger steady-iter DtoH 5.296e+04 B (full) -> 1.175e+04 B (bndp)
+- [~] 2 LAX residency (device-only Lambda + device MAX_EIGENVALUE halo, review 49 dev code, HEAD 7a899e7fc8): builds clean r241 (strict+serial 19/19, validation_logs/2026-11-29_item2-lambda/ + INDEX rows); gate queue steps 2-5 pending (G1 single-rank, G1 MPI NP=2 incl. halonone negative control, ledger, regress+NF)
 - [ ] 4.7 Turbulence coupling (or documented host-only)
 - [ ] 4.8 Performance (after 4.3)
 - [ ] 4.9 Keep feature-coverage matrix accurate after every item
@@ -89,3 +90,16 @@
   bndfull (FULLROW=1)  DtoH 5.296e+04 B — boundary sync 5.256e+04 B. (5.256e4 -> 1.134e4 = 4.6x smaller)
   Gate logs + QUEUE_STATUS committed under validation_logs/2026-11-28_zc2a-bndp/ (INDEX rows already in). G7-all queue building in background (resumable).
 READY FOR REVIEW: MERGE: zc2a-bndp — G1 strict bitwise all 5 runs (ausm+lax _bndp, axi_visccone _bndp, _bndfull control), regress 19/19 bitwise, NF ratio 1.00/1.51; ledger steady-iter boundary DtoH 5.256e4 -> 1.134e4 B (bndp vs bndfull)
+
+- 2026-11-28T19:50:25-05:00 [loop] round 240 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261128_183353_240.log
+
+- 2026-11-29 round 241 (this session): review 49 MERGED (zc2a-bndp -> su2kokkos af66b75 + 4.7 notice 7382f0f).
+  New queue: item 2 LAX residency (dev code at HEAD 7a899e7fc8: device-only Lambda, device MAX_EIGENVALUE halo via HaloExchange, residency reject removed, N_GROUPS guard; EXPECT keys invwedge_lax_lamdev/lamhost/lamnp2/lamnp2host).
+  Step 0 DONE: loop_pre_round.sh rc=0 (g7_all.sh pid 121; GPU absent -> G7 stays BLOCKED, same r190-234 pattern).
+  Step 1 DONE: ninja strict rc=0 (19/19) + ninja serial rc=0 (19/19) — .bld_lam_r241.sh;
+  logs validation_logs/2026-11-29_item2-lambda/build-lam-{strict,serial}-r1.log + 2 INDEX rows.
+  Next (review 49 step 2): G1 single-rank — BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0
+  RUN_TAG=_lamdev check.sh invwedge_lax -> g1-lamdev-r1.log;
+  RUN_TAG=_lamhost SU2_KOKKOS_NEMO_LAMBDA_HOST=1 check.sh invwedge_lax -> g1-lamhost-r1.log.
+  Then step 3 MPI NP=2 (_lamnp2 / _lamnp2host / _lamnp2-halohost + NEGATIVE control SU2_KOKKOS_NEMO_HALO=none MUST FAIL),
+  step 4 ledger (SU2_KOKKOS_LEDGER=1 _lamdev vs _lamhost), step 5 regress 19 + LAX-extra + NF invwedge_lax, then MERGE request.
