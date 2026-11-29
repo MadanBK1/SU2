@@ -1,0 +1,23 @@
+== G1-ANLZ start 2026-11-29T11:59:48-05:00 ==
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named invwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+invwedge_ausm YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named invwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+  expected stage line missing: stage surface analysis / inverse design Cp (4.6-AnalyzeInv): host on synced boundary rows (1 MARKER_ANALYZE, INV_DESIGN_CP NO)
+  expected stage line missing: device-resident state (Step 6): ON
+  field compare failed: list index out of range
+  invwedge_ausm_anlz: FAIL
+OVERALL: FAIL
+CMP_OUTPUTS convergence.dat: MISSING (ref=None, dev=None)
+CMP_OUTPUTS soln_surface.csv: MISSING (ref=None, dev=None)
+CMP_OUTPUTS OVERALL: FAIL
+G1-ANLZ check rc=1 cmp rc=1
+ANLZ-G1 DONE 2026-11-29T11:59:48-05:00

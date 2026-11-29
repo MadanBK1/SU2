@@ -1,0 +1,4 @@
+Task: viscjac review-57 queue steps 0-2 done (builds rc=0, selftests PASS)
+
+WIP: review-57 gates (steps 3-9) not yet run.
+Co-Authored-By: Claude Code <noreply@anthropic.com>

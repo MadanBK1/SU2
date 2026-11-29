@@ -1,0 +1,22 @@
+== G1-ANLZ-VISC start 2026-11-29T11:59:48-05:00 ==
+axi_visccone NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+axi_visccone YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+  expected stage line missing: stage surface analysis / inverse design Cp (4.6-AnalyzeInv): host on synced boundary rows (
+  expected stage line missing: device-resident state (Step 6): ON
+  field compare failed: list index out of range
+  axi_visccone_anlz: FAIL
+OVERALL: FAIL
+CMP_OUTPUTS convergence.dat: MISSING (ref=None, dev=None)
+CMP_OUTPUTS soln_surface.csv: MISSING (ref=None, dev=None)
+CMP_OUTPUTS OVERALL: FAIL
+G1-ANLZ-VISC check rc=1 cmp rc=1

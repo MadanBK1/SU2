@@ -1,0 +1,26 @@
+== SKIP g1-mgnp2ctl-r1 (.done present)
+== SKIP g1-mgnp2-halohost-r1 (.done present)
+== SKIP neg-mgnp2-halonone-r1 (.done present)
+== SKIP g1-mgnp2-poison-r1 (.done present)
+== SKIP g1-mg-serial-r1 (.done present)
+ALL RUNSTEPS ATTEMPTED
+2026-11-29T09:58:18-05:00 END   g1-mgnp2-r1 rc=0 wall=54s :: OVERALL: PASS 
+2026-11-29T10:04:45-05:00 START g1-mgnp2ctl-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:05:38-05:00 END   g1-mgnp2ctl-r1 rc=0 wall=53s :: OVERALL: PASS 
+2026-11-29T10:05:38-05:00 START g1-mgnp2-halohost-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:06:28-05:00 END   g1-mgnp2-halohost-r1 rc=0 wall=50s :: OVERALL: PASS 
+2026-11-29T10:06:28-05:00 START neg-mgnp2-halonone-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:07:25-05:00 END   neg-mgnp2-halonone-r1 rc=1 wall=57s :: OVERALL: FAIL 
+2026-11-29T10:07:25-05:00 START g1-mgnp2-poison-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:08:16-05:00 END   g1-mgnp2-poison-r1 rc=0 wall=51s :: OVERALL: PASS 
+2026-11-29T10:08:16-05:00 START g1-mg-serial-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:10:15-05:00 END   g1-mg-serial-r1 rc=0 wall=119s :: OVERALL: PASS 
+2026-11-29T10:10:15-05:00 START g1-mgmpi-regress-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:17:30-05:00 START g1-mgmpi-regress-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:26:34-05:00 END   g1-mgmpi-regress-r1 rc=0 wall=544s :: OVERALL: PASS 
+2026-11-29T10:26:34-05:00 START ledger-mgnp2-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:27:27-05:00 END   ledger-mgnp2-r1 rc=0 wall=53s :: OVERALL: PASS 
+2026-11-29T10:27:27-05:00 START ledger-mgnp2ctl-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:28:20-05:00 END   ledger-mgnp2ctl-r1 rc=0 wall=53s :: OVERALL: PASS 
+2026-11-29T10:28:20-05:00 START nf-mg-r1 (code 53c60b1f37, in-session r277)
+2026-11-29T10:45:41-05:00 END   nf-mg-r1 rc=0 wall=1041s :: NOISEFLOOR OVERALL: PASS 

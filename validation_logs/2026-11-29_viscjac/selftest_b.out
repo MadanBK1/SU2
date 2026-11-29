@@ -1,0 +1,3 @@
+CMP_OUTPUTS convergence.dat: FAIL malformed rows (header has 2 columns; first bad: dev row 1 has 1; 1 bad rows)
+CMP_OUTPUTS soln_surface.csv: PASS cells_differ=0 max|d|=0.000e+00 cols=2 rows=1
+CMP_OUTPUTS OVERALL: FAIL
