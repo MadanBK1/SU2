@@ -4438,7 +4438,13 @@ std::string CNEMOEulerSolver::Device_MGUnsupported(const CConfig *config) const 
   if (const char* e = std::getenv("SU2_KOKKOS_NEMO_MG_RESIDENT")) {
     if (std::atoi(e) == 0) return "SU2_KOKKOS_NEMO_MG_RESIDENT=0";
   }
-  if (SU2_MPI::GetSize() > 1) return "MPI (host SOLUTION / SOLUTION_OLD comms in the transfer operators)";
+  /*--- 4.6-MGMPI: the transfer-operator SOLUTION / SOLUTION_OLD comms run as device halo exchanges
+   *    (MGDeviceOp::COMM_*). SU2_KOKKOS_NEMO_MG_MPI=0 = previous behaviour (MPI -> step-1 path; control). ---*/
+  if (SU2_MPI::GetSize() > 1) {
+    if (const char* e = std::getenv("SU2_KOKKOS_NEMO_MG_MPI")) {
+      if (std::atoi(e) == 0) return "MPI (SU2_KOKKOS_NEMO_MG_MPI=0)";
+    }
+  }
   if (config->GetViscous()) return "viscous (coarse-level CAvgGrad_NEMO residual not on the device)";
   for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++)
     if (config->GetViscous_Wall(iMarker)) return "viscous wall marker (transfer-operator wall corrections)";
@@ -4487,6 +4493,21 @@ void CNEMOEulerSolver::MG_DeviceOp(MGDeviceOp op, CSolver *coarse, CGeometry *ge
     case MGDeviceOp::SMOOTH_ITERATION: K.MGSmoothIteration(value); break;
     case MGDeviceOp::SET_CORRECTION: K.MGSetCorrection(value); break;
     case MGDeviceOp::LOCAL_CFL: K.MGFillLocalCFL(value); break;
+    case MGDeviceOp::COMM_SOLUTION:
+    case MGDeviceOp::COMM_SOLUTION_OLD: {
+      /*--- 4.6-MGMPI: the SOLUTION / SOLUTION_OLD comms of the MG transfer operators (CMultiGridIntegration calls
+       *    InitiateComms / CompleteComms on `geometry` = this level's geometry) on the device-resident arrays
+       *    (Step-10 halo exchange: copies of the send rows -> bitwise the host comms). Host-owned level: host comms. ---*/
+      const auto comm = (op == MGDeviceOp::COMM_SOLUTION) ? MPI_QUANTITIES::SOLUTION : MPI_QUANTITIES::SOLUTION_OLD;
+      if (Device_ResidentActive()) {
+        Device_StagedComms(geometry, config, comm,
+                           op == MGDeviceOp::COMM_SOLUTION ? CNEMOKokkosData::G_SOLUTION : CNEMOKokkosData::G_SOLUTION_OLD);
+      } else {
+        InitiateComms(geometry, config, comm);
+        CompleteComms(geometry, config, comm);
+      }
+      break;
+    }
   }
 #else
   (void)op; (void)coarse; (void)geometry; (void)geoCoarse; (void)config; (void)value;
@@ -4732,6 +4753,7 @@ void CNEMOEulerSolver::Device_StagedComms(CGeometry *geometry, const CConfig *co
   HQ q;
   switch (comm) {
     case MPI_QUANTITIES::SOLUTION: q = HQ::SOLUTION; break;
+    case MPI_QUANTITIES::SOLUTION_OLD: q = HQ::SOLUTION_OLD; break; /*--- 4.6-MGMPI: MG prolongation (coarse) ---*/
     case MPI_QUANTITIES::PRIMITIVE_GRADIENT: q = HQ::GRADIENT_PRIMITIVE; break;
     case MPI_QUANTITIES::PRIMITIVE_GRAD_REC: q = HQ::GRADIENT_RECONSTRUCTION; break;
     case MPI_QUANTITIES::PRIMITIVE_LIMITER: q = HQ::LIMITER; break;

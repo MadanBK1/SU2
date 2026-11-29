@@ -576,6 +576,9 @@ void CMultiGridIntegration::MultiGrid_Cycle(CGeometry ****geometry,
       const su2double factor = base_damp * level_factor;
       SU2_OMP_SAFE_GLOBAL_ACCESS(solver_fine->MG_DeviceOp(CSolver::MGDeviceOp::SET_CORRECTION, nullptr, geometry_fine,
                                                           nullptr, config, factor);)
+      /*--- 4.6-MGMPI: the SOLUTION comms at the end of SetProlongated_Correction (were skipped: serial-only path). ---*/
+      SU2_OMP_SAFE_GLOBAL_ACCESS(solver_fine->MG_DeviceOp(CSolver::MGDeviceOp::COMM_SOLUTION, nullptr, geometry_fine,
+                                                          nullptr, config, 0.0);)
     } else {
       SmoothProlongated_Correction(RunTime_EqSystem, solver_fine, geometry_fine, mgOpts.MG_CorrecSmooth[iMesh], mgOpts.MG_Smooth_Coeff, config, iMesh);
       SetProlongated_Correction(solver_fine, geometry_fine, config, iMesh);
@@ -788,8 +791,9 @@ void CMultiGridIntegration::GetProlongated_Correction(unsigned short RunTime_EqS
     /*--- 4.6-MG2: device loops (no viscous walls); the SOLUTION_OLD comms as below (serial: no-op). ---*/
     SU2_OMP_SAFE_GLOBAL_ACCESS(sol_fine->MG_DeviceOp(CSolver::MGDeviceOp::PROLONG_CORRECTION, sol_coarse, geo_fine,
                                                      geo_coarse, config, 0.0);)
-    sol_coarse->InitiateComms(geo_coarse, config, MPI_QUANTITIES::SOLUTION_OLD);
-    sol_coarse->CompleteComms(geo_coarse, config, MPI_QUANTITIES::SOLUTION_OLD);
+    /*--- 4.6-MGMPI: SOLUTION_OLD comms on the device-resident coarse level (host comms if it is host-owned). ---*/
+    SU2_OMP_SAFE_GLOBAL_ACCESS(sol_coarse->MG_DeviceOp(CSolver::MGDeviceOp::COMM_SOLUTION_OLD, nullptr, geo_coarse,
+                                                       nullptr, config, 0.0);)
     SU2_OMP_SAFE_GLOBAL_ACCESS(sol_fine->MG_DeviceOp(CSolver::MGDeviceOp::PROLONG_SCATTER, sol_coarse, geo_fine,
                                                      geo_coarse, config, 0.0);)
     return;
@@ -1097,8 +1101,8 @@ void CMultiGridIntegration::SetRestricted_Solution(unsigned short RunTime_EqSyst
      *    (serial: no-op). ---*/
     SU2_OMP_SAFE_GLOBAL_ACCESS(sol_fine->MG_DeviceOp(CSolver::MGDeviceOp::RESTRICT_SOLUTION, sol_coarse, geo_fine,
                                                      geo_coarse, config, 0.0);)
-    sol_coarse->InitiateComms(geo_coarse, config, MPI_QUANTITIES::SOLUTION);
-    sol_coarse->CompleteComms(geo_coarse, config, MPI_QUANTITIES::SOLUTION);
+    SU2_OMP_SAFE_GLOBAL_ACCESS(sol_coarse->MG_DeviceOp(CSolver::MGDeviceOp::COMM_SOLUTION, nullptr, geo_coarse,
+                                                       nullptr, config, 0.0);)
     return;
   }
 
