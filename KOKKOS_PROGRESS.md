@@ -175,3 +175,5 @@ READY FOR REVIEW: MERGE: item2-lambda — G1 bitwise single+MPI NP=2 (halonone c
   then HEAVY request. loop_pre_round.sh OK (g7_all.sh pid 122 relaunched; GPU absent -> G7 stays BLOCKED).
   Running: BIN=strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 RUN_TAG=_forceledger SU2_KOKKOS_LEDGER=1 check.sh super_cat
   -> validation_logs/2026-11-29_2a-force/ledger-force-base-super_cat-r1.log + INDEX row.
+
+- 2026-11-29T00:42:59-05:00 [loop] round 251 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_002908_251.log
