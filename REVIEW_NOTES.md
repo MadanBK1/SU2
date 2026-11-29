@@ -2,6 +2,49 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 52 (nothing merged; Dev: 2(a)-force device wall quantities)
+Reviewed: 77d8156604 (HEAVY request; baseline ledger super_cat strict PASS, steady DtoH 1.805e+05 B/iter). Merged: none.
+Dev code this round (commit e67af44; g++ -std=c++20 -fsyntax-only -ffp-contract=off, Kokkos Serial, OK on
+CNEMOKokkosResidual/Data.cpp, CNEMOEulerSolver.cpp (+no HAVE_KOKKOS), CNEMONSSolver/CNSSolver/CIncNSSolver.cpp; NOT built/run):
+- CNEMOKokkosData::SetWallForceMarkers / ComputeWallForces (kernel "NEMO::WallForces"): per solid-wall vertex
+  TauElem | TauTangent | HeatFlux (NEMO, catalytic sumJhs) | Density | Viscosity | Tau.Normal (traction), DtoH
+  3*nDim+3 doubles/vertex, called from EnsureHostBoundaryPrimitive. Host-owned group -> old row download (fallback).
+- CFVMFlowSolverBase::Friction_Forces: hook GetWallFrictionVertex (default false -> host path unchanged).
+  CSolver::ComputeVertexTractions is now virtual; CNEMOEulerSolver overrides both. Host sums unchanged -> bitwise expected.
+- Viscous solid walls now Pressure-column only in the BOUNDARY sync. Control: SU2_KOKKOS_NEMO_WALLFORCE_HOST=1 (old path).
+- New setup line `stage wall force/heat flux/traction (2(a)-force): device, N wall vertices` or `host (<why>)`.
+- check.sh EXPECT: super_cat_wallf, partial_cat_wallf, axi_visccone_wallf, super_cat_wallfnp2, super_cat_wallfhost;
+  axi_visccone_bndp now expects `pressure-only (2(a) step 2)` (viscous walls are no longer full rows).
+- NEW gate script TestCases/kokkos_nemo/cmp_outputs.py: residual/field gate does NOT see forces / heat flux, so
+  compare history (AERO_COEFF, HEAT) + surface_flow.csv bitwise. FX below = this EXTRA_CFG:
+  FX="HISTORY_OUTPUT= (ITER, RMS_RES, AERO_COEFF, HEAT);OUTPUT_PRECISION= 17;OUTPUT_FILES= (RESTART_ASCII, PARAVIEW_ASCII, SURFACE_CSV)"
+Expected: bitwise everywhere (residuals, fields AND forces / heat flux / surface CSV); super_cat steady DtoH well below 1.805e+05 B.
+
+Agent: do next (ONE step per session; commit after each; logs under validation_logs/2026-11-29_2a-force/ + one INDEX.md row each).
+STRICT=build-kokkos-strict/SU2_CFD/src/SU2_CFD; G1 env: BIN=$STRICT REF_MODE=HOST RES_TOL=0 FIELD_TOL=0. RUN = check.sh run root.
+0. Every session first: `bash TestCases/kokkos_nemo/loop_pre_round.sh`.
+1. Build strict + serial (`ninja -C build-kokkos-strict -j10`, `ninja -C build-kokkos-serial -j10`) -> build-wallf-strict-r1.log,
+   build-wallf-serial-r1.log. Compile error = fix it yourself (smallest change). Note: CSolver.hpp / CFVMFlowSolverBase.inl changed -> long rebuild.
+2. G1 + force gate: `RUN_TAG=_wallf EXTRA_CFG="$FX" check.sh super_cat` then
+   `python3 TestCases/kokkos_nemo/cmp_outputs.py $RUN/chk_super_cat_wallf_NO $RUN/chk_super_cat_wallf_YES` -> both in g1-wallf-super_cat-r1.log
+   (need OVERALL PASS and CMP_OUTPUTS OVERALL: PASS).
+3. Same for partial_cat and axi_visccone (RUN_TAG=_wallf) -> g1-wallf-partial_cat-r1.log, g1-wallf-axi_visccone-r1.log.
+4. Control: `RUN_TAG=_wallfhost SU2_KOKKOS_NEMO_WALLFORCE_HOST=1 EXTRA_CFG="$FX" check.sh super_cat` + cmp_outputs -> g1-wallfhost-super_cat-r1.log.
+5. MPI: `NP=2 RUN_TAG=_wallfnp2 EXTRA_CFG="$FX" check.sh super_cat` + cmp_outputs -> g1-wallfnp2-super_cat-r1.log
+   (if NP=2 differs also with WALLFORCE_HOST=1, use REF_NP=2).
+6. Ledger: `RUN_TAG=_wallf SU2_KOKKOS_LEDGER=1 check.sh super_cat`, grep KOKKOS_NEMO_LEDGER -> ledger-wallf-super_cat-r1.log;
+   paste the steady-iteration DtoH line next to the baseline 1.805e+05 in KOKKOS_PROGRESS.md.
+7. Regress: strict G1 default list + `RUN_TAG=_bndp check.sh axi_visccone` -> g1-wallf-regress-r1.log. NF: `CASE=super_cat
+   check_noisefloor.sh` -> nf-wallf-super_cat-r1.log (ratio <= 10).
+8. FAIL triage: residual/field FAIL -> rerun with SU2_KOKKOS_STAGE_VERIFY=1 (note: verify mode disables residency, so the
+   device wall path is off there) and paste <= 20 StageCompare lines; CMP_OUTPUTS-only FAIL -> paste its first 5 diff lines and
+   say which column (CD/CL/HF/Heat_Flux/Skin_Friction/Y_Plus); wrong EXPECT string -> fix it yourself.
+9. All green + logs + INDEX rows committed: REVIEW_REQUEST `reason: MERGE: 2a-force — <gates, CMP_OUTPUTS, ledger bytes>`; list files:
+   CSolver.hpp, CFVMFlowSolverBase.hpp/.inl, CNEMOEulerSolver.hpp/.cpp, CNEMOKokkosData.hpp/.cpp, CNEMOKokkosResidual.cpp,
+   check.sh, cmp_outputs.py (code commit e67af44 + any compile fixes). `HEAVY: …` only for a bug you cannot localize after 3 sessions.
+Madan (optional, V100): G7 timing super_cat resident, CUDA binary: `BIN=<cuda> REF_MODE=NO RUN_TAG=_wallf check.sh super_cat`
+and `... RUN_TAG=_wallfhost SU2_KOKKOS_NEMO_WALLFORCE_HOST=1 ...` -> validation_logs/2026-11-29_2a-force/g7-wallf-*.log.
+
 ## 2026-11-29 — review 51 (MERGED item2-lambda)
 Reviewed: 28503f400f. Merged into su2kokkos c2c14b8 (item2-lambda: CNEMOEulerSolver.hpp/.cpp, CNEMOKokkosData.hpp,
 CNEMOKokkosCentered/Residual/Stages.cpp, check.sh lam* EXPECT keys) + VALIDATION_LOG row + port-plan matrix. Do NOT re-validate.
