@@ -323,7 +323,9 @@ READY FOR REVIEW: MERGE: 2(a)-force — device wall force/heat-flux/traction (de
 
 - 2026-11-29 round 266 (this session): review-54 merged 2(a)-force (su2kokkos c9894d7). New queue: 4.6-ILUn (dev 6424c29, syntax-only, NOT built).
   Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 122; GPU absent -> G7 stays BLOCKED).
-  Doing queue step 1 (builds): `ninja -C build-kokkos-strict -j10` launched (harness bg b78yj7fqg) ->
-  validation_logs/2026-11-29_ilun/build-ilun-strict-r1.log. NEXT: on strict rc=0 -> serial build -> build-ilun-serial-r1.log;
-  then queue step 2 G1 (RUN_TAG=_ilun1 EXTRA_CFG="LINEAR_SOLVER_ILU_FILL_IN= 1" check.sh super_cat invwedge_ausm -> g1-ilun1-r1.log;
-  RUN_TAG=_ilun2 FILL_IN=2 super_cat -> g1-ilun2-r1.log).
+  STEP 1 DONE (GREEN): strict build [104/104] rc=0 (SU2_CFD relinked, binary 11-29 05:50) -> build-ilun-strict-r1.log;
+  serial build [104/104] rc=0 (SU2_CFD relinked, binary 05:53) -> build-ilun-serial-r1.log. 0 errors in both.
+  Prepared TestCases/kokkos_nemo/.ilun_g1_r1.sh (step 2: g1-ilun1-r1.log super_cat+invwedge_ausm F1=LINEAR_SOLVER_ILU_FILL_IN= 1;
+  g1-ilun2-r1.log super_cat F2=...2; strict, REF_MODE=HOST RES_TOL=0 FIELD_TOL=0). check.sh EXPECT entries verified present.
+  NEXT (queue step 2): `bash TestCases/kokkos_nemo/.ilun_g1_r1.sh` -> g1-ilun1-r1.log + g1-ilun2-r1.log; on PASS INDEX rows + commit;
+  then step 3 (SU2_KOKKOS_ILU_BUILD=row _ilun1row; SU2_KOKKOS_ILUN_HOST=1 _ilun1host).
