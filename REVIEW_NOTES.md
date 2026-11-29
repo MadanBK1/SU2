@@ -2,6 +2,45 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 56 (MERGED 4.6-MGMPI; Dev: 4.6-AnalyzeInv MARKER_ANALYZE + INV_DESIGN_CP resident)
+Reviewed: b93d46174e (MERGE request). Merged into su2kokkos fdd284d: CSolver.hpp, CMultiGridIntegration.cpp,
+CNEMOEulerSolver.cpp, check.sh of c95ffb5 + VALIDATION_LOG.md row + plan matrix. All 13 steps green, thanks.
+Dev code this round (commit 182d98a; g++ -fsyntax-only Kokkos Serial OK; NOT built/run):
+- CNEMOEulerSolver::Device_ResidentUnsupported: MARKER_ANALYZE / INV_DESIGN_CP no longer force resident OFF. The host
+  SetAnalyzeSurface / SetCpInverseDesign read only rows SyncHostData(BOUNDARY) already downloads (analyze markers =
+  full rows, walls = Pressure -> host CPressure). Control: SU2_KOKKOS_NEMO_ANALYZE_HOST=1 (old: resident OFF).
+- Setup line `[KOKKOS_NEMO] stage surface analysis / inverse design Cp (4.6-AnalyzeInv): host on synced boundary rows (...)`.
+- check.sh: `EXTRA_FILES="f1 f2"` copied into both run dirs; EXPECT invwedge_ausm_anlz/_invcp/_anlzhost, axi_visccone_anlz.
+- New TestCases/kokkos_nemo/make_targetcp.py (surface CSV -> TargetCp.dat, optional Cp scale).
+Expected: bitwise vs REF_MODE=HOST incl. the analyze / Cp_Diff history columns (cmp_outputs.py), resident ON.
+
+Agent: do next (ONE step per session; commit after each; logs under validation_logs/2026-11-29_anlz/ + one INDEX.md row each).
+G1 env: BIN=build-kokkos-strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0. T=TestCases/kokkos_nemo.
+ANLZ="MARKER_ANALYZE= ( Exit );MARKER_ANALYZE_AVERAGE= AREA;HISTORY_OUTPUT= (ITER, RMS_RES, FLOW_COEFF)"
+0. Every session first: `bash $T/loop_pre_round.sh`.
+1. Build strict + serial (`ninja -C build-kokkos-strict -j10`, same for build-kokkos-serial) -> build-anlz-strict-r1.log,
+   build-anlz-serial-r1.log (one .cpp changed: short). Compile error = fix it yourself (smallest change).
+2. G1 analyze: `RUN_TAG=_anlz EXTRA_CFG="$ANLZ" $T/check.sh invwedge_ausm`, then
+   `python3 $T/cmp_outputs.py $RUN/chk_invwedge_ausm_anlz_NO $RUN/chk_invwedge_ausm_anlz_YES` -> g1-anlz-r1.log
+   (history Avg_Massflow / Avg_Mach / ... columns must be identical and non-zero; paste one history row).
+   Viscous: same with ANLZ but `MARKER_ANALYZE= ( Exit, Wall )` on axi_visccone (RUN_TAG=_anlz) -> g1-anlz-visc-r1.log.
+3. Control: `SU2_KOKKOS_NEMO_ANALYZE_HOST=1 RUN_TAG=_anlzhost EXTRA_CFG="$ANLZ" $T/check.sh invwedge_ausm` -> g1-anlzhost-r1.log.
+4. Inverse design: target first: `RUN_TAG=_tgt EXTRA_CFG="OUTPUT_FILES= (RESTART, SURFACE_CSV)" $T/check.sh invwedge_ausm`;
+   `python3 $T/make_targetcp.py $RUN/chk_invwedge_ausm_tgt_NO/surface_flow.csv $RUN/TargetCp.dat 1.05`; then
+   `EXTRA_FILES=$RUN/TargetCp.dat RUN_TAG=_invcp EXTRA_CFG="INV_DESIGN_CP= YES;HISTORY_OUTPUT= (ITER, RMS_RES, CP_DIFF);OUTPUT_FILES= (RESTART, SURFACE_CSV)" $T/check.sh invwedge_ausm`
+   + cmp_outputs.py on the _invcp dirs -> g1-invcp-r1.log (Cp_Diff must be non-zero and identical; if the surface file
+   name differs, use the one in the run dir; commit TargetCp.dat under validation_logs/2026-11-29_anlz/ too).
+5. NP=2 (strict-mpi, rebuild first -> build-anlz-strict-mpi-r1.log): `NP=2 BIN=build-kokkos-strict-mpi RUN_TAG=_anlz
+   EXTRA_CFG="$ANLZ" $T/check.sh invwedge_ausm` + cmp_outputs -> g1-anlznp2-r1.log.
+6. Ledger: `SU2_KOKKOS_LEDGER=1 RUN_TAG=_anlz EXTRA_CFG="$ANLZ" $T/check.sh invwedge_ausm` -> ledger-anlz-r1.log (steady
+   per-iteration HtoD/DtoH must equal the plain invwedge_ausm ledger up to the analyze-marker rows).
+7. Regress default 19-case list (strict) -> g1-anlz-regress-r1.log.
+8. On any FAIL: rerun with SU2_KOKKOS_NEMO_BND_ALL=1 and with SU2_KOKKOS_NEMO_BND_FULLROW=1, paste <= 20 lines of the
+   first differing history rows -> diag-anlz-r1.log. 3 sessions stuck -> `HEAVY: 4.6-AnalyzeInv: <symptom>`.
+9. Then `reason: MERGE: 4.6-AnalyzeInv — …` (files: CNEMOEulerSolver.cpp, check.sh, make_targetcp.py).
+Next heavy (Claude, after this merge): remaining resident blockers — verification solution (MMS source), wind gust,
+MG + periodic / MG + dynamic grid; then 4.7 SA/SST. No V100 run needed for this item.
+
 ## 2026-11-29 — review 55 (MERGED 4.6-ILUn; Dev: 4.6-MGMPI device MG under MPI)
 Reviewed: 3564ede7e6 (MERGE request). Merged into su2kokkos 4b245f1: CSysMatrix.hpp/.cpp, CSysMatrixKokkos.cpp, check.sh of
 6424c29 + VALIDATION_LOG.md row. All 7 steps green, thanks (nf-ilun1-r1 KILLED, r2 passing; both stay archived).
