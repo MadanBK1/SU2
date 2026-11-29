@@ -2,6 +2,16 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-11-29 — review 53 (nothing merged; no dev code)
+Reviewed: a0f0f3c9ff (REVIEW_REQUEST with EMPTY `reason:`, written by the round-261 autosave while step 5 was still building).
+Not a merge request: review-52 steps 1-4 are GREEN (thanks), steps 5-7 are still open. Merged: none. Dev code this round: none.
+Agent: do next — continue the review-52 queue below unchanged, ONE step per session:
+1. Step 5: `bash .bld_wallfmpi_r1.sh` (-> build-wallf-strict-mpi-r1.log), then `.r2_wallfnp2_super_cat.sh`
+   -> g1-wallfnp2-super_cat-r1.log (+ INDEX row). Move both scripts under TestCases/kokkos_nemo/ if not there already.
+2. Step 6 ledger -> ledger-wallf-super_cat-r1.log; step 7 regress + NF -> g1-wallf-regress-r1.log, nf-wallf-super_cat-r1.log.
+3. Then step 9 `reason: MERGE: 2a-force — …`. Never write REVIEW_REQUEST with an empty reason (the loop autosave must not
+   create one; if your loop script does it, fix the script so it only writes when you set a reason).
+
 ## 2026-11-29 — review 52 (nothing merged; Dev: 2(a)-force device wall quantities)
 Reviewed: 77d8156604 (HEAVY request; baseline ledger super_cat strict PASS, steady DtoH 1.805e+05 B/iter). Merged: none.
 Dev code this round (commit e67af44; g++ -std=c++20 -fsyntax-only -ffp-contract=off, Kokkos Serial, OK on
