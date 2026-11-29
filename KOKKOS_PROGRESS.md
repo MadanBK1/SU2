@@ -290,3 +290,13 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
   This round: copied chk_super_cat_wallfnp2_{NO,YES} log.txt + soln_surface.csv -> g1-wallfnp2-super_cat-r1__super_cat_{NO,YES}.{log,soln_surface.csv};
   INDEX.md row added; committed (step 5 complete).
   NEXT (queue step 6): ledger — RUN_TAG=_wallf SU2_KOKKOS_LEDGER=1 check.sh super_cat, grep KOKKOS_NEMO_LEDGER -> validation_logs/2026-11-29_2a-force/ledger-wallf-super_cat-r1.log; compare steady-iter DtoH vs baseline 1.805e+05 B; then step 7 (regress + NF).
+
+- 2026-11-29T05:02:43-05:00 [loop] round 263 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_045419_263.log
+- 2026-11-29 round 264 (this session): review-53 step 6 (ledger) launched.
+  Step 0: loop_pre_round.sh OK (g7_all.sh relaunched pid 121; GPU absent -> G7 stays BLOCKED).
+  Script TestCases/kokkos_nemo/.ledger_wallf_r1.sh created (strict, REF_MODE=HOST RES_TOL=0 FIELD_TOL=0,
+  RUN_TAG=_wallf, EXTRA_CFG=FX (HISTORY AERO_COEFF,HEAT + SURFACE_CSV etc), SU2_KOKKOS_LEDGER=1, check.sh super_cat)
+  -> validation_logs/2026-11-29_2a-force/ledger-wallf-super_cat-r1.log (running in background, harness bg bdwqprmoe).
+  Compare steady-iter DtoH vs baseline 1.805e+05 B (ledger-force-base-super_cat-r1.log).
+  NEXT: on PASS grep KOKKOS_NEMO_LEDGER lines, copy chk_super_cat_wallf_{NO,YES} logs if present, INDEX row, progress, commit;
+  then queue step 7 (regress + NF) -> g1-wallf-regress-r1.log, nf-wallf-super_cat-r1.log; then step 9 MERGE request.
