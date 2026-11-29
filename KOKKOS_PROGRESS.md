@@ -201,3 +201,12 @@ READY FOR REVIEW: HEAVY: 2(a)-force: device force/heat-flux integration, baselin
 - 2026-11-29T02:07:09-05:00 [loop] round 254 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_015625_254.log
 
 - 2026-11-29T02:15:37-05:00 [loop] round 255 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_020730_255.log
+
+- 2026-11-29T02:30:02-05:00 [loop] round 256 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_021557_256.log
+
+- 2026-11-29 round 257 (this session): review-52 step 2 in progress. State check: r1 (G1 PASS bitwise,
+  CMP FAIL: old cmp_outputs.py names + soln_surface.csv header-only due to base super_cat.cfg MARKER_PLOTTING=NONE),
+  r2 (mesh link broken: check.sh ln -sf glob on unset MESH_DIR -> literal "*.su2" symlink; MESH_DIR now exported by r3 script).
+  cmp_outputs.py name list verified (convergence.dat/convergence.csv/history.csv + soln_surface.csv/surface_flow.csv).
+  Running: .r2_wallf_super_cat.sh (G1 + cmp_outputs super_cat, FX + MARKER_PLOTTING=(Wall)) -> g1-wallf-super_cat-r3.log.
+  Next: if PASS+PASS add INDEX row + progress entry; queue step 3 = partial_cat + axi_visccone (RUN_TAG=_wallf).
