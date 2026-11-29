@@ -1,0 +1,23 @@
+super_cat NO (REF_MODE=HOST: YES, all NEMO stages host) exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+super_cat YES exit=1 wall=0.01s
+-------------------------------------------------------------------------
+The SU2 mesh file named viscwedge.su2 was not found.
+------------------------------ Error Exit -------------------------------
+
+
+  expected stage line missing: stage wall force/heat flux/traction (2(a)-force): device
+  expected stage line missing: pressure-only (2(a) step 2)
+  expected stage line missing: device-resident state (Step 6): ON
+  field compare failed: list index out of range
+  super_cat_wallf: FAIL
+OVERALL: FAIL
+check.sh rc=1
+CMP_OUTPUTS convergence.dat: MISSING (ref=None, dev=None)
+CMP_OUTPUTS soln_surface.csv: MISSING (ref=None, dev=None)
+CMP_OUTPUTS OVERALL: FAIL
+cmp_outputs rc=1
