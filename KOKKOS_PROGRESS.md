@@ -49,3 +49,5 @@
 - 2026-11-29T09:46:19-05:00 [loop] round 276 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_092805_276.log
 
 - 2026-11-29 r277: loop_pre_round ran (relaunched mgmpi queue pid 121 + g7_all pid 127). Build steps all rc=0 (queue .done markers present; ninja -n "no work to do" x3). g1-mgnp2-r1 STARTED by queue, 0-byte log, no proc at check -> queue instance dies at session teardown (5th round with this). THIS SESSION: monitor queue `validation_logs/2026-11-29_mgmpi/QUEUE_STATUS.txt`; if queue dies mid-run, run the SAME gate in-session (rung1 g1-mgnp2-r1 invwedge_mg _mgnp2, log to same OUT dir, write QUEUE_STATUS + .done) so resumable state stays consistent. NEXT steps after g1: ctl, halohost, halonone-NEG (must FAIL), poison, serial, regress-19, ledger x2, nf-mg -> `READY FOR REVIEW: MERGE: 4.6-MGMPI — <results>`.
+
+- 2026-11-29T10:54:35-05:00 [loop] round 277 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_094639_277.log
