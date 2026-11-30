@@ -95,3 +95,5 @@ READY FOR REVIEW: MERGE: 4.6-MGMPI — review-55 queue 13/13 green (SUPERSEDED: 
 - 2026-11-29 r290: review-57 step 7 (4.6-AnalyzeInv r2) substep 4 (inverse design). Step 0 loop_pre_round rc=0 (g7_all pid 50, GPU-blocked as usual). Committed r289 leftovers (0b58731394: g1-anlzhost-r2.log + .anlzhost_r2.sh + progress line). Substep 4 RUNNING via .anlz_invcp_r2.sh -> g1-invcp-r2.log: 4a _tgt (OUTPUT_FILES RESTART,SURFACE_CSV) -> make_targetcp.py scale 1.05 -> TargetCp.dat under validation_logs/2026-11-29_anlz/; 4b _invcp (INV_DESIGN_CP= YES, EXTRA_FILES=TargetCp.dat, HISTORY (ITER,RMS_RES,CP_DIFF)) + cmp_outputs (expect CP_DIFF non-zero and identical NO vs YES). NEXT: verify all rc=0 + CP_DIFF identical, INDEX row, commit; then substep 5 NP=2 strict-mpi -> g1-anlznp2-r2.log.
 
 - 2026-11-29T22:31:53-05:00 [loop] round 290 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_221859_290.log
+
+- 2026-11-29T22:43:07-05:00 [loop] round 291 ended rc=1 with NO progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261129_223214_291.log
