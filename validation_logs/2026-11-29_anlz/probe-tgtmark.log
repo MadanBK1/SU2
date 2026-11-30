@@ -1,0 +1,20 @@
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=16.50s
+invwedge_ausm YES exit=0 wall=16.56s
+  residual row NO : [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  residual row YES: [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  max |dres| = 0.00e+00 (tol 0.0)
+  NO vs reference max |d| = 9.17e-04
+  field compare failed: list index out of range
+  invwedge_ausm_tgtmark: FAIL
+OVERALL: FAIL
+check.sh rc=1
+=== files in chk_invwedge_ausm_tgtmark_NO ===
+convergence.dat
+restart_flow.dat
+soln_surface.csv
+=== soln_surface.csv header ===
+"PointID","x","y","Density_0","Density_1","Density_2","Density_3","Density_4","Momentum_x","Momentum_y","Energy","Energy_ve"
+=== soln_surface.csv line count ===
+1 /home/mpr7366/software/AgenticTest/kk/runs/chk_invwedge_ausm_tgtmark_NO/soln_surface.csv

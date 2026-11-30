@@ -1,0 +1,39 @@
+== G1-TGT r2 (4.6-AnalyzeInv substep 4a: surface CSV for TargetCp; RUN_TAG=_tgt) start 2026-11-29T22:27:41-05:00 ==
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=17.11s
+invwedge_ausm YES exit=0 wall=17.51s
+  residual row NO : [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  residual row YES: [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  max |dres| = 0.00e+00 (tol 0.0)
+  NO vs reference max |d| = 9.17e-04
+  field compare failed: list index out of range
+  invwedge_ausm_tgt: FAIL
+OVERALL: FAIL
+4a rc=1 2026-11-29T22:28:16-05:00
+== make_targetcp.py (scale 1.05) from chk_invwedge_ausm_tgt_NO/surface_flow.csv ==
+Traceback (most recent call last):
+  File "/home/mpr7366/software/AgenticTest/SU2/TestCases/kokkos_nemo/make_targetcp.py", line 12, in <module>
+    with open(src) as f:
+FileNotFoundError: [Errno 2] No such file or directory: '/home/mpr7366/software/AgenticTest/kk/runs/chk_invwedge_ausm_tgt_NO/surface_flow.csv'
+targetcp rc=1 2026-11-29T22:28:16-05:00
+== G1-INVCP r2 (4.6-AnalyzeInv substep 4b: INV_DESIGN_CP YES; RUN_TAG=_invcp) start 2026-11-29T22:28:16-05:00 ==
+cp: cannot stat '/home/mpr7366/software/AgenticTest/SU2/validation_logs/2026-11-29_anlz/TargetCp.dat': No such file or directory
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=17.63s
+cp: cannot stat '/home/mpr7366/software/AgenticTest/SU2/validation_logs/2026-11-29_anlz/TargetCp.dat': No such file or directory
+invwedge_ausm YES exit=0 wall=17.33s
+  residual row NO : [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  residual row YES: [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  max |dres| = 0.00e+00 (tol 0.0)
+  NO vs reference max |d| = 9.17e-04
+  field compare failed: list index out of range
+  invwedge_ausm_invcp: FAIL
+OVERALL: FAIL
+4b rc=1 2026-11-29T22:28:51-05:00
+== cmp_outputs _invcp NO vs YES (expect CP_DIFF non-zero and identical) ==
+CMP_OUTPUTS convergence.dat: PASS cells_differ=0 max|d|=0.000e+00 cols=12 rows=11
+CMP_OUTPUTS soln_surface.csv: FAIL malformed rows (header has 12 columns; no data rows; 0 bad rows)
+CMP_OUTPUTS OVERALL: FAIL
+cmp rc=1 2026-11-29T22:28:51-05:00
