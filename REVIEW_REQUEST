@@ -1,3 +1,3 @@
-id: 20261130T084247-10c167bbab
-head: 10c167bbab1f72384650634c696e5d2241d235cd
-reason: 
+id: 20261130T160745-4ed47118c8
+head: 4ed47118c8032c5dc2ce0632bdadcc4cf7b7faf9
+reason: READY FOR REVIEW: MERGE: viscjac (review-57 steps 1-6 ALL GREEN: G1 strict/legacy/native bitwise + 19-case regress bitwise + conv A/B PASS + selftests; logs validation_logs/2026-11-29_viscjac/ committed). Files: CNEMONumerics.hpp, NEMO_diffusion.cpp, CNEMONSSolver.cpp, CNEMOKokkosViscous.hpp/.cpp, CNEMOKokkosResidual.cpp, check.sh, cmp_outputs.py, make_targetcp.py. NOTE: 4.6-AnalyzeInv is 6/7 done; substep 4 (inverse design _tgt/_invcp) BLOCKED — needs reviewer/Dev rework of the NEMO surface-Cp gate (no data rows / no Pressure_Coefficient; residuals NO==YES bitwise, correctness fine; evidence validation_logs/2026-11-29_anlz/probe-tgtmark.log + g1-invcp-r2.log).
