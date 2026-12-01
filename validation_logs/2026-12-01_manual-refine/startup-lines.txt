@@ -1,0 +1,45 @@
+      3 [KOKKOS] ILU device apply: hybrid (wide >= 100000000 rows; levels=438 wide=0 segments=1)
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 100000000 rows; levels=81 wide=0 segments=1)
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 128 rows; levels=81 wide=0 segments=1) auto: 1=384.367us 32=330.569us 64=330.453us 128=330.242us 256=330.263us 512=330.776us 1024=336.706us 4096=330.671us inf=330.664us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 128 rows; levels=81 wide=0 segments=1) auto: 1=410.99us 32=370.659us 64=364.337us 128=364.048us 256=365.165us 512=365.546us 1024=364.469us 4096=364.984us inf=365.331us
+      3 [KOKKOS] ILU device apply: hybrid (wide >= 1 rows; levels=438 wide=438 segments=438)
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 1 rows; levels=507 wide=507 segments=507) auto: 1=36619.4us 32=36697.1us 64=37115.5us 128=37506.2us 256=37333.1us 512=37393.5us 1024=37499.9us 4096=37499.8us inf=37248.6us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 1 rows; levels=507 wide=507 segments=507) auto: 1=36840.6us 32=37033.6us 64=36867.9us 128=37558.3us 256=37516.8us 512=37543.1us 1024=37560.5us 4096=37651.5us inf=37536.3us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 1 rows; levels=81 wide=81 segments=81)
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 256 rows; levels=81 wide=0 segments=1) auto: 1=374.434us 32=370.96us 64=367.529us 128=364.225us 256=350.222us 512=351.173us 1024=356.771us 4096=355.677us inf=355.707us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=17841.8us 32=17753.4us 64=17821.5us 128=17971.2us 256=17911.1us 512=17910.8us 1024=17903.5us 4096=17972.5us inf=18009us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=17907.9us 32=17738.8us 64=17764.2us 128=17879.6us 256=17882.8us 512=17931.8us 1024=17900.5us 4096=17932.3us inf=17928us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=17907us 32=17785.5us 64=17787.1us 128=17950.1us 256=17929.5us 512=17954us 1024=17905.9us 4096=17910.5us inf=17894us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=17915.6us 32=17765.6us 64=17773.3us 128=17943.8us 256=17893.9us 512=17832.7us 1024=17879.8us 4096=17875.8us inf=17903.2us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=17957.4us 32=17743us 64=17820.2us 128=17961.9us 256=17933.2us 512=17909.2us 1024=17888.1us 4096=17896.5us inf=17857.8us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=18018.3us 32=17776.3us 64=17828.3us 128=18016.2us 256=17851.1us 512=17875.1us 1024=17886.2us 4096=17940.6us inf=17896.1us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=18064.8us 32=17936.5us 64=17937.3us 128=17996.9us 256=18013.8us 512=18082.4us 1024=17971.4us 4096=17980.6us inf=18004.7us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=18128.5us 32=17862.6us 64=17879.2us 128=17942.9us 256=18128.5us 512=18057.4us 1024=18011.9us 4096=18046.6us inf=17981.9us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=438 wide=376 segments=378) auto: 1=18147.6us 32=17783.2us 64=17839.2us 128=18031.7us 256=17973us 512=17985.4us 1024=18066.5us 4096=18077.7us inf=18138.2us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 32 rows; levels=81 wide=0 segments=1) auto: 1=381.834us 32=358.093us 64=359.467us 128=359.807us 256=358.615us 512=358.645us 1024=358.837us 4096=358.496us inf=358.133us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 4096 rows; levels=81 wide=0 segments=1) auto: 1=351.813us 32=343.952us 64=337.683us 128=337.489us 256=326.887us 512=327.419us 1024=326.797us 4096=326.553us inf=337.418us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 4096 rows; levels=81 wide=0 segments=1) auto: 1=382.025us 32=359.478us 64=352.023us 128=346.178us 256=348.465us 512=348.664us 1024=345.986us 4096=345.709us inf=346.462us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17704.2us 32=17684.2us 64=17628.7us 128=17925.9us 256=17895.8us 512=17881.5us 1024=18011.6us 4096=17941.2us inf=17948.5us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17824.8us 32=17794.4us 64=17692us 128=17952.4us 256=17996.9us 512=17950us 1024=17909.6us 4096=17926.4us inf=17969.6us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17847.8us 32=17827.6us 64=17775.3us 128=17929.3us 256=18114.2us 512=18057.8us 1024=17989.1us 4096=17917.5us inf=17931.7us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17876.9us 32=17739.9us 64=17738.9us 128=17869us 256=17861.6us 512=17940.9us 1024=17883.9us 4096=17840.4us inf=17938.9us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17881.9us 32=17801.5us 64=17775.4us 128=17845.8us 256=17950.6us 512=17909.9us 1024=17933.9us 4096=17975.6us inf=17932.1us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17899.6us 32=17799.1us 64=17783.9us 128=17977.8us 256=17896us 512=17997.4us 1024=17905.1us 4096=17944.2us inf=17871.2us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17947.5us 32=17956.9us 64=17910.4us 128=17941us 256=17941.9us 512=18113.2us 1024=18044.8us 4096=17979.6us inf=18039.3us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=17964.3us 32=17793.5us 64=17756.3us 128=17839.6us 256=17995.1us 512=18040.7us 1024=18036.1us 4096=17972.3us inf=17921.4us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=18012.1us 32=17865.2us 64=17788.2us 128=17939.8us 256=17918.3us 512=17964.6us 1024=17963.1us 4096=18029.5us inf=17819.4us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=18054.6us 32=17880.9us 64=17856.6us 128=18124.4us 256=18198.8us 512=18017us 1024=17961.7us 4096=18067.3us inf=18060.5us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=18086.9us 32=17910.8us 64=17830.2us 128=17988.3us 256=17959.5us 512=17971.6us 1024=18088.9us 4096=17954.1us inf=17989.1us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=18089.9us 32=17967.9us 64=17902.8us 128=17935.9us 256=17943.2us 512=17913.9us 1024=17942us 4096=17910.1us inf=17949.2us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=81 wide=0 segments=1) auto: 1=362.5us 32=346.612us 64=330.02us 128=330.406us 256=330.961us 512=330.859us 1024=330.498us 4096=331.206us inf=330.277us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=81 wide=0 segments=1) auto: 1=379.742us 32=340.793us 64=340.629us 128=341.319us 256=349.345us 512=340.78us 1024=341.735us 4096=348.555us inf=354.876us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=81 wide=0 segments=1) auto: 1=399.55us 32=345.144us 64=338.92us 128=339.65us 256=360.287us 512=348.5us 1024=339.233us 4096=341.167us inf=342.334us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= inf rows; levels=438 wide=0 segments=1) auto: 1=18043.4us 32=17934.8us 64=17926.6us 128=18037.1us 256=17956.5us 512=18073.2us 1024=18032.1us 4096=18021.9us inf=17903.4us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= inf rows; levels=438 wide=0 segments=1) auto: 1=18049us 32=17930.4us 64=17921.6us 128=18046.7us 256=18067.3us 512=17987.7us 1024=17958.6us 4096=18043.9us inf=17914.3us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= inf rows; levels=81 wide=0 segments=1) auto: 1=389.565us 32=350.524us 64=351.504us 128=351.387us 256=347.397us 512=347.401us 1024=348.484us 4096=348.103us inf=347.094us
+      1 [KOKKOS] ILU device apply: hybrid (wide >= inf rows; levels=81 wide=0 segments=1) auto: 1=429.489us 32=354.342us 64=354.431us 128=354.771us 256=353.986us 512=354.211us 1024=355.553us 4096=355.326us inf=353.548us
+      4 [KOKKOS] ILU update map: OFF (SU2_KOKKOS_ILU_UPDMAP=0)
+    124 [KOKKOS] ILU update map: ON
+     11 [KOKKOS_NEMO] kernel species capacity (refinement G): 2 (specialized)
+    111 [KOKKOS_NEMO] kernel species capacity (refinement G): 5 (specialized)
+     19 [KOKKOS_NEMO] kernel species capacity (refinement G): 8 (generic)

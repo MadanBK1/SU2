@@ -1,0 +1,30 @@
+invper_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) np=2 exit=0 wall=0.65s
+invper_ausm YES np=2 exit=0 wall=0.62s
+  residual row NO : [ -0.517715  -1.042478 -32.       -32.       -22.950607   2.819764
+   2.269412   5.833355   1.404438]
+  residual row YES: [ -0.517715  -1.042478 -32.       -32.       -22.950607   2.819764
+   2.269412   5.833355   1.404438]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invper_ausm_np2ovl: PASS
+invwedge_mg NO (REF_MODE=HOST: YES, all NEMO stages host) np=2 exit=0 wall=27.57s
+invwedge_mg YES np=2 exit=0 wall=22.26s
+  residual row NO : [-0.654336 -1.177716 -4.150584 -5.363477 -3.25027   2.622344  2.700771
+  5.981304  5.17039 ]
+  residual row YES: [-0.654336 -1.177716 -4.150584 -5.363477 -3.25027   2.622344  2.700771
+  5.981304  5.17039 ]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invwedge_mg_np2ovl: PASS
+super_cat NO (REF_MODE=HOST: YES, all NEMO stages host) np=2 exit=0 wall=7.70s
+super_cat YES np=2 exit=0 wall=7.65s
+  residual row NO : [-5.3092570e+00 -5.8340480e+00 -2.1098287e+01 -2.1157699e+01
+ -2.1180688e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  residual row YES: [-5.3092570e+00 -5.8340480e+00 -2.1098287e+01 -2.1157699e+01
+ -2.1180688e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  super_cat_np2ovl: PASS
+OVERALL: PASS

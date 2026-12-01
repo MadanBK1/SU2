@@ -1,0 +1,30 @@
+[KOKKOS_NEMO] kernel species capacity (refinement G): 5 (specialized)
+[KOKKOS] ILU update map: ON
+[KOKKOS] ILU(0) device build: team-per-row
+|  Inner_Iter|  rms[Rho_0]|  rms[Rho_1]|  rms[Rho_2]|  rms[Rho_3]|  rms[Rho_4]|   rms[RhoE]| rms[RhoEve]|          CL|          CD|          HF|
+|                  rms[Rho_0]|      -5.29853|         < -15|          No|
+[KOKKOS_NEMO_PERF] device preconditioner builds=11 (0.311171 s incl. verification)
+[KOKKOS_NEMO_PERF] MG 0 SetPrimVar calls=22 nPoint=25830 | h2d 3.107e-03 s (1.412e-04/call, 0.000e+00 MB/call) | kernel 1.327e-02 s (6.030e-04/call) | d2h 1.599e-06 s (7.268e-08/call, 0.000e+00 MB/call) | host post 1.149e-03 s (5.224e-05/call)
+[KOKKOS_NEMO_PERF] MG 0 Gradient calls=22 | h2d 1.364e-04 s (0.000e+00 MB/call) | kernel 7.821e-03 s (3.555e-04/call) | d2h 1.342e-06 s (0.000e+00 MB/call) | host 2.039e-06 s (9.268e-08/call)
+[KOKKOS_NEMO_PERF] MG 0 Limiter calls=11 | h2d 2.871e-04 s (0.000e+00 MB/call) | kernel 1.200e-02 s (1.091e-03/call) | d2h 9.400e-07 s (0.000e+00 MB/call) | host 1.022e-06 s (9.291e-08/call)
+[KOKKOS_NEMO_PERF] MG 0 TimeStep calls=11 | h2d 1.395e-04 s (0.000e+00 MB/call) | kernel 6.569e-04 s (5.971e-05/call) | d2h 4.840e-07 s (0.000e+00 MB/call) | host 2.191e-06 s (1.992e-07/call)
+[KOKKOS_NEMO_PERF] MG 0 Upwind calls=11 | h2d 1.809e-03 s (0.000e+00 MB/call) | kernel 3.063e-02 s (2.785e-03/call) | d2h 1.886e-04 s (1.360e-04 MB/call) | host 1.435e-05 s (1.304e-06/call)
+[KOKKOS_NEMO_PERF] MG 0 Source calls=11 | h2d 1.383e-05 s (0.000e+00 MB/call) | kernel 4.176e-02 s (3.796e-03/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 0 BC calls=55 | h2d 7.005e-04 s (1.236e-05 MB/call) | kernel 1.051e-02 s (1.911e-04/call) | d2h 1.272e-04 s (2.473e-05 MB/call) | host 1.352e-04 s (2.459e-06/call)
+[KOKKOS_NEMO_PERF] MG 0 Viscous calls=11 | h2d 1.947e-05 s (0.000e+00 MB/call) | kernel 3.026e-02 s (2.751e-03/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 0 AxisymAuxGradient calls=11 | h2d 5.992e-04 s (0.000e+00 MB/call) | kernel 7.558e-04 s (6.871e-05/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 0 BC_Outlet calls=11, with subsonic outlet vertices=10
+[KOKKOS_NEMO_PERF] MG 0 Update | prepare 5.263e-03 s (4.784e-04/call) | complete 3.286e-04 s (2.987e-05/call) | explicit 0.000e+00 s (0.000e+00/call) | old solution 2.181e-04 s | residual norm 2.135e-03 s (22 calls)
+[KOKKOS_NEMO_PERF] MG 0 sync Solution calls=2 | h2d 1.860e+00 MB (2.809e-04 s) | d2h 1.860e+00 MB (2.888e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Solution_Old calls=2 | h2d 1.860e+00 MB (2.784e-04 s) | d2h 1.860e+00 MB (2.664e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Primitive+secondaries calls=2 | h2d 1.405e+01 MB (2.545e-03 s) | d2h 1.406e+01 MB (2.551e-03 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Gradient calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 6.199e+00 MB (6.509e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Limiter calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 9.299e+00 MB (1.106e-03 s)
+[KOKKOS_NEMO_PERF] MG 0 sync TimeStep calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 6.199e-01 MB (1.309e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync LocalCFL calls=1 | h2d 2.066e-01 MB (5.840e-05 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Non_Physical calls=2 | h2d 7.749e-02 MB (7.700e-05 s) | d2h 7.749e-02 MB (5.815e-05 s)
+[KOKKOS_NEMO_PERF] MG 0 sync UnderRelaxation calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 2.066e-01 MB (3.952e-05 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Res_TruncError calls=2 | h2d 1.860e+00 MB (4.947e-04 s) | d2h 1.860e+00 MB (2.470e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync LinSysRes+LinSysSol calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 3.720e+00 MB (5.004e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync AuxVar+Grad_AuxVar calls=2 | h2d 1.860e+00 MB (3.941e-04 s) | d2h 1.860e+00 MB (3.054e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync boundary Primitive (+ viscous-wall gradient/transport) calls=11 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 4.301e-01 MB (1.046e-03 s)

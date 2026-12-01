@@ -1,0 +1,31 @@
+[KOKKOS_NEMO] kernel species capacity (refinement G): 5 (specialized)
+[KOKKOS] ILU update map: ON
+[KOKKOS] ILU(0) device build: team-per-row
+[KOKKOS] ILU device apply: hybrid (wide >= 64 rows; levels=438 wide=312 segments=314) auto: 1=31983.8us 32=31859.8us 64=31795.1us 128=47729.2us 256=47743.6us 512=47731.8us 1024=47727.3us 4096=47724.1us inf=47739.6us
+|  Inner_Iter|  rms[Rho_0]|  rms[Rho_1]|  rms[Rho_2]|  rms[Rho_3]|  rms[Rho_4]|   rms[RhoE]| rms[RhoEve]|          CL|          CD|          HF|
+|                  rms[Rho_0]|      -5.29853|         < -15|          No|
+[KOKKOS_NEMO_PERF] device preconditioner builds=11 (0.31143 s incl. verification)
+[KOKKOS_NEMO_PERF] MG 0 SetPrimVar calls=22 nPoint=25830 | h2d 3.071e-03 s (1.396e-04/call, 0.000e+00 MB/call) | kernel 1.324e-02 s (6.018e-04/call) | d2h 1.844e-06 s (8.382e-08/call, 0.000e+00 MB/call) | host post 1.166e-03 s (5.302e-05/call)
+[KOKKOS_NEMO_PERF] MG 0 Gradient calls=22 | h2d 1.312e-04 s (0.000e+00 MB/call) | kernel 7.835e-03 s (3.561e-04/call) | d2h 1.381e-06 s (0.000e+00 MB/call) | host 2.064e-06 s (9.382e-08/call)
+[KOKKOS_NEMO_PERF] MG 0 Limiter calls=11 | h2d 2.732e-04 s (0.000e+00 MB/call) | kernel 1.200e-02 s (1.091e-03/call) | d2h 8.730e-07 s (0.000e+00 MB/call) | host 1.073e-06 s (9.755e-08/call)
+[KOKKOS_NEMO_PERF] MG 0 TimeStep calls=11 | h2d 1.332e-04 s (0.000e+00 MB/call) | kernel 6.697e-04 s (6.088e-05/call) | d2h 4.910e-07 s (0.000e+00 MB/call) | host 2.085e-06 s (1.895e-07/call)
+[KOKKOS_NEMO_PERF] MG 0 Upwind calls=11 | h2d 1.775e-03 s (0.000e+00 MB/call) | kernel 3.015e-02 s (2.741e-03/call) | d2h 1.854e-04 s (1.360e-04 MB/call) | host 1.498e-05 s (1.362e-06/call)
+[KOKKOS_NEMO_PERF] MG 0 Source calls=11 | h2d 1.409e-05 s (0.000e+00 MB/call) | kernel 4.175e-02 s (3.795e-03/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 0 BC calls=55 | h2d 6.864e-04 s (1.236e-05 MB/call) | kernel 1.050e-02 s (1.909e-04/call) | d2h 1.247e-04 s (2.473e-05 MB/call) | host 1.310e-04 s (2.383e-06/call)
+[KOKKOS_NEMO_PERF] MG 0 Viscous calls=11 | h2d 1.972e-05 s (0.000e+00 MB/call) | kernel 3.017e-02 s (2.743e-03/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 0 AxisymAuxGradient calls=11 | h2d 5.833e-04 s (0.000e+00 MB/call) | kernel 7.523e-04 s (6.839e-05/call) | d2h 0.000e+00 s (0.000e+00 MB/call) | host 0.000e+00 s (0.000e+00/call)
+[KOKKOS_NEMO_PERF] MG 0 BC_Outlet calls=11, with subsonic outlet vertices=10
+[KOKKOS_NEMO_PERF] MG 0 Update | prepare 5.241e-03 s (4.765e-04/call) | complete 3.420e-04 s (3.109e-05/call) | explicit 0.000e+00 s (0.000e+00/call) | old solution 2.194e-04 s | residual norm 2.151e-03 s (22 calls)
+[KOKKOS_NEMO_PERF] MG 0 sync Solution calls=2 | h2d 1.860e+00 MB (2.776e-04 s) | d2h 1.860e+00 MB (2.852e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Solution_Old calls=2 | h2d 1.860e+00 MB (2.715e-04 s) | d2h 1.860e+00 MB (2.526e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Primitive+secondaries calls=2 | h2d 1.405e+01 MB (2.519e-03 s) | d2h 1.406e+01 MB (2.560e-03 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Gradient calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 6.199e+00 MB (6.213e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Limiter calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 9.299e+00 MB (1.061e-03 s)
+[KOKKOS_NEMO_PERF] MG 0 sync TimeStep calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 6.199e-01 MB (1.277e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync LocalCFL calls=1 | h2d 2.066e-01 MB (5.552e-05 s) | d2h 0.000e+00 MB (0.000e+00 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Non_Physical calls=2 | h2d 7.749e-02 MB (7.461e-05 s) | d2h 7.749e-02 MB (5.462e-05 s)
+[KOKKOS_NEMO_PERF] MG 0 sync UnderRelaxation calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 2.066e-01 MB (3.864e-05 s)
+[KOKKOS_NEMO_PERF] MG 0 sync Res_TruncError calls=2 | h2d 1.860e+00 MB (4.876e-04 s) | d2h 1.860e+00 MB (2.397e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync LinSysRes+LinSysSol calls=1 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 3.720e+00 MB (4.849e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync AuxVar+Grad_AuxVar calls=2 | h2d 1.860e+00 MB (3.827e-04 s) | d2h 1.860e+00 MB (3.098e-04 s)
+[KOKKOS_NEMO_PERF] MG 0 sync boundary Primitive (+ viscous-wall gradient/transport) calls=11 | h2d 0.000e+00 MB (0.000e+00 s) | d2h 4.301e-01 MB (1.076e-03 s)

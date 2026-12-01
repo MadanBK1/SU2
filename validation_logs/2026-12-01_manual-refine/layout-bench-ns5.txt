@@ -1,0 +1,5 @@
+exec=Cuda nPoint=2000000 nEdge=5952375 nSpecies=5 nDim=3 reps=20
+pattern (effective GB/s)     AoS(Right)    SoA(Left)  SoA/AoS
+P pointwise                        72.8        613.4     8.43
+E edges, mesh order               342.9       1904.1     5.55
+L edges, random numbering         135.6         70.6     0.52

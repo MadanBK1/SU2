@@ -1,0 +1,12 @@
+66b70f7f53 Merge remote-tracking branch 'origin/su2kokkos_qwenlocal_agent' into su2kokkos_qwenlocal_agent
+20688af700 WIP loop autosave round 311 (2026-11-30T23:35:05-05:00): uncommitted work left by the agent session; gates not verified
+1a4811ca6d Add refine_manual.sh: manual build (-j20) + strict gates + GPU resources/occupancy/timings for refinements R1+R2
+9380a0fe89 Refinement R2: audit sections E-H + agent test queue
+7661b9f9f0 Dev: refinement H — 32-bit local column / level-row indices in the row SpMV and hybrid ILU (+ unrolled fixed SpMV)
+b0980a2005 Dev: refinement G — compile-time species capacity for N2 / AIR-5 in the heavy kernels (+ opt-in launch bounds)
+ff227319d2 Invcp queue (review 58): step 1 done — synthetic TargetCp 369 pts (mktarget-invwedge-r1.log PASS) + step 2 script; WIP step 2 gate running
+3c4150e7ef Dev: refinement F — fused BiCGSTAB vector updates and reductions (device Krylov)
+fc20c6ce59 Dev: refinement E — persistent ILU update map (no GetBlock_ILUMatrix searches in the device ILU build)
+0dd4eb24c5 Answer duplicate review request 20261130T225905 (viscjac already merged in review 58); REVIEW_DONE
+d4c40f3c5e Merge remote-tracking branch 'origin/su2kokkos_qwenlocal_agent' into su2kokkos_qwenlocal_agent
+3ec4bba242 Refinement R1: audit commit refs + agent test queue in REVIEW_NOTES
