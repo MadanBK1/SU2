@@ -21,6 +21,7 @@
 # REF_BIN=<path>, REF_NP=<n>: binary / rank count of the reference ("NO") run (default: BIN, NP; REF_NP=0: no mpirun).
 # RUN_TAG=<s>: suffix of the run directories (default: _np<NP> if NP is set, else empty).
 # EXTRA_CFG="KEY= VALUE;KEY2= VALUE2": options appended to both configs (e.g. KOKKOS_GPU_AWARE_MPI= YES).
+# EXTRA_FILES="file1 file2": copied into both run directories (e.g. TargetCp.dat for INV_DESIGN_CP).
 # Extra environment (e.g. SU2_KOKKOS_NEMO_POISON=1) is inherited by both runs.
 set -u
 SU2=${SU2_ROOT:-/home/claude/su2}
@@ -133,6 +134,10 @@ declare -A EXPECT=( [invwedge_lax]="stage centered residual (LAX-FRIEDRICH): dev
                     [super_cat_ilun1row]="ILU(n>0) device build (fill-in 1): row-per-thread|device-resident state (Step 6): ON"
                     [invwedge_ausm_ilun1]="ILU(n>0) device build (fill-in 1): team-per-row|device-resident state (Step 6): ON"
                     [super_cat_ilun1host]="device-resident state (Step 6): ON"
+                    [invwedge_ausm_anlz]="stage surface analysis / inverse design Cp (4.6-AnalyzeInv): host on synced boundary rows (1 MARKER_ANALYZE, INV_DESIGN_CP NO)|device-resident state (Step 6): ON"
+                    [invwedge_ausm_invcp]="stage surface analysis / inverse design Cp (4.6-AnalyzeInv): host on synced boundary rows (0 MARKER_ANALYZE, INV_DESIGN_CP YES)|device-resident state (Step 6): ON"
+                    [axi_visccone_anlz]="stage surface analysis / inverse design Cp (4.6-AnalyzeInv): host on synced boundary rows (|device-resident state (Step 6): ON"
+                    [invwedge_ausm_anlzhost]="device-resident state (Step 6): OFF (MARKER_ANALYZE (SU2_KOKKOS_NEMO_ANALYZE_HOST=1))"
                     [invwedge_mg_mgnp2]="device-resident state (Step 6): ON|MG level 1 device-resident state: ON|MG level 2 device-resident state: ON|MG device transfers="
                     [invwedge_mg_mgnp2ctl]="device-resident state (Step 6): ON|MG level 1 device-resident state: OFF (MPI (SU2_KOKKOS_NEMO_MG_MPI=0))"
                     [super_cat_pycustom]="stage bc:ISOTHERMAL (Wall) [non-catalytic] [py-custom Twall]: device|device-resident state (Step 6): ON"
@@ -142,7 +147,9 @@ status=0
 for c in "${cases[@]}"; do
   for mode in NO YES; do
     d=$RUN/chk_${c}${RUN_TAG}_$mode; rm -rf "$d"; mkdir -p "$d"; cd "$d"
-    cp "${CFG[$c]}" run.cfg; ln -sf $M/*.su2 .; ln -sf $SU2/TestCases/kokkos_nemo/meshes/*.su2 . 2>/dev/null  # 4.6-Periodic: committed gate meshes
+    cp "${CFG[$c]}" run.cfg
+    ln -sf $M/*.su2 .; ln -sf $SU2/TestCases/kokkos_nemo/meshes/*.su2 . 2>/dev/null  # 4.6-Periodic: committed gate meshes
+    [ -n "${EXTRA_FILES:-}" ] && { cp $EXTRA_FILES . || status=1; }  # 4.6-AnalyzeInv: e.g. EXTRA_FILES=/path/TargetCp.dat (both runs)
     kmode=$mode; hostenv=""; bin=$BIN; np=$NP
     if [ "$mode" = NO ]; then bin=$REF_BIN; np=$REF_NP; fi
     if [ "$mode" = NO ] && [ "$REF_MODE" = HOST ]; then kmode=YES; hostenv=all; fi
@@ -150,6 +157,9 @@ for c in "${cases[@]}"; do
     sed -i '/^ENABLE_KOKKOS/d' run.cfg; printf "\nENABLE_KOKKOS= %s\n" "$kmode" >> run.cfg  # leading newline: some cfgs lack a trailing one
     if [ -n "${EXTRA_CFG:-}" ]; then echo "$EXTRA_CFG" | tr ';' '\n' | while read -r l; do
       [ -n "$l" ] && { sed -i "/^${l%%=*}[ =]/d" run.cfg; [ -n "${l#*=}" ] && echo "$l" >> run.cfg; }; done; fi  # "KEY=" (no value) deletes the line (e.g. ITER= when going unsteady)
+    # Mesh staging guard: the cfg's mesh must resolve in the run dir (a dangling/missing mesh is a FAIL, not a skip).
+    mesh=$(sed -n 's/^MESH_FILENAME *= *//p' run.cfg | tail -n1 | tr -d ' \r')
+    if [ -n "$mesh" ] && [ ! -e "$mesh" ]; then echo "  mesh missing in run dir: $mesh ($c $mode)"; status=1; fi
     t0=$(date +%s.%N); runner=("$bin"); [ -n "${PYDRIVER:-}" ] && runner=(python3 "$PYDRIVER")  # 6b.b: pysu2 driver script (both runs)
     SU2_KOKKOS_NEMO_HOST="${hostenv:-${SU2_KOKKOS_NEMO_HOST:-}}" $(mpiprefix "$np") "${runner[@]}" run.cfg > log.txt 2>&1; rc=$?  # hostenv (REF_MODE=HOST) wins; else inherit caller's value (e.g. =lim), else empty
     echo "$c $mode${hostenv:+ (REF_MODE=HOST: YES, all NEMO stages host)}${np:+ np=$np} exit=$rc wall=$(printf '%.2f' "$(echo "$(date +%s.%N)-$t0" | bc)")s"

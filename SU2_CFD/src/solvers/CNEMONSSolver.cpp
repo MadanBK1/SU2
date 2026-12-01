@@ -27,6 +27,7 @@
 
 #include "../../include/solvers/CNEMONSSolver.hpp"
 #include "../../include/variables/CNEMONSVariable.hpp"
+#include "../../include/numerics/NEMO/CNEMONumerics.hpp"
 #include "../../../Common/include/toolboxes/printing_toolbox.hpp"
 #include "../../../Common/include/toolboxes/geometry_toolbox.hpp"
 #include "../../include/solvers/CFVMFlowSolverBase.inl"
@@ -321,7 +322,12 @@ void CNEMONSSolver::Viscous_Residual(CGeometry *geometry,
       LinSysRes.SubtractBlock(iPoint, residual);
       LinSysRes.AddBlock(jPoint, residual);
       if (implicit) {
-        Jacobian.UpdateBlocks(iEdge, iPoint, jPoint, residual.jacobian_i, residual.jacobian_j);
+        /*--- R_i -= F, R_j += F -> A_ii -= dF/dU_i, A_ij -= dF/dU_j, A_ji += dF/dU_i, A_jj += dF/dU_j
+         *    (UpdateBlocksSub). SU2_NEMO_VISC_JAC_LEGACY=1: previous UpdateBlocks (see NEMOViscJacLegacy). ---*/
+        if (NEMOViscJacLegacy())
+          Jacobian.UpdateBlocks(iEdge, iPoint, jPoint, residual.jacobian_i, residual.jacobian_j);
+        else
+          Jacobian.UpdateBlocksSub(iEdge, iPoint, jPoint, residual.jacobian_i, residual.jacobian_j);
       }
     }
   } //iEdge

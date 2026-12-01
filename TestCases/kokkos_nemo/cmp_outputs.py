@@ -35,6 +35,10 @@ def main():
     for names in (("convergence.dat", "convergence.csv", "history.csv"), ("soln_surface.csv", "surface_flow.csv")):
         fa = next((os.path.join(a, n) for n in names if os.path.exists(os.path.join(a, n))), None)
         fb = next((os.path.join(b, n) for n in names if os.path.exists(os.path.join(b, n))), None)
+        if not fa and not fb:
+            # Neither run produces this file (e.g. analyze gates without SURFACE_CSV): nothing to compare.
+            print(f"CMP_OUTPUTS {names[0]}: SKIP (absent in both dirs)")
+            continue
         if not fa or not fb:
             print(f"CMP_OUTPUTS {names[0]}: MISSING (ref={fa}, dev={fb})")
             ok = False
@@ -46,11 +50,17 @@ def main():
             print(f"CMP_OUTPUTS {os.path.basename(fa)}: FAIL header/rows differ ({len(ra)} vs {len(rb)} rows)")
             ok = False
             continue
+        bad = [(n, i, len(r)) for n, rows in (("ref", ra), ("dev", rb)) for i, r in enumerate(rows) if len(r) != len(ha)]
+        if not ra or bad:
+            print(f"CMP_OUTPUTS {os.path.basename(fa)}: FAIL malformed rows (header has {len(ha)} columns; "
+                  f"{'no data rows' if not ra else 'first bad: %s row %d has %d' % bad[0]}; {len(bad)} bad rows)")
+            ok = False
+            continue
         cols = [j for j, h in enumerate(ha) if "Time" not in h]
         nd, maxd, first = 0, 0.0, []
         for i, (x, y) in enumerate(zip(ra, rb)):
             for j in cols:
-                if j < len(x) and j < len(y) and x[j] != y[j]:
+                if x[j] != y[j]:
                     nd += 1
                     try:
                         maxd = max(maxd, abs(float(x[j]) - float(y[j])))
@@ -63,8 +73,9 @@ def main():
         for s in first:
             print("   " + s)
         ok = ok and nd == 0
-    print(f"CMP_OUTPUTS OVERALL: {'PASS' if ok and seen == 2 else 'FAIL'}")
-    sys.exit(0 if ok and seen == 2 else 1)
+    # seen >= 1: at least one file class actually compared (a case with no surface output still compares history).
+    print(f"CMP_OUTPUTS OVERALL: {'PASS' if ok and seen >= 1 else 'FAIL'}")
+    sys.exit(0 if ok and seen >= 1 else 1)
 
 
 if __name__ == "__main__":
