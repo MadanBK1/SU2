@@ -34,6 +34,16 @@ STRICT_MPI=$ROOT/build-kokkos-strict-mpi/SU2_CFD/src/SU2_CFD
 note() { echo "$(date -Is) $*" | tee -a "$SUM"; }
 note "=== stage $stage, HEAD $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref HEAD)), JOBS=$JOBS"
 
+# meson: PATH, else SU2's bundled externals/meson, else ./meson.py (MESON=... overrides)
+if [ -z "${MESON:-}" ]; then
+  if command -v meson > /dev/null; then MESON=meson
+  elif [ -f "$ROOT/externals/meson/meson.py" ]; then MESON="python3 $ROOT/externals/meson/meson.py"
+  else MESON="python3 $ROOT/meson.py"; fi
+fi
+# one run at a time (two runs in the same build folders corrupt each other)
+exec 9> "$ROOT/.refine_manual.lock"
+flock -n 9 || { echo "another refine_manual.sh is running; exiting"; exit 3; }
+
 COMMON="-Denable-kokkos=true -Denable-autodiff=false -Denable-directdiff=false -Denable-tecio=false -Denable-cgns=false -Dbuildtype=release"
 CUDA_OPTS="-Dkokkos-backend=cuda -Dkokkos-arch=VOLTA70 -Denable-cuda=false -Dwith-mpi=disabled"
 
@@ -49,9 +59,9 @@ build() {
 setup_cuda_variant() {
   local d=$1 args=$2
   [ -f "$d/build.ninja" ] && return 0
-  CXX=$ROOT/meson_scripts/kokkos_compiler_dispatcher CC=$GCC meson setup "$d" $COMMON $CUDA_OPTS "-Dcpp_args=$args" \
+  CXX=$ROOT/meson_scripts/kokkos_compiler_dispatcher CC=$GCC $MESON setup "$d" $COMMON $CUDA_OPTS "-Dcpp_args=$args" \
     > "$OUT/setup-$d.log" 2>&1
-  note "SETUP $d rc=$? ($args)"
+  note "SETUP $d rc=$? ($args; meson = $MESON; log setup-$d.log)"
 }
 
 if [ "$stage" = build ] || [ "$stage" = all ]; then
