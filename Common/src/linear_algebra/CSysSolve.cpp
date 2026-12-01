@@ -1461,16 +1461,27 @@ unsigned long CSysSolve<ScalarType>::BCGSTAB_LinSolver(const CSysVector<ScalarTy
     KokkosLinearAlgebra::Fill(v, ScalarType(0));
     KokkosLinearAlgebra::Copy(r, r_0);
 
+    /*--- Refinement F: fused kernels (same per-entry operations and order; SU2_KOKKOS_KRYLOV_FUSE=0 = unfused).
+     *    Per iteration: 5 -> 3 reduction syncs (r.r0 of the next iteration comes with |r|^2), 9 -> 4 vector launches. ---*/
+    const bool fuse = KokkosLinearAlgebra::detail::KrylovFused();
+    bool haveRho = false;
+    ScalarType nextRho = 0;
+
     for (i = 0; i < m; i++) {
       rho_prime = rho;
-      rho = KokkosLinearAlgebra::Dot(r, r_0);
+      rho = haveRho ? nextRho : KokkosLinearAlgebra::Dot(r, r_0);
+      haveRho = false;
 
       const ScalarType beta = (rho / rho_prime) * (alpha / omega);
 
       /*--- p = beta*(p - omega*v) + r. ---*/
-      KokkosLinearAlgebra::AXPY(p, -omega, v);
-      KokkosLinearAlgebra::Scale(p, beta);
-      KokkosLinearAlgebra::AXPY(p, ScalarType(1), r);
+      if (fuse) {
+        KokkosLinearAlgebra::BiCGUpdateP(p, v, r, omega, beta);
+      } else {
+        KokkosLinearAlgebra::AXPY(p, -omega, v);
+        KokkosLinearAlgebra::Scale(p, beta);
+        KokkosLinearAlgebra::AXPY(p, ScalarType(1), r);
+      }
 
       ApplyPreconditioner(p, z);
       DeviceMatVec(z, v);
@@ -1478,21 +1489,41 @@ unsigned long CSysSolve<ScalarType>::BCGSTAB_LinSolver(const CSysVector<ScalarTy
       const ScalarType r_0_v = KokkosLinearAlgebra::Dot(r_0, v);
       alpha = rho / r_0_v;
 
-      KokkosLinearAlgebra::AXPY(x, alpha, z);
-      KokkosLinearAlgebra::AXPY(r, -alpha, v);
+      if (fuse) {
+        KokkosLinearAlgebra::AXPY2(x, alpha, z, r, -alpha, v);
+      } else {
+        KokkosLinearAlgebra::AXPY(x, alpha, z);
+        KokkosLinearAlgebra::AXPY(r, -alpha, v);
+      }
 
       ApplyPreconditioner(r, z);
       DeviceMatVec(z, A_x);
 
-      const ScalarType omega_denom = KokkosLinearAlgebra::Dot(A_x, A_x);
+      ScalarType omega_denom, A_x_r;
+      if (fuse) {
+        const auto d = KokkosLinearAlgebra::Dot2(A_x, A_x, A_x, r);
+        omega_denom = d[0];
+        A_x_r = d[1];
+      } else {
+        omega_denom = KokkosLinearAlgebra::Dot(A_x, A_x);
+        A_x_r = (omega_denom == ScalarType(0)) ? ScalarType(0) : KokkosLinearAlgebra::Dot(A_x, r);
+      }
       if (omega_denom == ScalarType(0)) break;
-      omega = KokkosLinearAlgebra::Dot(A_x, r) / omega_denom;
+      omega = A_x_r / omega_denom;
 
-      KokkosLinearAlgebra::AXPY(x, omega, z);
-      KokkosLinearAlgebra::AXPY(r, -omega, A_x);
+      ScalarType rr = 0;
+      if (fuse) {
+        const auto d = KokkosLinearAlgebra::AXPY2Dot2(x, omega, z, r, -omega, A_x, r_0);
+        rr = d[0];
+        nextRho = d[1];
+        haveRho = true;
+      } else {
+        KokkosLinearAlgebra::AXPY(x, omega, z);
+        KokkosLinearAlgebra::AXPY(r, -omega, A_x);
+      }
 
       if (config->GetComm_Level() == COMM_FULL) {
-        norm_r = KokkosLinearAlgebra::Norm(r);
+        norm_r = fuse ? (rr > ScalarType(0) ? std::sqrt(rr) : ScalarType(0)) : KokkosLinearAlgebra::Norm(r);
         if (norm_r < tol * norm0) break;
         if (monitoring && masterRank && ((i + 1) % monitorFreq == 0)) {
           SU2_OMP_MASTER

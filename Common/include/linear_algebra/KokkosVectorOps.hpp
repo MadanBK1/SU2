@@ -12,6 +12,7 @@
 #include <type_traits>
 #include <vector>
 #include <cstddef>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -305,6 +306,152 @@ inline void MultiAXPY(CSysVector<ScalarType>& y, const std::vector<ScalarType>& 
                     Kokkos::subview(table.hcoef, std::make_pair(std::size_t(0), n)));
   const detail::MultiAXPYFunctor<ScalarType> f{n, table.ptr.data(), table.coef.data(), y.GetDevicePointer()};
   Kokkos::parallel_for("SU2::KokkosVectorMultiAXPY", RangePolicy<ScalarType>(0ul, m), f);
+}
+
+/*--- Refinement F (2026-12-01): fused BiCGSTAB kernels. Each one performs, per entry, exactly the operations of
+ *    the AXPY / Scale / Dot sequence it replaces, in the same order; reductions run over the domain entries in
+ *    index order (Serial: bitwise identical). Fewer launches and fewer device->host reduction syncs.
+ *    SU2_KOKKOS_KRYLOV_FUSE=0 restores the unfused sequence in CSysSolve. ---*/
+namespace detail {
+
+inline bool KrylovFused() {
+  static const bool fused = [] {
+    const char* e = std::getenv("SU2_KOKKOS_KRYLOV_FUSE");
+    return !(e != nullptr && std::string(e) == "0");
+  }();
+  return fused;
+}
+
+/*! \brief Two dot products a1.b1 and a2.b2 over [0, nDom) in one pass. */
+template <class ScalarType>
+struct Dot2Functor {
+  using value_type = ScalarType[];
+  using size_type = std::size_t;
+  size_type value_count = 2;
+  const ScalarType *a1, *b1, *a2, *b2;
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long i, ScalarType* u) const {
+    u[0] += a1[i] * b1[i];
+    u[1] += a2[i] * b2[i];
+  }
+  KOKKOS_INLINE_FUNCTION void init(ScalarType* u) const { u[0] = 0; u[1] = 0; }
+  KOKKOS_INLINE_FUNCTION void join(ScalarType* d, const ScalarType* s) const { d[0] += s[0]; d[1] += s[1]; }
+};
+
+/*! \brief x += a*z; r += b*v (all local entries), then r.r and r.r0 over [0, nDom) with the updated r. */
+template <class ScalarType>
+struct AXPY2Dot2Functor {
+  using value_type = ScalarType[];
+  using size_type = std::size_t;
+  size_type value_count = 2;
+  ScalarType *x, *r;
+  const ScalarType *z, *v, *r0;
+  ScalarType a, b;
+  unsigned long nDom;
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long i, ScalarType* u) const {
+    x[i] += a * z[i];
+    r[i] += b * v[i];
+    if (i < nDom) {
+      const ScalarType ri = r[i];
+      u[0] += ri * ri;
+      u[1] += ri * r0[i];
+    }
+  }
+  KOKKOS_INLINE_FUNCTION void init(ScalarType* u) const { u[0] = 0; u[1] = 0; }
+  KOKKOS_INLINE_FUNCTION void join(ScalarType* d, const ScalarType* s) const { d[0] += s[0]; d[1] += s[1]; }
+};
+
+template <class ScalarType>
+inline void GlobalSum2(ScalarType* local) {
+  if (SU2_MPI::GetSize() == 1) return;
+  ScalarType global[2] = {0, 0};
+  using MPIWrapper = typename SelectMPIWrapper<ScalarType>::W;
+  MPIWrapper::Allreduce(local, global, 2, MPIDatatype<ScalarType>(), MPI_SUM, SU2_MPI::GetComm());
+  local[0] = global[0];
+  local[1] = global[1];
+}
+
+}  // namespace detail
+
+/*!
+ * \brief p = beta*(p - omega*v) + r as AXPY(p,-omega,v); Scale(p,beta); AXPY(p,1,r) in one launch.
+ */
+template <class ScalarType>
+inline void BiCGUpdateP(CSysVector<ScalarType>& p, const CSysVector<ScalarType>& v, const CSysVector<ScalarType>& r,
+                        ScalarType omega, ScalarType beta) {
+  AssertSameSize(p, v, CURRENT_FUNCTION);
+  AssertSameSize(p, r, CURRENT_FUNCTION);
+  const auto n = p.GetLocSize();
+  if (n == 0) return;
+  auto* pp = p.GetDevicePointer();
+  const auto* pv = v.GetDevicePointer();
+  const auto* pr = r.GetDevicePointer();
+  const ScalarType mo = -omega, one = ScalarType(1);
+  Kokkos::parallel_for("SU2::KokkosBiCGUpdateP", RangePolicy<ScalarType>(0ul, n), KOKKOS_LAMBDA(const unsigned long i) {
+    ScalarType t = pp[i];
+    t += mo * pv[i];
+    t *= beta;
+    t += one * pr[i];
+    pp[i] = t;
+  });
+}
+
+/*! \brief x += a*z; r += b*v in one launch (two AXPY calls). */
+template <class ScalarType>
+inline void AXPY2(CSysVector<ScalarType>& x, ScalarType a, const CSysVector<ScalarType>& z, CSysVector<ScalarType>& r,
+                  ScalarType b, const CSysVector<ScalarType>& v) {
+  AssertSameSize(x, z, CURRENT_FUNCTION);
+  AssertSameSize(r, v, CURRENT_FUNCTION);
+  const auto n = x.GetLocSize();
+  if (n == 0) return;
+  auto* px = x.GetDevicePointer();
+  auto* pr = r.GetDevicePointer();
+  const auto* pz = z.GetDevicePointer();
+  const auto* pv = v.GetDevicePointer();
+  Kokkos::parallel_for("SU2::KokkosVectorAXPY2", RangePolicy<ScalarType>(0ul, n), KOKKOS_LAMBDA(const unsigned long i) {
+    px[i] += a * pz[i];
+    pr[i] += b * pv[i];
+  });
+}
+
+/*! \brief {a1.b1, a2.b2} (global) with one reduction and one Allreduce. */
+template <class ScalarType>
+inline std::array<ScalarType, 2> Dot2(const CSysVector<ScalarType>& a1, const CSysVector<ScalarType>& b1,
+                                      const CSysVector<ScalarType>& a2, const CSysVector<ScalarType>& b2) {
+  AssertSameSize(a1, b1, CURRENT_FUNCTION);
+  AssertSameSize(a2, b2, CURRENT_FUNCTION);
+  std::array<ScalarType, 2> out = {ScalarType(0), ScalarType(0)};
+  const auto n = a1.GetNElmDomain();
+  if (n > 0) {
+    detail::Dot2Functor<ScalarType> f;
+    f.a1 = a1.GetDevicePointer(); f.b1 = b1.GetDevicePointer();
+    f.a2 = a2.GetDevicePointer(); f.b2 = b2.GetDevicePointer();
+    Kokkos::parallel_reduce("SU2::KokkosVectorDot2", RangePolicy<ScalarType>(0ul, n), f,
+                            Kokkos::View<ScalarType*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>(out.data(), 2));
+  }
+  detail::GlobalSum2(out.data());
+  return out;
+}
+
+/*! \brief x += a*z; r += b*v; returns {r.r, r.r0} (global) of the updated r: two AXPY + Norm^2 + Dot fused. */
+template <class ScalarType>
+inline std::array<ScalarType, 2> AXPY2Dot2(CSysVector<ScalarType>& x, ScalarType a, const CSysVector<ScalarType>& z,
+                                           CSysVector<ScalarType>& r, ScalarType b, const CSysVector<ScalarType>& v,
+                                           const CSysVector<ScalarType>& r0) {
+  AssertSameSize(x, z, CURRENT_FUNCTION);
+  AssertSameSize(r, v, CURRENT_FUNCTION);
+  AssertSameSize(r, r0, CURRENT_FUNCTION);
+  std::array<ScalarType, 2> out = {ScalarType(0), ScalarType(0)};
+  const auto n = x.GetLocSize();
+  if (n > 0) {
+    detail::AXPY2Dot2Functor<ScalarType> f;
+    f.x = x.GetDevicePointer(); f.r = r.GetDevicePointer();
+    f.z = z.GetDevicePointer(); f.v = v.GetDevicePointer(); f.r0 = r0.GetDevicePointer();
+    f.a = a; f.b = b; f.nDom = r.GetNElmDomain();
+    Kokkos::parallel_reduce("SU2::KokkosVectorAXPY2Dot2", RangePolicy<ScalarType>(0ul, n), f,
+                            Kokkos::View<ScalarType*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>(out.data(), 2));
+  }
+  detail::GlobalSum2(out.data());
+  return out;
 }
 
 /*--- Synchronization helpers. These are deliberately explicit so solver code can
