@@ -1,0 +1,11 @@
+viscper_ausm NO exit=0 wall=1.19s
+viscper_ausm YES exit=0 wall=0.96s
+  residual columns ignored as round-off (> 10 orders below max): ['rms[Rho_2]', 'rms[Rho_3]', 'rms[Rho_4]']
+  residual row NO : [  0.165734  -0.357965  -9.752028 -13.726574  -7.389419   3.512293
+   2.955971   6.550521   4.659812]
+  residual row YES: [  0.165734  -0.357965  -9.752028 -13.726574  -7.389419   3.512293
+   2.955971   6.550521   4.659812]
+  max |dres| = 0.00e+00 (tol 0.001)
+  max field |diff|/phys scale = 1.71e-15 (tol 1e-06)
+  viscper_ausm: PASS
+OVERALL: PASS

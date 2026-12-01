@@ -1,0 +1,3 @@
+invper_lim ITER 11: field |YES-NO| = 2.551e-13, CPU strict-vs-prod |NO-NO| = 7.163e-14 (ratio 3.56, K 10); history 0.00e+00 vs 0.00e+00: PASS
+invper_lim ITER 100: field |YES-NO| = 2.267e-02, CPU strict-vs-prod |NO-NO| = 1.509e-02 (ratio 1.50, K 10); history 8.83e-02 vs 1.58e-02: PASS
+NOISEFLOOR OVERALL: PASS

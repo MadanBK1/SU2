@@ -1,0 +1,13 @@
+super_cat NO exit=0 wall=11.64s
+super_cat YES exit=0 wall=2.91s
+  residual columns ignored as round-off (> 10 orders below max): ['rms[Rho_2]', 'rms[Rho_3]', 'rms[Rho_4]']
+  residual row NO : [-5.3092570e+00 -5.8340480e+00 -2.1093685e+01 -2.1157458e+01
+ -2.1180659e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  residual row YES: [-5.3092570e+00 -5.8340480e+00 -2.1093685e+01 -2.1157458e+01
+ -2.1180659e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  max |dres| = 0.00e+00 (tol 0.001)
+  max field |diff|/phys scale = 1.38e-15 (tol 1e-06)
+  super_cat: PASS
+OVERALL: PASS

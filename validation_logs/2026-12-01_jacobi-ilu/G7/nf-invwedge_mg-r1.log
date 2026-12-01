@@ -1,0 +1,3 @@
+invwedge_mg ITER 11: field |YES-NO| = 1.000e+00, CPU strict-vs-prod |NO-NO| = 1.000e+00 (ratio 1.00, K 10); history 1.34e+01 vs 6.06e+00: PASS
+invwedge_mg ITER 100: field |YES-NO| = 1.158e+01, CPU strict-vs-prod |NO-NO| = 9.999e-01 (ratio 11.58, K 10); history 5.90e+00 vs 6.06e+00: FAIL
+NOISEFLOOR OVERALL: FAIL

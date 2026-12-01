@@ -44,9 +44,9 @@ Run-to-run noise ~20-30% (screening 0.520 vs scan 0.684 for the same config).
 | 4 | adapt on the true residual | deferred: FGMRES (flexible) estimate equals the true residual; documented by LINSOL_TRUE in the verification |
 | 5 | retry / nonlinear step rejection | deferred: SU2 CFL adaptation already reacts to failed linear solves |
 | 6 | compare by PointID, coordinate check, pass/fail tolerances | DONE (compare_jacobi.py rewritten; adds forces CD/CL, heat flux, shock position, mass imbalance vs reference) |
-| 7 | strict CPU + exact GPU gates | RUNNING (pipeline) |
+| 7 | strict CPU + exact GPU gates | DONE: CPU strict 19/19 PASS; GPU G7 see below |
 | 8 | converged hypersonic validation (wall p, heat flux, mass, forces, shock) | DONE: PASS (see below, VERIFY_JACOBI.txt) |
-| 9 | >= 5 benchmark repeats, median + variability | RUNNING (bench5.sh, interleaved rounds) |
+| 9 | >= 5 benchmark repeats, median + variability | DONE (bench5/BENCH5.txt) |
 | 10 | 32-bit indices in Jacobi kernels | deferred (possible extra speed, not needed for correctness) |
 Later (after review): adaptive linear tolerances; selective Jacobian/ILU factorisation reuse.
 
@@ -95,3 +95,31 @@ skipped there, wall quantities via integrated CD/CL/HF; non-converged reference 
 last 2000 iterations and field snapshots reported as information only. "massflow balance" is the Inlet/Exit
 average-massflow consistency check vs the reference (the markers are not a closed pair, so it is not absolute conservation).
 Data: verify/<case>/<variant>/ (cfg, histories every 20th iteration); full outputs on Rocky in kk/refine_large/verify_jacobi.
+
+## Benchmark, 5 interleaved repeats (bench5/BENCH5.txt, 2026-12-01 12:09), s/iter median
+```
+mesh   variant      n   median      min      max     CV%   vs gpu_exact    vs cpu_np10
+0.15M  cpu_np10     5   0.6647   0.6604   0.7016     2.3          1.31x          1.00x
+0.15M  gpu_exact    5   0.8717   0.8695   0.8722     0.1          1.00x          0.76x
+0.15M  gpu_jac1     5   0.1729   0.1729   0.2016     6.4          5.04x          3.84x
+0.15M  gpu_jac2     5   0.1813   0.1811   0.2115     6.5          4.81x          3.67x
+0.15M  gpu_jac3     5   0.1896   0.1895   0.2458    11.2          4.60x          3.51x
+0.5M   cpu_np10     5   2.2125   2.2024   2.2159     0.2          0.80x          1.00x
+0.5M   gpu_exact    5   1.7597   1.7593   1.7608     0.0          1.00x          1.26x
+0.5M   gpu_jac1     5   0.4796   0.4784   0.5875     8.7          3.67x          4.61x
+0.5M   gpu_jac2     5   0.6107   0.6092   0.6676     3.7          2.88x          3.62x
+0.5M   gpu_jac3     5   0.7017   0.6897   0.7146     1.3          2.51x          3.15x
+```
+Best: jac1 = 4.61x vs CPU 10 ranks at 0.5M, 5.04x vs exact GPU at 0.15M. Higher CV% of jac variants = first-round warm-up outlier (max), min~median.
+
+## Gates (pipeline finished 2026-12-01 14:02)
+- CPU strict (SUMMARY.txt): 19/19 gate lines PASS, 0 FAIL (bitwise G1 default list + specialize/fuse/updmap/spmv/hybrid
+  variants, precond-verify, ILU fill 1, FGMRES, np2 + overlap).
+- GPU G7 (G7/G7_SUMMARY.txt, default exact path = hybrid ILU; GPU is not bitwise, the noise-floor (NF) column is the
+  accuracy gate): NF PASS for 15 cases; NF FAIL for invwedge_mg (ITER 100 ratio 11.58 > 10), invwedge_dyn (ratio 40.7 on
+  a 2.9e-8 field difference), invwedge_lax (fields ratio 1.00/0.82 but history column diff); axi_visccone/partial_cat/
+  thermalbath have no NF step (strict 1e-6 comparison GPU vs CPU fails for axi_visccone, expected non-bitwise).
+- NOT caused by the Jacobi patch: without SU2_KOKKOS_ILU_APPLY=jacobi, ILUJacobiSweeps() returns 0 (Jacobi branch never
+  taken) and KokkosILUJacobiFeedback returns immediately; every G7 GPU log shows "ILU device apply: hybrid". The three NF
+  failures are behaviour of the base branch (incl. origin R3 dccf6e61fe). NOT yet checked: the same 3 cases on an origin
+  build without the Jacobi commits -> recommended before merge (CASES="invwedge_mg invwedge_dyn invwedge_lax" g7_all.sh).

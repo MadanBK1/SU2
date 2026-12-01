@@ -1,0 +1,12 @@
+2026-12-01T08:54:30-05:00 pipeline start, HEAD 7f892aaea7 (wip/jacobi-ilu), dirty: 3
+2026-12-01T08:54:30-05:00 === build start
+2026-12-01T09:04:45-05:00 === build done rc=0
+2026-12-01T09:04:45-05:00 === verify start
+2026-12-01T11:27:37-05:00 === verify done rc=1
+2026-12-01T11:27:37-05:00 === bench5 start
+2026-12-01T12:09:35-05:00 === bench5 done rc=0
+2026-12-01T12:09:35-05:00 === gates_cpu start
+2026-12-01T13:09:57-05:00 === gates_cpu done rc=0
+2026-12-01T13:09:57-05:00 === gates_gpu start
+2026-12-01T14:02:17-05:00 === gates_gpu done rc=0
+2026-12-01T14:02:17-05:00 === pipeline finished

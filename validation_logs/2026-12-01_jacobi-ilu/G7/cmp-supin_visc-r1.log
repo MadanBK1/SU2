@@ -1,0 +1,13 @@
+supin_visc NO exit=0 wall=11.56s
+supin_visc YES exit=0 wall=2.93s
+  residual columns ignored as round-off (> 10 orders below max): ['rms[Rho_2]', 'rms[Rho_3]', 'rms[Rho_4]']
+  residual row NO : [-5.3092540e+00 -5.8340450e+00 -2.1093686e+01 -2.1157458e+01
+ -2.1180659e+01  1.0569170e+00 -3.2523470e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  residual row YES: [-5.3092540e+00 -5.8340450e+00 -2.1093686e+01 -2.1157458e+01
+ -2.1180659e+01  1.0569170e+00 -3.2523470e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  max |dres| = 0.00e+00 (tol 0.001)
+  max field |diff|/phys scale = 1.87e-15 (tol 1e-06)
+  supin_visc: PASS
+OVERALL: PASS

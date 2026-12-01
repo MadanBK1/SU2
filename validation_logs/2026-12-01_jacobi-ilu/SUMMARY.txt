@@ -7,3 +7,32 @@
 2026-12-01T07:51:44-05:00 BUILD build-kokkos-cuda-lb rc=0 wall=152s  (log build-build-kokkos-cuda-lb.log)
 2026-12-01T07:54:14-05:00 BUILD build-kokkos-cuda-noexact rc=0 wall=150s  (log build-build-kokkos-cuda-noexact.log)
 2026-12-01T07:54:14-05:00 === done stage build -> /home/mpr7366/software/AgenticTest/SU2/validation_logs/2026-12-01_jacobi-ilu
+2026-12-01T08:54:30-05:00 === stage build, HEAD 7f892aaea7 (wip/jacobi-ilu), JOBS=20
+2026-12-01T08:55:23-05:00 BUILD build-kokkos-strict rc=0 wall=53s  (log build-build-kokkos-strict.log)
+2026-12-01T08:56:17-05:00 BUILD build-kokkos-serial rc=0 wall=54s  (log build-build-kokkos-serial.log)
+2026-12-01T08:57:10-05:00 BUILD build-kokkos-strict-mpi rc=0 wall=53s  (log build-build-kokkos-strict-mpi.log)
+2026-12-01T08:57:10-05:00 BUILD build-kokkos-cuda rc=0 wall=0s  (log build-build-kokkos-cuda.log)
+2026-12-01T08:59:38-05:00 BUILD build-kokkos-cuda-generic rc=0 wall=148s  (log build-build-kokkos-cuda-generic.log)
+2026-12-01T09:02:11-05:00 BUILD build-kokkos-cuda-lb rc=0 wall=153s  (log build-build-kokkos-cuda-lb.log)
+2026-12-01T09:04:45-05:00 BUILD build-kokkos-cuda-noexact rc=0 wall=154s  (log build-build-kokkos-cuda-noexact.log)
+2026-12-01T09:04:45-05:00 === done stage build -> /home/mpr7366/software/AgenticTest/SU2/validation_logs/2026-12-01_jacobi-ilu
+2026-12-01T12:09:35-05:00 === stage gate, HEAD 8710bb4813 (wip/jacobi-ilu), JOBS=20
+2026-12-01T12:18:30-05:00 GATE g1-default-19 rc=0 20 PASS / 0 FAIL  [RUN_TAG=]
+2026-12-01T12:27:32-05:00 GATE g1-specialize-off rc=0 20 PASS / 0 FAIL  [RUN_TAG=_spec0 SU2_KOKKOS_NEMO_SPECIALIZE=0]
+2026-12-01T12:29:20-05:00 GATE g1-krylovfuse-off rc=0 6 PASS / 0 FAIL  [RUN_TAG=_fuse0 SU2_KOKKOS_KRYLOV_FUSE=0 SU2_KOKKOS_MULTIDOT=loop]
+2026-12-01T12:31:10-05:00 GATE g1-iluupdmap-off rc=0 6 PASS / 0 FAIL  [RUN_TAG=_upd0 SU2_KOKKOS_ILU_UPDMAP=0]
+2026-12-01T12:38:13-05:00 GATE g1-spmv-row rc=0 20 PASS / 0 FAIL  [RUN_TAG=_spmv SU2_KOKKOS_SPMV=row]
+2026-12-01T12:46:55-05:00 GATE g1-ilu-hybrid rc=0 20 PASS / 0 FAIL  [RUN_TAG=_iluh SU2_KOKKOS_ILU_APPLY=hybrid]
+2026-12-01T12:48:39-05:00 GATE g1-ilu-hybrid-allwide rc=0 6 PASS / 0 FAIL  [RUN_TAG=_iluw1 SU2_KOKKOS_ILU_APPLY=hybrid SU2_KOKKOS_ILU_WIDE=1]
+2026-12-01T12:50:24-05:00 GATE g1-ilu-hybrid-allnarrow rc=0 6 PASS / 0 FAIL  [RUN_TAG=_iluwN SU2_KOKKOS_ILU_APPLY=hybrid SU2_KOKKOS_ILU_WIDE=100000000]
+2026-12-01T12:51:49-05:00 GATE g1-row-hybrid-idx64 rc=0 6 PASS / 0 FAIL  [RUN_TAG=_idx64 SU2_KOKKOS_SPMV=row SU2_KOKKOS_ILU_APPLY=hybrid SU2_KOKKOS_INDEX32=0]
+2026-12-01T12:53:31-05:00 GATE g1-ilu-build-row rc=0 6 PASS / 0 FAIL  [RUN_TAG=_ilurow SU2_KOKKOS_ILU_BUILD=row]
+2026-12-01T12:54:41-05:00 GATE g1-precond-verify rc=0 3 PASS / 0 FAIL  [RUN_TAG=_pv SU2_KOKKOS_PRECOND_VERIFY=1]
+2026-12-01T12:56:19-05:00 GATE g1-ilu-fill1 rc=0 3 PASS / 0 FAIL  [RUN_TAG=_ilun1 EXTRA_CFG=LINEAR_SOLVER_ILU_FILL_IN= 1 SU2_KOKKOS_ILU_APPLY=hybrid]
+2026-12-01T12:57:24-05:00 GATE g1-fgmres rc=0 4 PASS / 0 FAIL  [RUN_TAG=_gmres EXTRA_CFG=LINEAR_SOLVER= FGMRES]
+2026-12-01T12:58:28-05:00 GATE g1-fgmres-loop rc=0 3 PASS / 0 FAIL  [RUN_TAG=_gmresl EXTRA_CFG=LINEAR_SOLVER= FGMRES SU2_KOKKOS_MULTIDOT=loop]
+2026-12-01T13:07:11-05:00 GATE g1-ilu-hybrid-auto rc=0 20 PASS / 0 FAIL  [RUN_TAG=_iluauto SU2_KOKKOS_ILU_APPLY=hybrid SU2_KOKKOS_ILU_WIDE=auto]
+2026-12-01T13:08:34-05:00 GATE g1-np2 rc=0 4 PASS / 0 FAIL
+2026-12-01T13:09:41-05:00 GATE g1-np2-overlap rc=0 4 PASS / 0 FAIL
+2026-12-01T13:09:57-05:00 GATE g1-np2-overlap-gmres rc=0 2 PASS / 0 FAIL
+2026-12-01T13:09:57-05:00 === done stage gate -> /home/mpr7366/software/AgenticTest/SU2/validation_logs/2026-12-01_jacobi-ilu

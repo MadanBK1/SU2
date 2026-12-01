@@ -1,0 +1,2 @@
+invwedge_roe ITER 11: field |YES-NO| = 5.148e-01, CPU strict-vs-prod |NO-NO| = 8.776e-01 (ratio 0.59, K 10); history 7.82e-02 vs 1.42e+00: PASS
+NOISEFLOOR OVERALL: PASS

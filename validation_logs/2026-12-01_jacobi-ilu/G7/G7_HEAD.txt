@@ -1,0 +1,4 @@
+== G7 all, code 8710bb4813, 2026-12-01T13:09:57-05:00
+CUDA_BIN=/home/mpr7366/software/AgenticTest/SU2/build-kokkos-cuda/SU2_CFD/src/SU2_CFD (2026-12-01 08:51:35)
+STRICT=/home/mpr7366/software/AgenticTest/SU2/build-kokkos-strict/SU2_CFD/src/SU2_CFD
+Tesla V100S-PCIE-32GB, 580.196.07

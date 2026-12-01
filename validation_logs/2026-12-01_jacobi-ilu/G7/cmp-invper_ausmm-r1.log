@@ -1,0 +1,11 @@
+invper_ausmm NO exit=0 wall=0.93s
+invper_ausmm YES exit=0 wall=0.78s
+  residual columns ignored as round-off (> 10 orders below max): ['rms[Rho_2]', 'rms[Rho_3]', 'rms[Rho_4]']
+  residual row NO : [ -0.599727  -1.12449  -32.       -32.       -22.951849   2.734856
+   2.22313    5.746398   1.324645]
+  residual row YES: [ -0.599727  -1.12449  -32.       -32.       -22.951849   2.734856
+   2.22313    5.746398   1.324645]
+  max |dres| = 0.00e+00 (tol 0.001)
+  max field |diff|/phys scale = 2.39e-15 (tol 1e-06)
+  invper_ausmm: PASS
+OVERALL: PASS

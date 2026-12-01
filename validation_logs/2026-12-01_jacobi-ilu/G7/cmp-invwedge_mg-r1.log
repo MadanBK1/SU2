@@ -1,0 +1,10 @@
+invwedge_mg NO exit=0 wall=39.88s
+invwedge_mg YES exit=0 wall=14.69s
+  residual row NO : [-0.412013 -0.733852 -0.387153 -0.661031 -0.566709  2.977169  3.281856
+  6.720612  6.691702]
+  residual row YES: [-0.4938   -0.358144 -0.585453 -0.77648  -0.349758  2.760249  2.896236
+  6.243326  6.703496]
+  max |dres| = 4.77e-01 (tol 0.001)
+  max field |diff|/phys scale = 1.00e+00 (tol 1e-06)
+  invwedge_mg: FAIL
+OVERALL: FAIL

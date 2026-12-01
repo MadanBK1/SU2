@@ -1,0 +1,13 @@
+axi_visccone NO exit=0 wall=12.27s
+axi_visccone YES exit=0 wall=2.95s
+  residual columns ignored as round-off (> 10 orders below max): ['rms[Rho_2]', 'rms[Rho_3]', 'rms[Rho_4]']
+  residual row NO : [-5.2985500e+00 -5.8230310e+00 -2.0330692e+01 -2.0368713e+01
+ -2.0310533e+01  1.0674660e+00 -3.2510010e+00 -1.5489000e-02
+  9.5136000e-02  2.4939000e+04]
+  residual row YES: [-5.2985350e+00 -5.8230200e+00 -2.0330692e+01 -2.0368713e+01
+ -2.0310533e+01  1.0674830e+00 -3.2509890e+00 -1.5487000e-02
+  9.5136000e-02  2.4939000e+04]
+  max |dres| = 1.70e-05 (tol 0.001)
+  max field |diff|/phys scale = 9.55e-03 (tol 1e-06)
+  axi_visccone: FAIL
+OVERALL: FAIL

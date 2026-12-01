@@ -1,0 +1,11 @@
+invwedge_roe NO exit=0 wall=12.18s
+invwedge_roe YES exit=0 wall=4.01s
+  residual columns ignored as round-off (> 10 orders below max): ['rms[Rho_2]', 'rms[Rho_3]', 'rms[Rho_4]']
+  residual row NO : [ -1.007865  -1.532627 -17.791228 -18.120032 -18.064336   2.309549
+   1.914883   5.35153    0.960044]
+  residual row YES: [ -1.011169  -1.535931 -17.587756 -17.917345 -17.861032   2.306476
+   1.905974   5.347843   0.95272 ]
+  max |dres| = 8.91e-03 (tol 0.001)
+  max field |diff|/phys scale = 4.73e-01 (tol 1e-06)
+  invwedge_roe: FAIL
+OVERALL: FAIL
