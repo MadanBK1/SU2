@@ -57,9 +57,16 @@ constexpr int MAXNPRIMVAR = MAXNS + MAXNDIM + 10; /*!< NS layout (Euler uses +8)
  *    MAXP) as block-scope constants, so every local array of that function is sized for NSC species and ND dimensions
  *    instead of 8 species and 3 dimensions. Only array capacities change: every loop still runs to the runtime
  *    nSpecies / nVar / nPrimVar, so the arithmetic (and its order) is identical for every NSC -> bitwise neutral.
- *    Instantiated capacities: 2 (N2, Ar, ...), 5 (AIR-5) and MAXNS (generic). Build with
+ *    Instantiated capacities: 2 (N2), 5 (AIR-5) and MAXNS (generic, any count). Build with
  *    -DSU2_KOKKOS_NEMO_GENERIC_ONLY to compile only the generic kernels (nvcc compile time); run with
  *    SU2_KOKKOS_NEMO_SPECIALIZE=0 to select the generic kernels at runtime (A/B). ---*/
+/*! \brief -DSU2_KOKKOS_NEMO_NO_EXACT_COUNTS: specialized kernels keep runtime nSpecies / nVar (capacity-only arrays,
+ *         as in round R2) — for nvcc register / timing comparisons. */
+#ifdef SU2_KOKKOS_NEMO_NO_EXACT_COUNTS
+#define SU2_NEMO_KOKKOS_EXACT_COUNTS false
+#else
+#define SU2_NEMO_KOKKOS_EXACT_COUNTS true
+#endif
 #define SU2_NEMO_KOKKOS_CAPACITY(ND_, NSC_)                                 \
   [[maybe_unused]] constexpr int MAXNS = (NSC_);                           \
   [[maybe_unused]] constexpr int MAXNVAR = (NSC_) + (ND_) + 2;             \
@@ -68,9 +75,17 @@ constexpr int MAXNPRIMVAR = MAXNS + MAXNDIM + 10; /*!< NS layout (Euler uses +8)
   [[maybe_unused]] constexpr int MAXNP = MAXNPRIMVAR;                      \
   [[maybe_unused]] constexpr int MAXV = MAXNVAR;                           \
   [[maybe_unused]] constexpr int MAXP = MAXNPRIMVAR;                       \
+  [[maybe_unused]] constexpr bool NEMO_EXACT_NS_ = SU2_NEMO_KOKKOS_EXACT_COUNTS && (NSC_) != su2kokkos::nemo::MAXNS_GENERIC; \
   static_assert((NSC_) >= 1 && (NSC_) <= su2kokkos::nemo::MAXNS_GENERIC, "species capacity out of range")
 
 constexpr int MAXNS_GENERIC = MAXNS; /*!< capacity of the generic kernels */
+
+/*--- R3: exact species counts. A specialized kernel (NSC = 2 or 5) runs only when nSpecies == NSC, so inside it the
+ *    species count and nVar = nSpecies + ND + 2 are compile-time constants: SU2_NEMO_EXACT_NS / _NV substitute them
+ *    for the runtime values (same values -> same loops, same arithmetic order). Generic kernels keep the runtime
+ *    values. Use only inside a function that starts with SU2_NEMO_KOKKOS_CAPACITY. ---*/
+#define SU2_NEMO_EXACT_NS(rt_) (NEMO_EXACT_NS_ ? MAXNS : (rt_))
+#define SU2_NEMO_EXACT_NV(rt_) (NEMO_EXACT_NS_ ? MAXNVAR : (rt_))
 
 /*! \brief Compile-time capacity used for a run with nSpecies species (host). */
 inline int SpeciesCapacity(int nSpecies) {
@@ -83,8 +98,9 @@ inline int SpeciesCapacity(int nSpecies) {
     return !(e != nullptr && e[0] == '0');
   }();
   if (!specialize) return MAXNS;
-  if (nSpecies <= 2) return 2;
-  if (nSpecies <= 5) return 5;
+  /*--- exact counts (R3): the specialized kernels use nSpecies / nVar as compile-time constants ---*/
+  if (nSpecies == 2) return 2;
+  if (nSpecies == 5) return 5;
   return MAXNS;
 #endif
 }

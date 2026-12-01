@@ -185,6 +185,13 @@ class CSysMatrix {
   mutable const std::uint32_t* d_col_ind_ilu32 = nullptr;
   mutable const std::uint32_t* d_ilu_level_rows32 = nullptr;
   mutable bool index32_checked = false, index32_ilu_checked = false;
+  /*! \brief R3 SpMV overlap: unique domain rows that are sent to other ranks (computed first, then the halo exchange
+   *         starts) and the remaining domain rows (computed while MPI progresses). Built once per geometry. */
+  mutable const unsigned long* d_spmv_bnd_rows = nullptr;
+  mutable const unsigned long* d_spmv_int_rows = nullptr;
+  mutable unsigned long spmv_n_bnd = 0, spmv_n_int = 0;
+  mutable const void* spmv_split_geometry = nullptr;
+  void EnsureKokkosSpMVRowSplit(const CGeometry* geometry) const;
   /*! \brief Build the 32-bit index copies once (no-op if they do not fit or are disabled). */
   void EnsureKokkosIndex32(bool ilu) const;
 #endif

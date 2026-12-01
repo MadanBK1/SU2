@@ -54,7 +54,7 @@ struct LaxArgs {
 template <int ND, bool ATOMIC, int NSC>
 KOKKOS_INLINE_FUNCTION void LaxEdge(const LaxArgs& a, const unsigned long iEdge) {
   SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
-  const int nVar = a.nVar;
+  const int nVar = SU2_NEMO_EXACT_NV(a.nVar);
   const auto iPoint = a.edge_nodes(iEdge, 0), jPoint = a.edge_nodes(iEdge, 1);
   const double* Normal = &a.edge_normal(iEdge, 0);
   const double zero[MAXNV] = {0.0};
@@ -67,7 +67,7 @@ KOKKOS_INLINE_FUNCTION void LaxEdge(const LaxArgs& a, const unsigned long iEdge)
 
   double Flux[MAXNV];
   double Jacobian_i[MAXNV * MAXNV], Jacobian_j[MAXNV * MAXNV];
-  LAXResidual<ND, NSC>(a.gas, a.ns, nVar, a.nPrimVar, a.implicit, a.kappa0, Normal, &a.U(iPoint, 0), &a.U(jPoint, 0),
+  LAXResidual<ND, NSC>(a.gas, SU2_NEMO_EXACT_NS(a.ns), nVar, a.nPrimVar, a.implicit, a.kappa0, Normal, &a.U(iPoint, 0), &a.U(jPoint, 0),
                   &a.V(iPoint, 0), &a.V(jPoint, 0), dPdU_i, dPdU_j, a.Lambda(iPoint), a.Lambda(jPoint),
                   a.nneighbor(iPoint), a.nneighbor(jPoint), Flux, Jacobian_i, Jacobian_j);
 

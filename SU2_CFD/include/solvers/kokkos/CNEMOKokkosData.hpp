@@ -46,6 +46,7 @@
 #include <vector>
 
 #include "../../fluid/kokkos/NEMOGasKokkos.hpp"
+#include "../../../../Common/include/parallelization/mpi_structure.hpp"
 
 class CGeometry;
 class CConfig;
@@ -753,6 +754,13 @@ class CNEMOKokkosData {
    *        Receive rows are copies of the owner's values -> bitwise the same as the host comms.
    */
   void HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpuAware);
+  /*! \brief R3: HaloExchange split in two (HaloExchange = Begin + End, same operations and order). Begin: post the
+   *         receives, pack the send rows (must be final), stage them (host-staged) and post the sends. End: wait,
+   *         unpack into the halo rows, complete the sends. Work that neither writes the send rows nor reads the halo
+   *         rows of q may run in between (overlap). One exchange in flight at a time; End is a no-op if none. */
+  void HaloExchangeBegin(CGeometry* geometry, HaloQuantity q, bool gpuAware);
+  void HaloExchangeEnd();
+  bool HaloExchangePending() const { return haloPending_.active; }
   /*! \brief Legacy / A/B path (SU2_KOKKOS_NEMO_HALO=host): download the send rows into the host container, host
    *         comms by the caller, upload the receive rows. */
   void DownloadHaloRows(HaloQuantity q, const unsigned long* rows, unsigned long n);
@@ -962,6 +970,17 @@ class CNEMOKokkosData {
   PinnedMirror<View2D<double>> h_bndStage_, h_viscWallStage_;
   PinnedMirror<View1D<double>> h_bndPStage_;
   void HaloPlan(CGeometry* geometry);
+  struct HaloPendingState {
+    bool active = false;
+    CGeometry* geometry = nullptr;
+    HaloQuantity q{};
+    size_t rowLen = 0;
+    Group g = G_SOLUTION;
+    double* dev = nullptr;
+    bool gpuAware = false;
+    std::vector<SU2_MPI::Request> reqR, reqS;
+    double t0 = 0.0;
+  } haloPending_;
   double* HaloDevicePtr(HaloQuantity q, size_t& rowLen, Group& g);
   double* HaloHostPtr(HaloQuantity q);
   void DownloadGroup(Group g);

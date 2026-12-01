@@ -145,7 +145,7 @@ KOKKOS_INLINE_FUNCTION void AUSMResidual(const UpwArgs& a, const double* Normal,
                                          double Sensor_j, double* Flux, double* Jacobian_i, double* Jacobian_j) {
   SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const NEMOGasTables& g = a.gas;
-  const int nSpecies = a.ns, nDim = ND, nVar = a.nVar, nEl = a.nElNum;
+  const int nSpecies = SU2_NEMO_EXACT_NS(a.ns), nDim = ND, nVar = SU2_NEMO_EXACT_NV(a.nVar), nEl = a.nElNum;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHOS_INDEX = idx.RHOS(), VEL_INDEX = idx.VEL(), P_INDEX = idx.P(), RHO_INDEX = idx.RHO(),
             H_INDEX = idx.H(), A_INDEX = idx.A(), RHOCVTR_INDEX = idx.RHOCVTR();

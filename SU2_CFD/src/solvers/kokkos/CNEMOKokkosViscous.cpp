@@ -48,7 +48,7 @@ template <int ND, bool ATOMIC, int NSC>
 KOKKOS_INLINE_FUNCTION void ViscousEdge(const EdgeArgs& a, const unsigned long iEdge) {
   SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   using namespace nemo_visc;
-  const int nVar = a.c.nVar;
+  const int nVar = SU2_NEMO_EXACT_NV(a.c.nVar);
   const bool implicit = a.c.implicit;
   const auto iPoint = a.edge_nodes(iEdge, 0), jPoint = a.edge_nodes(iEdge, 1);
   const double zero[MAXV] = {0.0};

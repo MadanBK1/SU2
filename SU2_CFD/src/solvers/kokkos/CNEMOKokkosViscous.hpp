@@ -68,7 +68,7 @@ KOKKOS_INLINE_FUNCTION void ViscousProjFlux(const ViscConst& c, const double* va
                                             double val_therm_conductivity, double val_therm_conductivity_ve,
                                             double* Proj_Flux_Tensor) {
   SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
-  const int nSpecies = c.ns, nVar = c.nVar, nDim = ND, nHeavy = c.nHeavy;
+  const int nSpecies = SU2_NEMO_EXACT_NS(c.ns), nVar = SU2_NEMO_EXACT_NV(c.nVar), nDim = ND, nHeavy = c.nHeavy;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHOS_INDEX = 0, T_INDEX = idx.T(), TVE_INDEX = idx.TVE(), VEL_INDEX = idx.VEL(), RHO_INDEX = idx.RHO();
 
@@ -152,7 +152,7 @@ KOKKOS_INLINE_FUNCTION void ViscousProjJacs(const ViscConst& c, const double* V_
                                             double val_dist_ij, const double* val_normal, double val_dS,
                                             const double* val_Fv, double* Jac_i, double* Jac_j) {
   SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
-  const int nSpecies = c.ns, nVar = c.nVar, nDim = ND;
+  const int nSpecies = SU2_NEMO_EXACT_NS(c.ns), nVar = SU2_NEMO_EXACT_NV(c.nVar), nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHOS_INDEX = 0, T_INDEX = idx.T(), TVE_INDEX = idx.TVE(), VEL_INDEX = idx.VEL(), RHO_INDEX = idx.RHO();
 
@@ -375,7 +375,7 @@ KOKKOS_INLINE_FUNCTION void AvgGradResidual(const ViscConst& c, bool corrected, 
                                             const double* Coord_j, const double* Normal, const ViscPoint& pi,
                                             const ViscPoint& pj, double* Flux, double* Jac_i, double* Jac_j) {
   SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
-  const int nSpecies = c.ns, nVar = c.nVar, nDim = ND, nPrimVar = c.nPrimVar, nPrimVarGrad = c.nPrimVarGrad;
+  const int nSpecies = SU2_NEMO_EXACT_NS(c.ns), nVar = SU2_NEMO_EXACT_NV(c.nVar), nDim = ND, nPrimVar = c.nPrimVar, nPrimVarGrad = c.nPrimVarGrad;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHO_INDEX = idx.RHO();
   const double* V_i = pi.V;

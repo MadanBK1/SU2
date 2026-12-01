@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <sstream>
 #include <Kokkos_Core.hpp>
 #include <vector>
 
@@ -21,6 +22,17 @@
 #include "../../include/linear_algebra/CSysMatrix.hpp"
 #include "../../include/geometry/CGeometry.hpp"
 #include "../../include/toolboxes/allocation_toolbox.hpp"
+
+/*! \brief Device copy of a host vector that is never empty on the device (one value-initialised element when the
+ *         host vector is empty), so the copy never reads past an empty vector's data(). */
+template <class T>
+const T* DeviceCopyNonEmpty(const std::vector<T>& v) {
+  if (v.empty()) {
+    const T zero{};
+    return GPUMemoryAllocation::gpu_alloc_cpy<const T>(&zero, sizeof(T));
+  }
+  return GPUMemoryAllocation::gpu_alloc_cpy<const T>(v.data(), v.size() * sizeof(T));
+}
 
 namespace {
 template <class T>
@@ -125,8 +137,10 @@ struct BlockRowSpMVFixed {
   const Idx* cols;
   const T* x;
   T* y;
+  const unsigned long* list = nullptr; /*!< R3 overlap: thread t computes row list[t] (nullptr: row t) */
 
-  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long row) const {
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long t) const {
+    const unsigned long row = list ? list[t] : t;
     T sum[NV];
 #pragma unroll
     for (int i = 0; i < NV; ++i) sum[i] = 0;
@@ -155,9 +169,11 @@ struct BlockRowSpMVGeneric {
   const T* x;
   T* y;
   unsigned long nv, ne;
+  const unsigned long* list = nullptr; /*!< R3 overlap: block row list[t / nv] (nullptr: t / nv) */
 
-  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long flat) const {
-    const unsigned long row = flat / nv, br = flat % nv;
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long t) const {
+    const unsigned long row = list ? list[t / nv] : t / nv, br = t % nv;
+    const unsigned long flat = row * nv + br;
     T sum = 0;
     for (auto b = rows[row]; b < rows[row + 1]; ++b) {
       const T* a = values + b * nv * ne + br * ne;
@@ -170,29 +186,31 @@ struct BlockRowSpMVGeneric {
 
 template <class T, int NV, class Idx>
 bool TryFixedSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values, const unsigned long* rows,
-                  const Idx* cols, const T* x, T* y) {
+                  const Idx* cols, const T* x, T* y, const unsigned long* list) {
   if (nv != NV || ne != NV) return false;
   Kokkos::parallel_for("SU2::BlockRowSpMV_fixed",
                        Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>(0ul, nRows),
-                       BlockRowSpMVFixed<T, NV, Idx>{values, rows, cols, x, y});
+                       BlockRowSpMVFixed<T, NV, Idx>{values, rows, cols, x, y, list});
   return true;
 }
 
 template <class T, class Idx, int... NVs>
 bool DispatchFixedSpMV(std::integer_sequence<int, NVs...>, unsigned long nv, unsigned long ne, unsigned long nRows,
-                       const T* values, const unsigned long* rows, const Idx* cols, const T* x, T* y) {
-  return (TryFixedSpMV<T, NVs, Idx>(nv, ne, nRows, values, rows, cols, x, y) || ...);
+                       const T* values, const unsigned long* rows, const Idx* cols, const T* x, T* y,
+                       const unsigned long* list) {
+  return (TryFixedSpMV<T, NVs, Idx>(nv, ne, nRows, values, rows, cols, x, y, list) || ...);
 }
 
+/*! \brief Row SpMV over block rows [0, nRows), or over the nRows block rows list[0..nRows) (R3 overlap). */
 template <class T, class Idx>
 void BlockRowSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values, const unsigned long* rows,
-                  const Idx* cols, const T* x, T* y) {
+                  const Idx* cols, const T* x, T* y, const unsigned long* list = nullptr) {
   if (nRows == 0) return;
   using sizes = std::integer_sequence<int, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13>;
-  if (DispatchFixedSpMV<T, Idx>(sizes{}, nv, ne, nRows, values, rows, cols, x, y)) return;
+  if (DispatchFixedSpMV<T, Idx>(sizes{}, nv, ne, nRows, values, rows, cols, x, y, list)) return;
   Kokkos::parallel_for("SU2::BlockRowSpMV_generic",
                        Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>(0ul, nRows * nv),
-                       BlockRowSpMVGeneric<T, Idx>{values, rows, cols, x, y, nv, ne});
+                       BlockRowSpMVGeneric<T, Idx>{values, rows, cols, x, y, nv, ne, list});
 }
 
 struct KokkosSpMVExecutionMode {
@@ -501,6 +519,117 @@ void KokkosHostStagedHaloExchange(CSysVector<ScalarType>& vector,
   if (output_to_host) vector.DtHTransfer();
 }
 
+#ifdef HAVE_MPI
+/*--- R3 (2026-12-01): split vector halo exchange, so independent device work can run while MPI progresses.
+ *    Same buffers, indices, tags and copies as KokkosGPUAwareHaloExchange / KokkosHostStagedHaloExchange (which stay
+ *    the reference path); Begin posts the receives, packs the send rows (which must already be final), stages them
+ *    (host-staged mode) and posts the sends; End waits, unpacks into the halo rows and completes the sends. ---*/
+template <class ScalarType>
+struct VectorHaloPending {
+  CSysVector<ScalarType>* vector = nullptr;
+  CGeometry* geometry = nullptr;
+  bool gpuAware = false;
+  unsigned long n_var = 0, send_points = 0, recv_points = 0;
+  ScalarType* host_recv = nullptr;
+};
+
+template <class ScalarType>
+VectorHaloPending<ScalarType> KokkosVectorHaloBegin(CSysVector<ScalarType>& vector, CGeometry* geometry, bool gpuAware) {
+  using execution_space = Kokkos::DefaultExecutionSpace;
+  using range_policy = Kokkos::RangePolicy<execution_space, Kokkos::IndexType<unsigned long>>;
+  VectorHaloPending<ScalarType> st;
+  st.vector = &vector;
+  st.geometry = geometry;
+  st.gpuAware = gpuAware;
+  st.n_var = vector.GetNVar();
+  st.send_points = geometry->nP2PSend > 0 ? static_cast<unsigned long>(geometry->nPoint_P2PSend[geometry->nP2PSend]) : 0ul;
+  st.recv_points = geometry->nP2PRecv > 0 ? static_cast<unsigned long>(geometry->nPoint_P2PRecv[geometry->nP2PRecv]) : 0ul;
+  const auto n_var = st.n_var;
+  const auto send_count = st.send_points * n_var, recv_count = st.recv_points * n_var;
+  vector.PrepareKokkosMPIBuffers(st.send_points, st.recv_points);
+  EnsureHaloIndices(vector.GetKokkosMPISendIndices(), geometry->Local_Point_P2PSend, st.send_points, geometry);
+  EnsureHaloIndices(vector.GetKokkosMPIRecvIndices(), geometry->Local_Point_P2PRecv, st.recv_points, geometry);
+  ScalarType* send_base = vector.GetKokkosMPISendBuffer();
+  ScalarType* recv_base = vector.GetKokkosMPIRecvBuffer();
+  if (!gpuAware) {
+    send_base = PinnedHaloBuffer<ScalarType>(0, send_count).data();
+    recv_base = PinnedHaloBuffer<ScalarType>(1, recv_count).data();
+  }
+  st.host_recv = recv_base;
+  const auto mpi_datatype = std::is_same_v<ScalarType, float> ? MPI_FLOAT : MPI_DOUBLE;
+  for (int i = 0; i < geometry->nP2PRecv; ++i) {
+    const auto offset = static_cast<unsigned long>(geometry->nPoint_P2PRecv[i]) * n_var;
+    const auto count = static_cast<unsigned long>(geometry->nPoint_P2PRecv[i + 1] - geometry->nPoint_P2PRecv[i]) * n_var;
+    if (count > static_cast<unsigned long>(std::numeric_limits<int>::max()))
+      SU2_MPI::Error("Kokkos MPI receive count exceeds MPI's int limit.", CURRENT_FUNCTION);
+    const auto source = geometry->Neighbors_P2PRecv[i];
+    SU2_MPI::Irecv(recv_base + offset, static_cast<int>(count), mpi_datatype, source, source + 1, SU2_MPI::GetComm(),
+                   &geometry->GetP2PRecvReq<ScalarType>()[i]);
+  }
+  if (send_count > 0) {
+    const auto device_vector = vector.GetDevicePointer();
+    const auto send_indices = vector.GetKokkosMPISendIndices();
+    const auto device_send = vector.GetKokkosMPISendBuffer();
+    Kokkos::parallel_for("SU2::PackKokkosHaloBegin", range_policy(0ul, send_count), KOKKOS_LAMBDA(const unsigned long i) {
+      device_send[i] = device_vector[send_indices[i / n_var] * n_var + i % n_var];
+    });
+    if (gpuAware) {
+      Kokkos::fence("SU2::Kokkos MPI send buffer ready (Begin)");
+    } else {
+      Kokkos::deep_copy(Kokkos::View<ScalarType*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>(send_base, send_count),
+                        Kokkos::View<const ScalarType*, Kokkos::DefaultExecutionSpace::memory_space,
+                                     Kokkos::MemoryUnmanaged>(device_send, send_count));
+      KokkosTransferLedger::Add(KokkosTransferLedger::HALO_D2H, double(send_count) * sizeof(ScalarType));
+    }
+  }
+  for (int i = 0; i < geometry->nP2PSend; ++i) {
+    const auto offset = static_cast<unsigned long>(geometry->nPoint_P2PSend[i]) * n_var;
+    const auto count = static_cast<unsigned long>(geometry->nPoint_P2PSend[i + 1] - geometry->nPoint_P2PSend[i]) * n_var;
+    if (count > static_cast<unsigned long>(std::numeric_limits<int>::max()))
+      SU2_MPI::Error("Kokkos MPI send count exceeds MPI's int limit.", CURRENT_FUNCTION);
+    SU2_MPI::Isend(send_base + offset, static_cast<int>(count), mpi_datatype, geometry->Neighbors_P2PSend[i],
+                   SU2_MPI::GetRank() + 1, SU2_MPI::GetComm(), &geometry->GetP2PSendReq<ScalarType>()[i]);
+  }
+  return st;
+}
+
+template <class ScalarType>
+void KokkosVectorHaloEnd(const VectorHaloPending<ScalarType>& st) {
+  using execution_space = Kokkos::DefaultExecutionSpace;
+  using range_policy = Kokkos::RangePolicy<execution_space, Kokkos::IndexType<unsigned long>>;
+  auto& vector = *st.vector;
+  CGeometry* geometry = st.geometry;
+  const auto n_var = st.n_var;
+  const auto recv_count = st.recv_points * n_var;
+  if (geometry->nP2PRecv > 0) SU2_MPI::Waitall(geometry->nP2PRecv, geometry->GetP2PRecvReq<ScalarType>(), MPI_STATUSES_IGNORE);
+  if (recv_count > 0) {
+    const auto device_recv = vector.GetKokkosMPIRecvBuffer();
+    if (!st.gpuAware) {
+      Kokkos::deep_copy(Kokkos::View<ScalarType*, Kokkos::DefaultExecutionSpace::memory_space, Kokkos::MemoryUnmanaged>(
+                            device_recv, recv_count),
+                        Kokkos::View<const ScalarType*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>(st.host_recv, recv_count));
+      KokkosTransferLedger::Add(KokkosTransferLedger::HALO_H2D, double(recv_count) * sizeof(ScalarType));
+    }
+    const auto device_vector = vector.GetDevicePointer();
+    const auto recv_indices = vector.GetKokkosMPIRecvIndices();
+    Kokkos::parallel_for("SU2::UnpackKokkosHaloEnd", range_policy(0ul, recv_count), KOKKOS_LAMBDA(const unsigned long i) {
+      device_vector[recv_indices[i / n_var] * n_var + i % n_var] = device_recv[i];
+    });
+    Kokkos::fence("SU2::Kokkos halo unpack complete (End)");
+  }
+  if (geometry->nP2PSend > 0) SU2_MPI::Waitall(geometry->nP2PSend, geometry->GetP2PSendReq<ScalarType>(), MPI_STATUSES_IGNORE);
+}
+#endif  // HAVE_MPI
+
+/*! \brief SU2_KOKKOS_SPMV_OVERLAP=1 (R3): row SpMV with the halo exchange overlapped by the interior rows. */
+inline bool SpMVOverlapEnabled() {
+  static const bool on = [] {
+    const char* e = std::getenv("SU2_KOKKOS_SPMV_OVERLAP");
+    return e != nullptr && e[0] == '1';
+  }();
+  return on;
+}
+
 }  // namespace
 
 #ifdef HAVE_MPI
@@ -700,8 +829,7 @@ void CSysMatrix<ScalarType>::EnsureKokkosILUStructure() {
       }
       for (auto index = row_ptr_ilu[nPointDomain]; index < nnz_ilu; ++index) ptr[index + 1] = pairs.size() / 2;
       d_ilu_upd_ptr = GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(ptr.data(), ptr.size() * sizeof(unsigned long));
-      d_ilu_upd_pair = GPUMemoryAllocation::gpu_alloc_cpy<const std::uint32_t>(
-          pairs.data(), std::max<size_t>(pairs.size(), 1) * sizeof(std::uint32_t));
+      d_ilu_upd_pair = DeviceCopyNonEmpty(pairs); /*--- R3: no read past an empty pairs vector ---*/
     }
     if (SU2_MPI::GetRank() == MASTER_NODE)
       std::cout << "[KOKKOS] ILU update map: " << (d_ilu_upd_ptr ? "ON" : (wanted ? "OFF (32-bit overflow)" : "OFF (SU2_KOKKOS_ILU_UPDMAP=0)"))
@@ -722,13 +850,17 @@ void SegmentLevels(const std::vector<unsigned long>& ptr, unsigned long nLev, un
 unsigned long CountWide(const std::vector<unsigned long>& seg);
 
 /*! \brief SU2_KOKKOS_ILU_APPLY=persistent (default, reference) | hybrid; SU2_KOKKOS_ILU_WIDE=<rows> (default 256). */
+/*! \brief Threshold value meaning "auto-tune" (R3): SU2_KOKKOS_ILU_WIDE=auto, the default of the hybrid apply. */
+constexpr unsigned long ILU_WIDE_AUTO = std::numeric_limits<unsigned long>::max();
+
 unsigned long ILUApplyWideThreshold() {
   static const unsigned long wide = [] {
     const char* mode = std::getenv("SU2_KOKKOS_ILU_APPLY");
     if (mode == nullptr || std::string(mode) == "persistent") return 0ul;
     if (std::string(mode) != "hybrid") SU2_MPI::Error("SU2_KOKKOS_ILU_APPLY must be persistent or hybrid.", CURRENT_FUNCTION);
     const char* w = std::getenv("SU2_KOKKOS_ILU_WIDE");
-    const long v = w ? std::atol(w) : 256;
+    if (w == nullptr || std::string(w) == "auto") return ILU_WIDE_AUTO;
+    const long v = std::atol(w);
     return static_cast<unsigned long>(v < 1 ? 1 : v);
   }();
   return wide;
@@ -893,28 +1025,57 @@ void CSysMatrix<ScalarType>::KokkosILUApplyHybrid(const CSysVector<ScalarType>& 
 
   const unsigned long n_levels = levels_ilu.getOuterSize();
   const unsigned long* level_ptr_h = levels_ilu.outerPtr();
+  EnsureKokkosIndex32(true);
+  const unsigned long bsz = nVar, bent = nVar * nVar, nPD = nPointDomain;
+  const bool idx32 = (d_col_ind_ilu32 != nullptr && d_ilu_level_rows32 != nullptr);
+  auto sweeps = [&](const std::vector<unsigned long>& seg) {
+    if (idx32)
+      ILUHybridSweeps<ScalarType, std::uint32_t>(seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
+                                                 d_col_ind_ilu32, d_ilu_level_ptr, d_ilu_level_rows32,
+                                                 vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
+    else
+      ILUHybridSweeps<ScalarType, unsigned long>(seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
+                                                 d_col_ind_ilu, d_ilu_level_ptr, d_ilu_level_rows,
+                                                 vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
+  };
+
   if (ilu_apply_seg.empty() && n_levels > 0) {
     const std::vector<unsigned long> ptr(level_ptr_h, level_ptr_h + n_levels + 1);
-    SegmentLevels(ptr, n_levels, ILUApplyWideThreshold(), ilu_apply_seg);
+    unsigned long wide = ILUApplyWideThreshold();
+    std::ostringstream tuneReport;
+    if (wide == ILU_WIDE_AUTO) {
+      /*--- R3 auto-tuning: every threshold gives bitwise identical results (rows of a level are independent and
+       *    each row keeps its statements), so the first apply times a few candidates on the actual factors and
+       *    keeps the fastest. Adapts to the device (launch latency vs. single-team throughput: V100, GH200,
+       *    Intel GPUs) and to the level-width distribution of the mesh. 1 = every level launched, 2^62 = every
+       *    level in single-team segments (the persistent schedule). Each candidate: best of 2 (first = warm-up). ---*/
+      const unsigned long cand[] = {1ul, 32ul, 64ul, 128ul, 256ul, 512ul, 1024ul, 4096ul, 1ul << 62};
+      double best = 1e300;
+      tuneReport << " auto:";
+      for (const auto c : cand) {
+        std::vector<unsigned long> seg;
+        SegmentLevels(ptr, n_levels, c, seg);
+        double t = 1e300;
+        for (int rep = 0; rep < 2; ++rep) {
+          Kokkos::Timer timer;
+          sweeps(seg); /*--- fenced inside ---*/
+          t = std::min(t, timer.seconds());
+        }
+        tuneReport << " " << (c == (1ul << 62) ? std::string("inf") : std::to_string(c)) << "=" << t * 1e6 << "us";
+        if (t < best) { best = t; wide = c; }
+      }
+    }
+    SegmentLevels(ptr, n_levels, wide, ilu_apply_seg);
     static bool reported = false;
     if (!reported && SU2_MPI::GetRank() == MASTER_NODE) {
       reported = true;
-      std::cout << "[KOKKOS] ILU device apply: hybrid (wide >= " << ILUApplyWideThreshold() << " rows; levels="
-                << n_levels << " wide=" << CountWide(ilu_apply_seg) << " segments=" << ilu_apply_seg.size() / 3 << ")"
-                << std::endl;
+      std::cout << "[KOKKOS] ILU device apply: hybrid (wide >= "
+                << (wide == (1ul << 62) ? std::string("inf") : std::to_string(wide)) << " rows; levels=" << n_levels
+                << " wide=" << CountWide(ilu_apply_seg) << " segments=" << ilu_apply_seg.size() / 3 << ")"
+                << tuneReport.str() << std::endl;
     }
   }
-
-  EnsureKokkosIndex32(true);
-  const unsigned long bsz = nVar, bent = nVar * nVar, nPD = nPointDomain;
-  if (d_col_ind_ilu32 != nullptr && d_ilu_level_rows32 != nullptr)
-    ILUHybridSweeps<ScalarType, std::uint32_t>(ilu_apply_seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
-                                               d_col_ind_ilu32, d_ilu_level_ptr, d_ilu_level_rows32,
-                                               vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
-  else
-    ILUHybridSweeps<ScalarType, unsigned long>(ilu_apply_seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
-                                               d_col_ind_ilu, d_ilu_level_ptr, d_ilu_level_rows,
-                                               vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
+  sweeps(ilu_apply_seg);
 }
 
 template <class ScalarType>
@@ -1111,6 +1272,27 @@ void CSysMatrix<ScalarType>::KokkosValuesToHost() {
   KokkosTransferLedger::Add(KokkosTransferLedger::MATRIX_D2H, double(count) * sizeof(ScalarType));
 }
 
+/*! \brief R3: split the domain rows into "sent to a neighbour" and "interior" (once per geometry). */
+template <class ScalarType>
+void CSysMatrix<ScalarType>::EnsureKokkosSpMVRowSplit(const CGeometry* geometry) const {
+  if (spmv_split_geometry == static_cast<const void*>(geometry)) return;
+  GPUMemoryAllocation::gpu_free(d_spmv_bnd_rows);
+  GPUMemoryAllocation::gpu_free(d_spmv_int_rows);
+  std::vector<char> sent(nPointDomain, 0);
+  const auto nSend = geometry->nP2PSend > 0 ? static_cast<unsigned long>(geometry->nPoint_P2PSend[geometry->nP2PSend]) : 0ul;
+  for (unsigned long k = 0; k < nSend; ++k) {
+    const auto p = geometry->Local_Point_P2PSend[k];
+    if (p < nPointDomain) sent[p] = 1;
+  }
+  std::vector<unsigned long> bnd, in;
+  for (unsigned long p = 0; p < nPointDomain; ++p) (sent[p] ? bnd : in).push_back(p);
+  spmv_n_bnd = bnd.size();
+  spmv_n_int = in.size();
+  d_spmv_bnd_rows = DeviceCopyNonEmpty(bnd);
+  d_spmv_int_rows = DeviceCopyNonEmpty(in);
+  spmv_split_geometry = geometry;
+}
+
 template <class ScalarType>
 void CSysMatrix<ScalarType>::KokkosMatrixVectorProduct(const CSysVector<ScalarType>& vec,
                                                        CSysVector<ScalarType>& prod, CGeometry* geometry,
@@ -1140,6 +1322,28 @@ void CSysMatrix<ScalarType>::KokkosMatrixVectorProduct(const CSysVector<ScalarTy
   using execution_space = Kokkos::DefaultExecutionSpace;
   using team_policy = Kokkos::TeamPolicy<execution_space>;
   using member_type = typename team_policy::member_type;
+#ifdef HAVE_MPI
+  /*--- R3 overlap (SU2_KOKKOS_SPMV_OVERLAP=1, row kernel): rows sent to other ranks first, start the halo exchange,
+   *    compute the interior rows while MPI progresses, finish the exchange. Each row is computed by the same code as
+   *    in the one-launch kernel -> bitwise identical output; only the launch order changes. ---*/
+  if (SelectedSpMVKernel() == KokkosSpMVKernel::ROW && SpMVOverlapEnabled() &&
+      (geometry->nP2PSend > 0 || geometry->nP2PRecv > 0)) {
+    EnsureKokkosIndex32(false);
+    EnsureKokkosSpMVRowSplit(geometry);
+    auto rowsOf = [&](unsigned long n, const unsigned long* list) {
+      if (d_col_ind32 != nullptr)
+        BlockRowSpMV<ScalarType>(block_size_out, block_size_in, n, values, row_offsets, d_col_ind32, input, output, list);
+      else
+        BlockRowSpMV<ScalarType>(block_size_out, block_size_in, n, values, row_offsets, columns, input, output, list);
+    };
+    rowsOf(spmv_n_bnd, d_spmv_bnd_rows);
+    const auto pending = KokkosVectorHaloBegin(prod, geometry, config->GetKokkosGPUAwareMPI());
+    rowsOf(spmv_n_int, d_spmv_int_rows);
+    KokkosVectorHaloEnd(pending);
+    if (output_to_host) prod.DtHTransfer();
+    return;
+  }
+#endif
   if (SelectedSpMVKernel() == KokkosSpMVKernel::ROW) {
     EnsureKokkosIndex32(false); /*--- refinement H: 32-bit column indices when they fit ---*/
     if (d_col_ind32 != nullptr)
@@ -1732,7 +1936,7 @@ void CSysMatrix<ScalarType>::EnsureKokkosLU_SGSStructure() const {
   }
 
   auto up = [](const std::vector<unsigned long>& v) {
-    return GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(v.data(), std::max<size_t>(v.size(), 1) * sizeof(unsigned long));
+    return DeviceCopyNonEmpty(v); /*--- R3: empty level arrays (e.g. no domain rows) ---*/
   };
   d_lusgs_fwd_ptr = up(fp);
   d_lusgs_fwd_rows = up(fr);
@@ -1905,7 +2109,7 @@ void CSysMatrix<ScalarType>::EnsureKokkosLineletStructure(CGeometry* geometry, c
   ll_n_points = pts.size();
 
   auto up = [](const std::vector<unsigned long>& v) {
-    return GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(v.data(), std::max<size_t>(v.size(), 1) * sizeof(unsigned long));
+    return DeviceCopyNonEmpty(v); /*--- R3: empty level arrays (e.g. no domain rows) ---*/
   };
   if (jac.empty()) jac.push_back(0);
   if (pts.empty()) { pts.push_back(0); lblk.push_back(0); ublk.push_back(0); }

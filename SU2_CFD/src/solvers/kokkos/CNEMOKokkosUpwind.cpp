@@ -105,7 +105,7 @@ void KernelStickyNonPhys(const CNEMOKokkosData::Geometry& geo, const View2D<unsi
 template <int ND, bool ATOMIC, int NSC>
 KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEdge, const long lastKey) {
   SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
-  const int nVar = a.nVar, ns = a.ns;
+  const int nVar = SU2_NEMO_EXACT_NV(a.nVar), ns = SU2_NEMO_EXACT_NS(a.ns);
   const auto iPoint = a.edge_nodes(iEdge, 0), jPoint = a.edge_nodes(iEdge, 1);
   const double* Normal = &a.edge_normal(iEdge, 0);
 

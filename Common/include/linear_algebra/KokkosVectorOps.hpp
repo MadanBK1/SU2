@@ -151,8 +151,11 @@ inline ScalarType Dot(const CSysVector<ScalarType>& x, const CSysVector<ScalarTy
 
 template <class ScalarType>
 inline ScalarType Norm(const CSysVector<ScalarType>& x, bool global_reduce = true) {
+  /*--- R3: CPU CSysVector::norm() semantics, sqrt(dot): a NaN / Inf residual propagates to the convergence test
+   *    instead of being masked to 0 (which could stop a Krylov solve as "converged"). Identical for finite values
+   *    (a sum of squares is >= 0, sqrt(0) = 0). ---*/
   const ScalarType value = Dot(x, x, global_reduce);
-  return value > ScalarType(0) ? std::sqrt(value) : ScalarType(0);
+  return std::sqrt(value);
 }
 
 /*!
@@ -186,6 +189,7 @@ struct GramSchmidtTable {
   Kokkos::View<std::uintptr_t*, Kokkos::SharedHostPinnedSpace> hptr;
   Kokkos::View<ScalarType*> coef;
   Kokkos::View<ScalarType*, Kokkos::SharedHostPinnedSpace> hcoef;
+  std::size_t valid = 0; /*!< R3: device ptr[0, valid) == hptr[0, valid) (pointer-table cache) */
 
   static GramSchmidtTable& Get(std::size_t n) {
     static thread_local GramSchmidtTable* table = nullptr;
@@ -203,14 +207,25 @@ struct GramSchmidtTable {
       table->hptr = decltype(hptr)(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::GS_hptr")), cap);
       table->coef = decltype(coef)(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::GS_coef")), cap);
       table->hcoef = decltype(hcoef)(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::GS_hcoef")), cap);
+      table->valid = 0;
     }
     return *table;
   }
 
+  /*! \brief R3: upload only the entries whose vector address changed (the Krylov basis keeps its addresses, so a
+   *         GMRES iteration uploads one new pointer, and MultiAXPY after MultiDot uploads nothing). */
   void UploadPointers(const std::vector<CSysVector<ScalarType>>& V, std::size_t n) {
-    for (std::size_t k = 0; k < n; ++k) hptr(k) = reinterpret_cast<std::uintptr_t>(V[k].GetDevicePointer());
-    Kokkos::deep_copy(Kokkos::subview(ptr, std::make_pair(std::size_t(0), n)),
-                      Kokkos::subview(hptr, std::make_pair(std::size_t(0), n)));
+    std::size_t first = std::min(valid, n);
+    for (std::size_t k = 0; k < first; ++k) {
+      if (hptr(k) != reinterpret_cast<std::uintptr_t>(V[k].GetDevicePointer())) {
+        first = k;
+        break;
+      }
+    }
+    if (first >= n) return;
+    for (std::size_t k = first; k < n; ++k) hptr(k) = reinterpret_cast<std::uintptr_t>(V[k].GetDevicePointer());
+    Kokkos::deep_copy(Kokkos::subview(ptr, std::make_pair(first, n)), Kokkos::subview(hptr, std::make_pair(first, n)));
+    valid = std::max(valid, n);
   }
 };
 
