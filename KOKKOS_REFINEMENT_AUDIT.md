@@ -36,19 +36,19 @@ Main files: `SU2_CFD/include/solvers/kokkos/CNEMOKokkosData.hpp` (device state, 
 
 ## This round (separate commits, not yet validated)
 
-- **A — persistent pinned staging** (items 2, 3, 9, 10). Code: `CNEMOKokkosData` staging paths + halo host buffers.
+- **A — persistent pinned staging** [e3abe92] (items 2, 3, 9, 10). Code: `CNEMOKokkosData` staging paths + halo host buffers.
   Limitation: a fresh host allocation + pageable copy on every boundary sync / periodic gather / halo exchange.
   Change: persistent `SharedHostPinnedSpace` mirrors, resized only when the row count grows. Benefit: removes host
   malloc/free per call and turns pageable copies into pinned DMA (roughly 2–3x faster PCIe transfers on V100); bitwise neutral.
-- **B — fused MultiDot** (items 3, 5). Code: `KokkosLinearAlgebra::MultiDot` (GMRES Gram–Schmidt). Limitation: n separate
+- **B — fused MultiDot** [517d924] (items 3, 5). Code: `KokkosLinearAlgebra::MultiDot` (GMRES Gram–Schmidt). Limitation: n separate
   reductions = n launches + n device->host syncs per Krylov iteration (O(m²) per restart). Change: one kernel with an array
   reducer, one Allreduce; `SU2_KOKKOS_MULTIDOT=loop` keeps the old path. Benefit: at restart 30, up to 30 launches/syncs
   become one per iteration; same per-k summation order on Serial (bitwise).
-- **C — deterministic row SpMV with compile-time block size** (items 4, 5, 7, 14). Code: `KokkosMatrixVectorProduct`.
+- **C — deterministic row SpMV with compile-time block size** [6419783] (items 4, 5, 7, 14). Code: `KokkosMatrixVectorProduct`.
   Limitation: team-per-scalar-row reduction (launch- and reduction-bound, nondeterministic on GPU). Change:
   `SU2_KOKKOS_SPMV=row`: one thread per scalar row, CPU summation order, NVAR template dispatch 5..13 (runtime fallback).
   Benefit: no team reduction, unrolled inner loops, deterministic on every backend. Default unchanged.
-- **D — hybrid level-scheduled ILU apply** (items 6, 11). Code: `KokkosComputeILUPreconditioner`. Limitation: single-team
+- **D — hybrid level-scheduled ILU apply** [44b83bf] (items 6, 11). Code: `KokkosComputeILUPreconditioner`. Limitation: single-team
   sweeps (one SM). Change: `SU2_KOKKOS_ILU_APPLY=hybrid`: one launch per wide level (all SMs), consecutive narrow levels in
   one single-team launch (as LU-SGS). Rows of a level are independent and each row keeps its statement order -> bitwise
   identical to the persistent kernel. Benefit: the ILU apply is the dominant linear-solver cost; wide levels get full GPU

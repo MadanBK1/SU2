@@ -2,6 +2,39 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-12-01 — refinement round R1 (Madan request: architecture refinement; nothing merged)
+Audit of the 20 requested items: KOKKOS_REFINEMENT_AUDIT.md (status / location / limitation / plan).
+Dev code this round (4 separate commits; g++ -fsyntax-only Kokkos Serial with and without HAVE_MPI; NOT built/run):
+- A e3abe92 persistent pinned staging (CNEMOKokkosData.hpp, CNEMOKokkosResidual.cpp, CSysMatrixKokkos.cpp) — always on,
+  must be bitwise neutral.
+- B 517d924 fused GMRES MultiDot/MultiAXPY (KokkosVectorOps.hpp, CSysSolve.cpp) — default on; SU2_KOKKOS_MULTIDOT=loop = old.
+- C 6419783 row SpMV, compile-time block sizes — opt-in SU2_KOKKOS_SPMV=row (default team).
+- D 44b83bf hybrid ILU apply — opt-in SU2_KOKKOS_ILU_APPLY=hybrid, SU2_KOKKOS_ILU_WIDE=<rows> (default 256).
+Review-58 queue (invcp) first; then this queue. Logs under validation_logs/2026-12-01_refine/, one INDEX.md row each.
+G1 env: BIN=build-kokkos-strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 (NO side = REF_MODE=HOST, i.e. same binary, so the
+env-selected kernels act on BOTH sides; for C/D/B also run the A/B form below). T=TestCases/kokkos_nemo.
+1. Build strict + serial + strict-mpi (CSysMatrix.hpp changed -> long rebuild) -> build-refine-{strict,serial,strict-mpi}-r1.log.
+   Compile error = fix it yourself (smallest change), note it in the log row.
+2. A: regress default 19-case list (strict) -> g1-refineA-regress-r1.log (must be 19/19 bitwise); NP=2 strict-mpi
+   invper_ausm + invwedge_mg (RUN_TAG=_np2) -> g1-refineA-np2-r1.log; ledger line of super_cat it9 (bytes unchanged
+   vs the 2(a)-force ledger) -> ledger-refineA-r1.log.
+3. B: `RUN_TAG=_gmres EXTRA_CFG="LINEAR_SOLVER= FGMRES" check.sh invwedge_ausm super_cat thermalbath` -> g1-refineB-r1.log;
+   A/B: run the same 3 cases twice with the strict binary, ENABLE_KOKKOS=YES both, SU2_KOKKOS_MULTIDOT=loop vs unset,
+   and compare history with cmp_outputs.py (must be bitwise) -> ab-refineB-r1.log.
+4. C: `SU2_KOKKOS_SPMV=row RUN_TAG=_spmvrow check.sh <19-case list>` -> g1-refineC-r1.log; A/B row vs team (YES both
+   sides, cmp_outputs bitwise) on invwedge_ausm super_cat axi_visccone -> ab-refineC-r1.log.
+5. D: `SU2_KOKKOS_ILU_APPLY=hybrid SU2_KOKKOS_ILU_WIDE=1 RUN_TAG=_iluhyb1 check.sh invwedge_ausm super_cat invper_ausm thermalbath`
+   (every level wide) and the same with SU2_KOKKOS_ILU_WIDE=1000000 (RUN_TAG=_iluhybN, every level narrow) and with the
+   default 256 (RUN_TAG=_iluhyb) -> g1-refineD-{w1,wN,w256}-r1.log; paste the "[KOKKOS] ILU device apply: hybrid" line;
+   A/B hybrid vs persistent (YES both sides, cmp_outputs bitwise) -> ab-refineD-r1.log. Note: ILU(n>0) cases too
+   (EXTRA_CFG="LINEAR_SOLVER_ILU_FILL_IN= 1", RUN_TAG=_iluhybn1) -> g1-refineD-ilun1-r1.log.
+6. On FAIL: SU2_KOKKOS_STAGE_VERIFY=1 (residual stages) or SU2_KOKKOS_PRECOND_VERIFY=1 (preconditioner), paste <= 20
+   compare lines; 3 sessions stuck -> `HEAVY: refine-<A|B|C|D>: <symptom>`.
+7. All green -> `reason: MERGE: refine-R1 (A,B,C,D) — …` with the files above.
+Madan (V100): timing of C and D is the point of them. After the CUDA build, 3 runs each on super_cat and axi_visccone:
+default vs SU2_KOKKOS_SPMV=row vs SU2_KOKKOS_ILU_APPLY=hybrid vs both; record wall time + [KOKKOS_NEMO_PERF] /
+linear-solver time; archive under validation_logs/2026-12-01_g7-refine/.
+
 ## 2026-12-01 — review 58 (merged viscjac; Dev: NEMO inverse-design gate target)
 Reviewed: 90cbd56eda. MERGED viscjac into su2kokkos e911a67 (CNEMONumerics.hpp, NEMO_diffusion.cpp, CNEMONSSolver.cpp,
 CNEMOKokkosResidual.cpp, CNEMOKokkosViscous.hpp/.cpp, check.sh, cmp_outputs.py) + VALIDATION_LOG row + port-plan matrix.
