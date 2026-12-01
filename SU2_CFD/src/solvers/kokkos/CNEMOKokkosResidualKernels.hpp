@@ -73,17 +73,17 @@ struct ResArgs {
   double staleGammaI = 0.0, staleGammaJ = 0.0, staleSensor = 0.0;
 };
 
-template <int ND>
+template <int ND, int NSC>
 void KernelIsothermal(const ResArgs& r, unsigned long v0, unsigned long v1);
-template <int ND>
+template <int ND, int NSC>
 void KernelHeatFlux(const ResArgs& r, unsigned long v0, unsigned long v1);
-template <int ND>
+template <int ND, int NSC>
 void KernelSmoluchowski(const ResArgs& r, unsigned long v0, unsigned long v1);
-template <int ND>
+template <int ND, int NSC>
 void KernelSource(const ResArgs& r, unsigned long& eChm, unsigned long& eVib, unsigned long& eAxi);
-template <int ND>
+template <int ND, int NSC>
 void KernelSymmetry(const ResArgs& r, unsigned long v0, unsigned long v1);
-template <int ND>
+template <int ND, int NSC>
 void KernelBoundaryFlux(const ResArgs& r, int kind, unsigned long v0, unsigned long v1, long& lastSub);
 
 }  // namespace nemo_kokkos_res

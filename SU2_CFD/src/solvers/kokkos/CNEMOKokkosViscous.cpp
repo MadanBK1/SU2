@@ -44,8 +44,9 @@ struct EdgeArgs {
 };
 
 /*! \brief One edge: CAvgGradCorrected_NEMO residual + Jacobians, accumulation (atomics or plain colour-safe writes). */
-template <int ND, bool ATOMIC>
+template <int ND, bool ATOMIC, int NSC>
 KOKKOS_INLINE_FUNCTION void ViscousEdge(const EdgeArgs& a, const unsigned long iEdge) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   using namespace nemo_visc;
   const int nVar = a.c.nVar;
   const bool implicit = a.c.implicit;
@@ -70,7 +71,7 @@ KOKKOS_INLINE_FUNCTION void ViscousEdge(const EdgeArgs& a, const unsigned long i
   const ViscPoint pi = point(iPoint), pj = point(jPoint);
 
   double Flux[MAXV], Jac_i[MAXV * MAXV], Jac_j[MAXV * MAXV];
-  AvgGradResidual<ND>(a.c, true, &a.coord(iPoint, 0), &a.coord(jPoint, 0), &a.edge_normal(iEdge, 0), pi, pj, Flux,
+  AvgGradResidual<ND, NSC>(a.c, true, &a.coord(iPoint, 0), &a.coord(jPoint, 0), &a.edge_normal(iEdge, 0), pi, pj, Flux,
                       Jac_i, Jac_j);
 
   if (ResidualNaN2(implicit, nVar, Flux, Jac_i, Jac_j)) return;
@@ -104,12 +105,13 @@ KOKKOS_INLINE_FUNCTION void ViscousEdge(const EdgeArgs& a, const unsigned long i
   }
 }
 
-template <int ND>
+template <int ND, int NSC>
 void KernelViscousEdges(const EdgeArgs& a, unsigned long nEdge, const CNEMOKokkosData::EdgeColoring& col) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   if (col.Atomic()) {
     Kokkos::parallel_for(
-        "NEMO::ViscousAvgGradCorrected", Kokkos::RangePolicy<exec_space>(0, nEdge),
-        KOKKOS_LAMBDA(const unsigned long iEdge) { ViscousEdge<ND, true>(a, iEdge); });
+        "NEMO::ViscousAvgGradCorrected", CNEMOKokkosData::heavy_policy(0, nEdge),
+        KOKKOS_LAMBDA(const unsigned long iEdge) { ViscousEdge<ND, true, NSC>(a, iEdge); });
     return;
   }
   /*--- Step 10 Task B: colour by colour, no two edges of a launch share a point (deterministic). ---*/
@@ -118,10 +120,10 @@ void KernelViscousEdges(const EdgeArgs& a, unsigned long nEdge, const CNEMOKokko
   for (size_t c = 0; c + 1 < col.colorPtr.size(); ++c) {
     const unsigned long first = col.colorPtr[c], n = col.colorPtr[c + 1] - first;
     Kokkos::parallel_for(
-        "NEMO::ViscousAvgGradCorrected_color", Kokkos::RangePolicy<exec_space>(0, (n + gs - 1) / gs),
+        "NEMO::ViscousAvgGradCorrected_color", CNEMOKokkosData::heavy_policy(0, (n + gs - 1) / gs),
         KOKKOS_LAMBDA(const unsigned long g) {
           const unsigned long end = (g + 1) * gs < n ? (g + 1) * gs : n;
-          for (unsigned long k = g * gs; k < end; ++k) ViscousEdge<ND, false>(a, edges(first + k));
+          for (unsigned long k = g * gs; k < end; ++k) ViscousEdge<ND, false, NSC>(a, edges(first + k));
         });
   }
 }
@@ -192,8 +194,7 @@ void CNEMOKokkosData::ComputeViscousResidual(const ViscousParams& p, bool upload
   a.jac = st.JacVal;
   a.eddyIdx = nSpecies + nDim + 9;
 
-  if (nDim == 2) KernelViscousEdges<2>(a, geo.nEdge, edgeColoring);
-  else KernelViscousEdges<3>(a, geo.nEdge, edgeColoring);
+  SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelViscousEdges<2, NSC>(a, geo.nEdge, edgeColoring); else KernelViscousEdges<3, NSC>(a, geo.nEdge, edgeColoring));
   Kokkos::fence();
   P.kernel += timer.seconds();
   P.calls++;

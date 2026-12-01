@@ -58,13 +58,14 @@
 namespace {
 
 /*! \brief Kernel 1: raw CheckNonPhys of both reconstructed states (MUSCL only). */
-template <int ND>
+template <int ND, int NSC>
 void KernelReconstructionCheck(const UpwArgs& a, unsigned long nEdge) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   Kokkos::parallel_for(
       "NEMO::UpwindCheckNonPhys", Kokkos::RangePolicy<exec_space>(0, nEdge), KOKKOS_LAMBDA(const unsigned long e) {
         const auto iPoint = a.edge_nodes(e, 0), jPoint = a.edge_nodes(e, 1);
         double Primitive_i[MAXNP], Primitive_j[MAXNP];
-        Reconstruct<ND>(a, iPoint, jPoint, Primitive_i, Primitive_j);
+        Reconstruct<ND, NSC>(a, iPoint, jPoint, Primitive_i, Primitive_j);
         a.eflag(e, 0) = CheckNonPhys(a.ns, ND, Primitive_i) ? 1 : 0;
         a.eflag(e, 1) = CheckNonPhys(a.ns, ND, Primitive_j) ? 1 : 0;
       });
@@ -101,8 +102,9 @@ void KernelStickyNonPhys(const CNEMOKokkosData::Geometry& geo, const View2D<unsi
 
 /*! \brief Kernel 3 body: flux + Jacobian of one edge, CheckResidualNaNs, accumulation (atomic, or plain writes when the
  *         caller guarantees that no other concurrent edge touches the same points: edge colouring). */
-template <int ND, bool ATOMIC>
+template <int ND, bool ATOMIC, int NSC>
 KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEdge, const long lastKey) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nVar = a.nVar, ns = a.ns;
   const auto iPoint = a.edge_nodes(iEdge, 0), jPoint = a.edge_nodes(iEdge, 1);
   const double* Normal = &a.edge_normal(iEdge, 0);
@@ -128,7 +130,7 @@ KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEd
   double Conserved_i[MAXNV], Conserved_j[MAXNV];
 
   if (a.muscl) {
-    Reconstruct<ND>(a, iPoint, jPoint, Primitive_i, Primitive_j);
+    Reconstruct<ND, NSC>(a, iPoint, jPoint, Primitive_i, Primitive_j);
     const bool chk_err_i = a.eflag(iEdge, 0), chk_err_j = a.eflag(iEdge, 1);
 
     /*--- ComputeConsistentExtrapolation: Eve at Tve and Gamma of the reconstructed state only
@@ -138,7 +140,7 @@ KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEd
         ComputeSpeciesEve(a.gas, Primitive_i[ns + 1], Eve_i);
         Gamma_i = ComputeGamma(a.gas, Primitive_i);
       } else {
-        RoeRecomputeConservative<ND>(a.gas, ns, Conserved_i, Primitive_i);
+        RoeRecomputeConservative<ND, NSC>(a.gas, ns, Conserved_i, Primitive_i);
         U_i = Conserved_i;
       }
       V_i = Primitive_i;
@@ -152,7 +154,7 @@ KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEd
         ComputeSpeciesEve(a.gas, Primitive_j[ns + 1], Eve_j);
         Gamma_j = ComputeGamma(a.gas, Primitive_j);
       } else {
-        RoeRecomputeConservative<ND>(a.gas, ns, Conserved_j, Primitive_j);
+        RoeRecomputeConservative<ND, NSC>(a.gas, ns, Conserved_j, Primitive_j);
         U_j = Conserved_j;
       }
       V_j = Primitive_j;
@@ -168,13 +170,13 @@ KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEd
   double Flux[MAXNV];
   double Jacobian_i[MAXNV * MAXNV], Jacobian_j[MAXNV * MAXNV];
   if (msw)
-    MSWResidual<ND>(a.gas, ns, nVar, a.nPrimVar, a.implicit, a.mswAlpha, Normal, U_i, U_j, V_i, V_j, Flux,
+    MSWResidual<ND, NSC>(a.gas, ns, nVar, a.nPrimVar, a.implicit, a.mswAlpha, Normal, U_i, U_j, V_i, V_j, Flux,
                     Jacobian_i, Jacobian_j);
   else if (roe)
-    RoeResidual<ND>(a.gas, ns, nVar, a.nPrimVar, a.implicit, Normal, U_i, U_j, V_i, V_j, dPdU_i, dPdU_j, Flux,
+    RoeResidual<ND, NSC>(a.gas, ns, nVar, a.nPrimVar, a.implicit, Normal, U_i, U_j, V_i, V_j, dPdU_i, dPdU_j, Flux,
                     Jacobian_i, Jacobian_j);
   else
-    AUSMResidual<ND>(a, Normal, V_i, V_j, eve_i, eve_j, dPdU_i, dPdU_j, Gamma_i, Gamma_j, Sensor_i, Sensor_j, Flux,
+    AUSMResidual<ND, NSC>(a, Normal, V_i, V_j, eve_i, eve_j, dPdU_i, dPdU_j, Gamma_i, Gamma_j, Sensor_i, Sensor_j, Flux,
                      Jacobian_i, Jacobian_j);
 
   /*--- CNumerics::CheckResidualNaNs ---*/
@@ -211,12 +213,13 @@ KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEd
 }
 
 /*! \brief Kernel 3: all edges (atomics, edge order on Serial), or colour by colour (Step 10 Task B: deterministic). */
-template <int ND>
+template <int ND, int NSC>
 void KernelUpwindFlux(const UpwArgs& a, unsigned long nEdge, long lastKey, const CNEMOKokkosData::EdgeColoring& col) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   if (col.Atomic()) {
     Kokkos::parallel_for(
-        "NEMO::UpwindAUSM", Kokkos::RangePolicy<exec_space>(0, nEdge),
-        KOKKOS_LAMBDA(const unsigned long iEdge) { UpwindEdge<ND, true>(a, iEdge, lastKey); });
+        "NEMO::UpwindAUSM", CNEMOKokkosData::heavy_policy(0, nEdge),
+        KOKKOS_LAMBDA(const unsigned long iEdge) { UpwindEdge<ND, true, NSC>(a, iEdge, lastKey); });
     return;
   }
   const auto edges = col.edges;
@@ -224,10 +227,10 @@ void KernelUpwindFlux(const UpwArgs& a, unsigned long nEdge, long lastKey, const
   for (size_t c = 0; c + 1 < col.colorPtr.size(); ++c) {
     const unsigned long first = col.colorPtr[c], n = col.colorPtr[c + 1] - first;
     Kokkos::parallel_for(
-        "NEMO::UpwindAUSM_color", Kokkos::RangePolicy<exec_space>(0, (n + gs - 1) / gs),
+        "NEMO::UpwindAUSM_color", CNEMOKokkosData::heavy_policy(0, (n + gs - 1) / gs),
         KOKKOS_LAMBDA(const unsigned long g) {
           const unsigned long end = (g + 1) * gs < n ? (g + 1) * gs : n;
-          for (unsigned long k = g * gs; k < end; ++k) UpwindEdge<ND, false>(a, edges(first + k), lastKey);
+          for (unsigned long k = g * gs; k < end; ++k) UpwindEdge<ND, false, NSC>(a, edges(first + k), lastKey);
         });
   }
 }
@@ -383,8 +386,7 @@ CNEMOKokkosData::UpwindResult CNEMOKokkosData::ComputeUpwindResidual(const Upwin
   const unsigned long ne = geo.nEdge;
   long lastKey = -1;
   if (p.muscl) {
-    if (nDim == 2) KernelReconstructionCheck<2>(a, ne);
-    else KernelReconstructionCheck<3>(a, ne);
+    SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelReconstructionCheck<2, NSC>(a, ne); else KernelReconstructionCheck<3, NSC>(a, ne));
     KernelStickyNonPhys(geo, st.EdgeNonPhys, st.NonPhys, st.NonPhysCount);
 
     /*--- counter_local and the last (edge, side) with a consistent extrapolation (CPU: i before j). ---*/
@@ -401,8 +403,7 @@ CNEMOKokkosData::UpwindResult CNEMOKokkosData::ComputeUpwindResidual(const Upwin
     if (lastKey < 0) lastKey = -1;
     out.nonPhysical = count;
   }
-  if (nDim == 2) KernelUpwindFlux<2>(a, ne, lastKey, edgeColoring);
-  else KernelUpwindFlux<3>(a, ne, lastKey, edgeColoring);
+  SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelUpwindFlux<2, NSC>(a, ne, lastKey, edgeColoring); else KernelUpwindFlux<3, NSC>(a, ne, lastKey, edgeColoring));
   Kokkos::fence();
   P.kernel += timer.seconds();
   timer.reset();

@@ -18,14 +18,30 @@
 #include "CNEMOKokkosResidualKernels.inl"
 
 namespace nemo_kokkos_res {
-template void KernelIsothermal<2>(const ResArgs&, unsigned long, unsigned long);
-template void KernelIsothermal<3>(const ResArgs&, unsigned long, unsigned long);
-template void KernelHeatFlux<2>(const ResArgs&, unsigned long, unsigned long);
-template void KernelHeatFlux<3>(const ResArgs&, unsigned long, unsigned long);
-template void KernelSmoluchowski<2>(const ResArgs&, unsigned long, unsigned long);
-template void KernelSmoluchowski<3>(const ResArgs&, unsigned long, unsigned long);
-template void KernelSymmetry<2>(const ResArgs&, unsigned long, unsigned long);
-template void KernelSymmetry<3>(const ResArgs&, unsigned long, unsigned long);
+#define SU2_NEMO_INST_KernelIsothermal_2(NSC_) template void KernelIsothermal<2, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelIsothermal_2)
+#undef SU2_NEMO_INST_KernelIsothermal_2
+#define SU2_NEMO_INST_KernelIsothermal_3(NSC_) template void KernelIsothermal<3, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelIsothermal_3)
+#undef SU2_NEMO_INST_KernelIsothermal_3
+#define SU2_NEMO_INST_KernelHeatFlux_2(NSC_) template void KernelHeatFlux<2, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelHeatFlux_2)
+#undef SU2_NEMO_INST_KernelHeatFlux_2
+#define SU2_NEMO_INST_KernelHeatFlux_3(NSC_) template void KernelHeatFlux<3, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelHeatFlux_3)
+#undef SU2_NEMO_INST_KernelHeatFlux_3
+#define SU2_NEMO_INST_KernelSmoluchowski_2(NSC_) template void KernelSmoluchowski<2, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelSmoluchowski_2)
+#undef SU2_NEMO_INST_KernelSmoluchowski_2
+#define SU2_NEMO_INST_KernelSmoluchowski_3(NSC_) template void KernelSmoluchowski<3, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelSmoluchowski_3)
+#undef SU2_NEMO_INST_KernelSmoluchowski_3
+#define SU2_NEMO_INST_KernelSymmetry_2(NSC_) template void KernelSymmetry<2, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelSymmetry_2)
+#undef SU2_NEMO_INST_KernelSymmetry_2
+#define SU2_NEMO_INST_KernelSymmetry_3(NSC_) template void KernelSymmetry<3, NSC_>(const ResArgs&, unsigned long, unsigned long);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelSymmetry_3)
+#undef SU2_NEMO_INST_KernelSymmetry_3
 }  // namespace nemo_kokkos_res
 
 #endif  // HAVE_KOKKOS

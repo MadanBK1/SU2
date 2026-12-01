@@ -184,8 +184,7 @@ CNEMOKokkosData::SourceResult CNEMOKokkosData::ComputeSourceResidual(const Sourc
     r.kve = st.ThermalCondVe;
   }
 
-  if (nDim == 2) KernelSource<2>(r, out.eChm, out.eVib, out.eAxi);
-  else KernelSource<3>(r, out.eChm, out.eVib, out.eAxi);
+  SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelSource<2, NSC>(r, out.eChm, out.eVib, out.eAxi); else KernelSource<3, NSC>(r, out.eChm, out.eVib, out.eAxi));
   P.kernel += timer.seconds();
   P.calls++;
   return out;
@@ -381,20 +380,15 @@ CNEMOKokkosData::BCResult CNEMOKokkosData::ComputeBCResidual(const BCParams& p, 
 
   long lastSub = -1;
   if (smol) {
-    if (nDim == 2) KernelSmoluchowski<2>(r, v0, v1);
-    else KernelSmoluchowski<3>(r, v0, v1);
+    SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelSmoluchowski<2, NSC>(r, v0, v1); else KernelSmoluchowski<3, NSC>(r, v0, v1));
   } else if (p.kind == BCKind::ISOTHERMAL) {
-    if (nDim == 2) KernelIsothermal<2>(r, v0, v1);
-    else KernelIsothermal<3>(r, v0, v1);
+    SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelIsothermal<2, NSC>(r, v0, v1); else KernelIsothermal<3, NSC>(r, v0, v1));
   } else if (p.kind == BCKind::HEAT_FLUX) {
-    if (nDim == 2) KernelHeatFlux<2>(r, v0, v1);
-    else KernelHeatFlux<3>(r, v0, v1);
+    SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelHeatFlux<2, NSC>(r, v0, v1); else KernelHeatFlux<3, NSC>(r, v0, v1));
   } else if (!flux) {
-    if (nDim == 2) KernelSymmetry<2>(r, v0, v1);
-    else KernelSymmetry<3>(r, v0, v1);
+    SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelSymmetry<2, NSC>(r, v0, v1); else KernelSymmetry<3, NSC>(r, v0, v1));
   } else {
-    if (nDim == 2) KernelBoundaryFlux<2>(r, static_cast<int>(p.kind), v0, v1, lastSub);
-    else KernelBoundaryFlux<3>(r, static_cast<int>(p.kind), v0, v1, lastSub);
+    SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelBoundaryFlux<2, NSC>(r, static_cast<int>(p.kind), v0, v1, lastSub); else KernelBoundaryFlux<3, NSC>(r, static_cast<int>(p.kind), v0, v1, lastSub));
   }
   Kokkos::fence();
   P.kernel += timer.seconds();

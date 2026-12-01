@@ -2,6 +2,45 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-12-01 — refinement round R2 (Madan: register pressure, assembly maps, Krylov fusion, 32-bit indices)
+Nothing merged. Dev code (4 commits; g++ -fsyntax-only Kokkos Serial with/without HAVE_MPI, without HAVE_KOKKOS,
+and -DSU2_KOKKOS_NEMO_GENERIC_ONLY; clang-CUDA device compile + ptxas sm_70 for G/H; NOT built/run):
+- E fc20c6c persistent ILU update map (CSysMatrix.hpp/.cpp, CSysMatrixKokkos.cpp) — default ON, must be bitwise.
+  Startup "[KOKKOS] ILU update map: ON". Control SU2_KOKKOS_ILU_UPDMAP=0.
+- F 3c4150e fused BiCGSTAB (KokkosVectorOps.hpp, CSysSolve.cpp) — default ON, must be bitwise (serial, np=2).
+  Control SU2_KOKKOS_KRYLOV_FUSE=0.
+- G b0980a2 compile-time species capacity <ND, NSC> in the heavy kernels (AUSM/Roe/MSW/LAX/Viscous hpp, Upwind,
+  Viscous, Centered, ResidualKernels.hpp/.inl, BCFlux2D/3D, Source, Wall, Residual.cpp, NEMOGasKokkos.hpp,
+  CNEMOKokkosData.hpp/.cpp) — default ON, must be bitwise. Startup "[KOKKOS_NEMO] kernel species capacity
+  (refinement G): 5 (specialized)" for AIR-5, "2" for N2. Control SU2_KOKKOS_NEMO_SPECIALIZE=0 (-> 8 (generic)).
+  Opt-in build flags: -DSU2_KOKKOS_NEMO_GENERIC_ONLY; -DSU2_KOKKOS_NEMO_LB_THREADS=256 -DSU2_KOKKOS_NEMO_LB_BLOCKS=2.
+- H 7661b9f 32-bit indices in row SpMV / hybrid ILU + unrolled fixed SpMV — active only with SU2_KOKKOS_SPMV=row /
+  SU2_KOKKOS_ILU_APPLY=hybrid. Control SU2_KOKKOS_INDEX32=0.
+Order: review-58 queue (invcp) -> R1 queue -> this queue. Logs under validation_logs/2026-12-01_refine2/, INDEX row each.
+G1 env as before (strict, REF_MODE=HOST RES_TOL=0 FIELD_TOL=0); A/B = YES both sides, env on vs off, cmp_outputs bitwise.
+1. Build strict + serial + strict-mpi (CSysMatrix.hpp + NEMOGasKokkos.hpp changed: full rebuild; more template
+   instantiations -> longer compile) -> build-r2-{strict,serial,strict-mpi}-r1.log. Note the build wall time in the row.
+   Compile error = fix it yourself (smallest change), note it.
+2. Regress 19-case default list (strict) -> g1-r2-regress-r1.log (E, F, G all default ON; must be 19/19 bitwise). Paste
+   the capacity line of 3 cases (which nSpecies they have).
+3. A/B per refinement on invwedge_ausm super_cat axi_visccone invper_ausm (ab-r2-{E,F,G}-r1.log):
+   E: SU2_KOKKOS_ILU_UPDMAP=0 vs default; also SU2_KOKKOS_ILU_BUILD=row; also with SU2_KOKKOS_PRECOND_VERIFY=1
+      (compares must be non-bitwise=0) and EXTRA_CFG="LINEAR_SOLVER_ILU_FILL_IN= 1".
+   F: SU2_KOKKOS_KRYLOV_FUSE=0 vs default; plus NP=2 strict-mpi invper_ausm.
+   G: SU2_KOKKOS_NEMO_SPECIALIZE=0 vs default; include smol_maxwell, partial_cat, thermalbath (other species counts).
+4. H: SU2_KOKKOS_SPMV=row SU2_KOKKOS_ILU_APPLY=hybrid with SU2_KOKKOS_INDEX32=0 vs default -> ab-r2-H-r1.log.
+5. Build variant check: configure a strict build with -DSU2_KOKKOS_NEMO_GENERIC_ONLY (compile only) ->
+   build-r2-generic-r1.log (rc=0 required).
+6. On FAIL: SU2_KOKKOS_STAGE_VERIFY=1 / SU2_KOKKOS_PRECOND_VERIFY=1, <= 20 compare lines; 3 sessions stuck ->
+   `HEAVY: refine-<E|F|G|H>: <symptom>`.
+7. All green (R1 + R2) -> `reason: MERGE: refine-R1+R2 (A..H) — …`.
+Madan (V100, after the CUDA build; archive under validation_logs/2026-12-01_g7-refine2/):
+  a) static resources: `bash TestCases/kokkos_nemo/gpu_resource_report.sh static build-kokkos-cuda/SU2_CFD/src/SU2_CFD`
+     for the default build and a -DSU2_KOKKOS_NEMO_GENERIC_ONLY build (before/after of G with nvcc);
+  b) occupancy: `bash TestCases/kokkos_nemo/gpu_resource_report.sh occupancy <run dir of super_cat> <binary>` (ITER small);
+  c) timing super_cat / axi_visccone, 3 runs each: default; SU2_KOKKOS_NEMO_SPECIALIZE=0; launch-bounds build
+     (-DSU2_KOKKOS_NEMO_LB_THREADS=256 -DSU2_KOKKOS_NEMO_LB_BLOCKS=2); plus R1's SPMV=row / ILU_APPLY=hybrid.
+
 ## 2026-12-01 — duplicate request 20261130T225905-6f96f11ecb answered
 Same content as the request answered in review 58: viscjac is already merged (su2kokkos e911a67). Do the review-58 queue
 (inverse-design gate), then the refinement R1 queue below.

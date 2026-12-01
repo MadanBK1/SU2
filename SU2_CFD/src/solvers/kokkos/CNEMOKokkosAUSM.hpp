@@ -83,9 +83,10 @@ KOKKOS_INLINE_FUNCTION bool CheckNonPhys(int ns, int nd, const double* V) {
  * \brief The MUSCL block of Upwind_Residual: Project_Grad (CSolver::MUSCL_Reconstruction + umusclProjection),
  *        edge limiter lim_ij, reconstructed Primitive_i/j (entries >= nPrimVarGrad stay 0 as on the CPU).
  */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void Reconstruct(const UpwArgs& a, unsigned long iPoint, unsigned long jPoint, double* Primitive_i,
                                         double* Primitive_j) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nvg = a.nPrimVarGrad;
   double Vector_ij[ND] = {0.0};
   for (int iDim = 0; iDim < ND; iDim++) Vector_ij[iDim] = a.coord(jPoint, iDim) - a.coord(iPoint, iDim);
@@ -137,11 +138,12 @@ KOKKOS_INLINE_FUNCTION void Reconstruct(const UpwArgs& a, unsigned long iPoint, 
  * \brief CUpwAUSM_SLAU_Base_NEMO::ComputeResidual (+ ComputeInterfaceQuantities of CUpwAUSM_NEMO / CUpwAUSMPLUSM_NEMO,
  *        CUpwAUSMPLUSUP2_NEMO, + ComputeJacobian if implicit). Jacobians are row-major nVar x nVar.
  */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void AUSMResidual(const UpwArgs& a, const double* Normal, const double* V_i, const double* V_j,
                                          const double* eve_i, const double* eve_j, const double* dPdU_i,
                                          const double* dPdU_j, double Gamma_i, double Gamma_j, double Sensor_i,
                                          double Sensor_j, double* Flux, double* Jacobian_i, double* Jacobian_j) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const NEMOGasTables& g = a.gas;
   const int nSpecies = a.ns, nDim = ND, nVar = a.nVar, nEl = a.nElNum;
   const NEMOPrimIndices idx(nSpecies, ND);

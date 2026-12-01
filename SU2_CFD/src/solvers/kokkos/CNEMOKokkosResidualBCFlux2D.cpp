@@ -18,7 +18,9 @@
 #include "CNEMOKokkosResidualKernels.inl"
 
 namespace nemo_kokkos_res {
-template void KernelBoundaryFlux<2>(const ResArgs&, int, unsigned long, unsigned long, long&);
+#define SU2_NEMO_INST_KernelBoundaryFlux_2(NSC_) template void KernelBoundaryFlux<2, NSC_>(const ResArgs&, int, unsigned long, unsigned long, long&);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelBoundaryFlux_2)
+#undef SU2_NEMO_INST_KernelBoundaryFlux_2
 }  // namespace nemo_kokkos_res
 
 #endif  // HAVE_KOKKOS

@@ -166,7 +166,13 @@ CNEMOKokkosData::CNEMOKokkosData(CGeometry* geometry, const CConfig* config, CNE
     std::cout << "[KOKKOS_NEMO] device Cons2Prim enabled (exec space " << exec_space::name() << ", nPoint " << nPoint
               << ", nEdge " << geo.nEdge << ", nSpecies " << nSpecies << (implicit ? ", implicit" : ", explicit")
               << ")" << std::endl
-              << "[KOKKOS_NEMO] edge assembly (upwind, viscous): " << EdgeColoringReport() << std::endl;
+              << "[KOKKOS_NEMO] edge assembly (upwind, viscous): " << EdgeColoringReport() << std::endl
+              << "[KOKKOS_NEMO] kernel species capacity (refinement G): " << su2kokkos::nemo::SpeciesCapacity(nSpecies)
+              << (su2kokkos::nemo::SpeciesCapacity(nSpecies) == su2kokkos::nemo::MAXNS ? " (generic)" : " (specialized)")
+#if defined(SU2_KOKKOS_NEMO_LB_THREADS) && defined(SU2_KOKKOS_NEMO_LB_BLOCKS)
+              << ", launch bounds " << SU2_KOKKOS_NEMO_LB_THREADS << "x" << SU2_KOKKOS_NEMO_LB_BLOCKS
+#endif
+              << std::endl;
 }
 
 CNEMOKokkosData::~CNEMOKokkosData() { PrintPerf(); }
