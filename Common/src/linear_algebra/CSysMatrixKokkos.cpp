@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <sstream>
 #include <Kokkos_Core.hpp>
 #include <vector>
 
@@ -732,13 +733,17 @@ void SegmentLevels(const std::vector<unsigned long>& ptr, unsigned long nLev, un
 unsigned long CountWide(const std::vector<unsigned long>& seg);
 
 /*! \brief SU2_KOKKOS_ILU_APPLY=persistent (default, reference) | hybrid; SU2_KOKKOS_ILU_WIDE=<rows> (default 256). */
+/*! \brief Threshold value meaning "auto-tune" (R3): SU2_KOKKOS_ILU_WIDE=auto, the default of the hybrid apply. */
+constexpr unsigned long ILU_WIDE_AUTO = std::numeric_limits<unsigned long>::max();
+
 unsigned long ILUApplyWideThreshold() {
   static const unsigned long wide = [] {
     const char* mode = std::getenv("SU2_KOKKOS_ILU_APPLY");
     if (mode == nullptr || std::string(mode) == "persistent") return 0ul;
     if (std::string(mode) != "hybrid") SU2_MPI::Error("SU2_KOKKOS_ILU_APPLY must be persistent or hybrid.", CURRENT_FUNCTION);
     const char* w = std::getenv("SU2_KOKKOS_ILU_WIDE");
-    const long v = w ? std::atol(w) : 256;
+    if (w == nullptr || std::string(w) == "auto") return ILU_WIDE_AUTO;
+    const long v = std::atol(w);
     return static_cast<unsigned long>(v < 1 ? 1 : v);
   }();
   return wide;
@@ -903,28 +908,57 @@ void CSysMatrix<ScalarType>::KokkosILUApplyHybrid(const CSysVector<ScalarType>& 
 
   const unsigned long n_levels = levels_ilu.getOuterSize();
   const unsigned long* level_ptr_h = levels_ilu.outerPtr();
+  EnsureKokkosIndex32(true);
+  const unsigned long bsz = nVar, bent = nVar * nVar, nPD = nPointDomain;
+  const bool idx32 = (d_col_ind_ilu32 != nullptr && d_ilu_level_rows32 != nullptr);
+  auto sweeps = [&](const std::vector<unsigned long>& seg) {
+    if (idx32)
+      ILUHybridSweeps<ScalarType, std::uint32_t>(seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
+                                                 d_col_ind_ilu32, d_ilu_level_ptr, d_ilu_level_rows32,
+                                                 vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
+    else
+      ILUHybridSweeps<ScalarType, unsigned long>(seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
+                                                 d_col_ind_ilu, d_ilu_level_ptr, d_ilu_level_rows,
+                                                 vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
+  };
+
   if (ilu_apply_seg.empty() && n_levels > 0) {
     const std::vector<unsigned long> ptr(level_ptr_h, level_ptr_h + n_levels + 1);
-    SegmentLevels(ptr, n_levels, ILUApplyWideThreshold(), ilu_apply_seg);
+    unsigned long wide = ILUApplyWideThreshold();
+    std::ostringstream tuneReport;
+    if (wide == ILU_WIDE_AUTO) {
+      /*--- R3 auto-tuning: every threshold gives bitwise identical results (rows of a level are independent and
+       *    each row keeps its statements), so the first apply times a few candidates on the actual factors and
+       *    keeps the fastest. Adapts to the device (launch latency vs. single-team throughput: V100, GH200,
+       *    Intel GPUs) and to the level-width distribution of the mesh. 1 = every level launched, 2^62 = every
+       *    level in single-team segments (the persistent schedule). Each candidate: best of 2 (first = warm-up). ---*/
+      const unsigned long cand[] = {1ul, 32ul, 64ul, 128ul, 256ul, 512ul, 1024ul, 4096ul, 1ul << 62};
+      double best = 1e300;
+      tuneReport << " auto:";
+      for (const auto c : cand) {
+        std::vector<unsigned long> seg;
+        SegmentLevels(ptr, n_levels, c, seg);
+        double t = 1e300;
+        for (int rep = 0; rep < 2; ++rep) {
+          Kokkos::Timer timer;
+          sweeps(seg); /*--- fenced inside ---*/
+          t = std::min(t, timer.seconds());
+        }
+        tuneReport << " " << (c == (1ul << 62) ? std::string("inf") : std::to_string(c)) << "=" << t * 1e6 << "us";
+        if (t < best) { best = t; wide = c; }
+      }
+    }
+    SegmentLevels(ptr, n_levels, wide, ilu_apply_seg);
     static bool reported = false;
     if (!reported && SU2_MPI::GetRank() == MASTER_NODE) {
       reported = true;
-      std::cout << "[KOKKOS] ILU device apply: hybrid (wide >= " << ILUApplyWideThreshold() << " rows; levels="
-                << n_levels << " wide=" << CountWide(ilu_apply_seg) << " segments=" << ilu_apply_seg.size() / 3 << ")"
-                << std::endl;
+      std::cout << "[KOKKOS] ILU device apply: hybrid (wide >= "
+                << (wide == (1ul << 62) ? std::string("inf") : std::to_string(wide)) << " rows; levels=" << n_levels
+                << " wide=" << CountWide(ilu_apply_seg) << " segments=" << ilu_apply_seg.size() / 3 << ")"
+                << tuneReport.str() << std::endl;
     }
   }
-
-  EnsureKokkosIndex32(true);
-  const unsigned long bsz = nVar, bent = nVar * nVar, nPD = nPointDomain;
-  if (d_col_ind_ilu32 != nullptr && d_ilu_level_rows32 != nullptr)
-    ILUHybridSweeps<ScalarType, std::uint32_t>(ilu_apply_seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
-                                               d_col_ind_ilu32, d_ilu_level_ptr, d_ilu_level_rows32,
-                                               vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
-  else
-    ILUHybridSweeps<ScalarType, unsigned long>(ilu_apply_seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
-                                               d_col_ind_ilu, d_ilu_level_ptr, d_ilu_level_rows,
-                                               vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
+  sweeps(ilu_apply_seg);
 }
 
 template <class ScalarType>
