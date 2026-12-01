@@ -666,6 +666,172 @@ void CSysMatrix<ScalarType>::EnsureKokkosILUStructure() {
  * using dependency levels. Rows in one level are independent, while levels are
  * fenced to preserve the exact triangular dependency ordering portably across
  * CUDA, HIP, and SYCL execution spaces. ---*/
+/*--- Refinement D (2026-12-01): hybrid level-scheduled ILU apply. ---*/
+namespace {
+void SegmentLevels(const std::vector<unsigned long>& ptr, unsigned long nLev, unsigned long wide,
+                   std::vector<unsigned long>& seg); /*--- defined with the LU_SGS apply below ---*/
+unsigned long CountWide(const std::vector<unsigned long>& seg);
+
+/*! \brief SU2_KOKKOS_ILU_APPLY=persistent (default, reference) | hybrid; SU2_KOKKOS_ILU_WIDE=<rows> (default 256). */
+unsigned long ILUApplyWideThreshold() {
+  static const unsigned long wide = [] {
+    const char* mode = std::getenv("SU2_KOKKOS_ILU_APPLY");
+    if (mode == nullptr || std::string(mode) == "persistent") return 0ul;
+    if (std::string(mode) != "hybrid") SU2_MPI::Error("SU2_KOKKOS_ILU_APPLY must be persistent or hybrid.", CURRENT_FUNCTION);
+    const char* w = std::getenv("SU2_KOKKOS_ILU_WIDE");
+    const long v = w ? std::atol(w) : 256;
+    return static_cast<unsigned long>(v < 1 ? 1 : v);
+  }();
+  return wide;
+}
+
+constexpr unsigned long ILU_MAX_BLOCK = 20; /*--- rhs size of the persistent backward kernel ---*/
+
+/*! \brief Forward row of the ILU apply: statements of KokkosILUForwardPersistent's row body. */
+template <class T>
+KOKKOS_INLINE_FUNCTION void DeviceILUForwardRow(unsigned long i, const T* factors, const unsigned long* rows,
+                                                const unsigned long* diagonal, const unsigned long* columns,
+                                                const T* input, T* output, unsigned long block_size,
+                                                unsigned long block_entries) {
+  const auto out_i = i * block_size;
+  for (unsigned long i_var = 0; i_var < block_size; ++i_var) output[out_i + i_var] = input[out_i + i_var];
+  for (auto index = rows[i]; index < diagonal[i]; ++index) {
+    const auto j = columns[index];
+    const auto out_j = j * block_size;
+    const auto block = factors + index * block_entries;
+    for (unsigned long i_var = 0; i_var < block_size; ++i_var) {
+      T value = 0;
+      for (unsigned long j_var = 0; j_var < block_size; ++j_var) value += block[i_var * block_size + j_var] * output[out_j + j_var];
+      output[out_i + i_var] -= value;
+    }
+  }
+}
+
+/*! \brief Backward row of the ILU apply: statements of KokkosILUBackwardPersistent's row body. */
+template <class T>
+KOKKOS_INLINE_FUNCTION void DeviceILUBackwardRow(unsigned long i, const T* factors, const unsigned long* rows,
+                                                 const unsigned long* diagonal, const unsigned long* columns, T* output,
+                                                 unsigned long block_size, unsigned long block_entries,
+                                                 unsigned long domain_points) {
+  const auto out_i = i * block_size;
+  T rhs[ILU_MAX_BLOCK];
+  for (unsigned long i_var = 0; i_var < block_size; ++i_var) rhs[i_var] = output[out_i + i_var];
+  for (auto index = diagonal[i] + 1; index < rows[i + 1]; ++index) {
+    const auto j = columns[index];
+    if (j >= domain_points) break; /*--- halo columns are not part of the local triangular solve ---*/
+    const auto out_j = j * block_size;
+    const auto block = factors + index * block_entries;
+    for (unsigned long i_var = 0; i_var < block_size; ++i_var) {
+      T value = 0;
+      for (unsigned long j_var = 0; j_var < block_size; ++j_var) value += block[i_var * block_size + j_var] * output[out_j + j_var];
+      rhs[i_var] -= value;
+    }
+  }
+  const auto inv_diag = factors + diagonal[i] * block_entries;
+  for (unsigned long i_var = 0; i_var < block_size; ++i_var) {
+    T value = 0;
+    for (unsigned long j_var = 0; j_var < block_size; ++j_var) value += inv_diag[i_var * block_size + j_var] * rhs[j_var];
+    output[out_i + i_var] = value;
+  }
+}
+}  // namespace
+
+/*!
+ * \brief Refinement D: hybrid ILU apply. Levels with >= wide rows run as one RangePolicy launch each (all SMs);
+ *        runs of consecutive narrow levels run in one single-team launch with team barriers (as the persistent
+ *        kernel). Backward: the same segments in reverse order, levels reversed inside each segment. Rows of a level
+ *        are independent and each row executes the persistent kernel's statements -> bitwise identical results.
+ *        Public member (encloses KOKKOS_LAMBDA, nvcc rule).
+ */
+template <class ScalarType>
+void CSysMatrix<ScalarType>::KokkosILUApplyHybrid(const CSysVector<ScalarType>& vec, CSysVector<ScalarType>& prod) const {
+  using execution_space = Kokkos::DefaultExecutionSpace;
+  using team_policy = Kokkos::TeamPolicy<execution_space>;
+  using member_type = typename team_policy::member_type;
+  using range_policy = Kokkos::RangePolicy<execution_space, Kokkos::IndexType<unsigned long>>;
+  execution_space exec;
+  const int team_size = static_cast<int>(std::min<long>(64, static_cast<long>(exec.concurrency())));
+
+  if (nVar != nEqn || nVar > ILU_MAX_BLOCK)
+    SU2_MPI::Error("Kokkos hybrid ILU apply needs square blocks <= 20.", CURRENT_FUNCTION);
+
+  const unsigned long n_levels = levels_ilu.getOuterSize();
+  const unsigned long* level_ptr_h = levels_ilu.outerPtr();
+  if (ilu_apply_seg.empty() && n_levels > 0) {
+    const std::vector<unsigned long> ptr(level_ptr_h, level_ptr_h + n_levels + 1);
+    SegmentLevels(ptr, n_levels, ILUApplyWideThreshold(), ilu_apply_seg);
+    static bool reported = false;
+    if (!reported && SU2_MPI::GetRank() == MASTER_NODE) {
+      reported = true;
+      std::cout << "[KOKKOS] ILU device apply: hybrid (wide >= " << ILUApplyWideThreshold() << " rows; levels="
+                << n_levels << " wide=" << CountWide(ilu_apply_seg) << " segments=" << ilu_apply_seg.size() / 3 << ")"
+                << std::endl;
+    }
+  }
+
+  const auto factors = d_ILU_matrix;
+  const auto rows = d_row_ptr_ilu;
+  const auto diagonal = d_dia_ptr_ilu;
+  const auto columns = d_col_ind_ilu;
+  const auto level_ptr = d_ilu_level_ptr;
+  const auto level_rows = d_ilu_level_rows;
+  const auto input = vec.GetDevicePointer();
+  const auto output = prod.GetDevicePointer();
+  const unsigned long bsz = nVar, bent = nVar * nVar, nPD = nPointDomain;
+
+  /*--- Forward sweep: segments in level order on one execution-space instance (stream order = level order). ---*/
+  for (size_t s = 0; s + 2 < ilu_apply_seg.size(); s += 3) {
+    const unsigned long l0 = ilu_apply_seg[s], l1 = ilu_apply_seg[s + 1];
+    if (ilu_apply_seg[s + 2]) {
+      for (auto level = l0; level < l1; ++level)
+        Kokkos::parallel_for("SU2::KokkosILUForwardLevel", range_policy(exec, level_ptr_h[level], level_ptr_h[level + 1]),
+                             KOKKOS_LAMBDA(const unsigned long k) {
+                               DeviceILUForwardRow(level_rows[k], factors, rows, diagonal, columns, input, output, bsz, bent);
+                             });
+    } else {
+      Kokkos::parallel_for(
+          "SU2::KokkosILUForwardSegment", team_policy(exec, 1, team_size), KOKKOS_LAMBDA(const member_type& team) {
+            for (unsigned long level = l0; level < l1; ++level) {
+              Kokkos::parallel_for(Kokkos::TeamThreadRange(team, level_ptr[level], level_ptr[level + 1]),
+                                   [&](const unsigned long k) {
+                                     DeviceILUForwardRow(level_rows[k], factors, rows, diagonal, columns, input, output,
+                                                         bsz, bent);
+                                   });
+              team.team_barrier();
+            }
+          });
+    }
+  }
+
+  /*--- Backward sweep: segments and levels in reverse order. ---*/
+  for (size_t s = ilu_apply_seg.size(); s >= 3; s -= 3) {
+    const unsigned long l0 = ilu_apply_seg[s - 3], l1 = ilu_apply_seg[s - 2];
+    if (ilu_apply_seg[s - 1]) {
+      for (auto lp1 = l1; lp1 > l0; --lp1) {
+        const auto level = lp1 - 1;
+        Kokkos::parallel_for("SU2::KokkosILUBackwardLevel", range_policy(exec, level_ptr_h[level], level_ptr_h[level + 1]),
+                             KOKKOS_LAMBDA(const unsigned long k) {
+                               DeviceILUBackwardRow(level_rows[k], factors, rows, diagonal, columns, output, bsz, bent, nPD);
+                             });
+      }
+    } else {
+      Kokkos::parallel_for(
+          "SU2::KokkosILUBackwardSegment", team_policy(exec, 1, team_size), KOKKOS_LAMBDA(const member_type& team) {
+            for (unsigned long lp1 = l1; lp1 > l0; --lp1) {
+              const auto level = lp1 - 1;
+              Kokkos::parallel_for(Kokkos::TeamThreadRange(team, level_ptr[level], level_ptr[level + 1]),
+                                   [&](const unsigned long k) {
+                                     DeviceILUBackwardRow(level_rows[k], factors, rows, diagonal, columns, output, bsz,
+                                                          bent, nPD);
+                                   });
+              team.team_barrier();
+            }
+          });
+    }
+  }
+  exec.fence("SU2::Kokkos hybrid ILU triangular solve complete");
+}
+
 template <class ScalarType>
 void CSysMatrix<ScalarType>::KokkosComputeILUPreconditioner(const CSysVector<ScalarType>& vec,
                                                             CSysVector<ScalarType>& prod,
@@ -681,6 +847,14 @@ void CSysMatrix<ScalarType>::KokkosComputeILUPreconditioner(const CSysVector<Sca
   if (vec.GetNVar() != nVar || prod.GetNVar() != nVar)
     SU2_MPI::Error("Incompatible vector dimensions in Kokkos ILU apply.", CURRENT_FUNCTION);
 #endif
+
+  /*--- Refinement D: SU2_KOKKOS_ILU_APPLY=hybrid (this persistent kernel stays the default reference). ---*/
+  if (ILUApplyWideThreshold() > 0) {
+    KokkosILUApplyHybrid(vec, prod);
+    if (config->GetKokkosGPUAwareMPI()) KokkosGPUAwareHaloExchange(prod, geometry, false);
+    else KokkosHostStagedHaloExchange(prod, geometry, false);
+    return;
+  }
 
   using execution_space = Kokkos::DefaultExecutionSpace;
   using team_policy = Kokkos::TeamPolicy<execution_space>;

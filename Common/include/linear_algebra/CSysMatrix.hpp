@@ -206,6 +206,8 @@ class CSysMatrix {
    *    3 entries per segment {first level, end level, wide (1: one RangePolicy launch per level, 0: one single-team
    *    launch looping over the levels with team barriers)}. ---*/
   mutable std::vector<unsigned long> lusgs_fwd_ptr_h, lusgs_bwd_ptr_h, lusgs_fwd_seg, lusgs_bwd_seg;
+  /*! \brief Refinement D: ILU apply segments (level begin, level end, wide flag) for SU2_KOKKOS_ILU_APPLY=hybrid. */
+  mutable std::vector<unsigned long> ilu_apply_seg;
   mutable unsigned long kokkos_lusgs_applies = 0, kokkos_lusgs_verify = 0, kokkos_lusgs_verify_nonbitwise = 0;
   mutable double kokkos_lusgs_seconds = 0.0;
 
@@ -971,6 +973,10 @@ class CSysMatrix {
   /*! rief Apply the already-built ILU factors entirely in Kokkos device memory. */
   void KokkosComputeILUPreconditioner(const CSysVector<ScalarType>& vec, CSysVector<ScalarType>& prod,
                                       CGeometry* geometry, const CConfig* config) const;
+
+  /*! \brief Refinement D: hybrid level-scheduled ILU triangular solves (wide levels = one launch each, narrow runs
+   *         = single-team segments); bitwise identical to the persistent kernel. No halo exchange (caller). */
+  void KokkosILUApplyHybrid(const CSysVector<ScalarType>& vec, CSysVector<ScalarType>& prod) const;
 
   /*! \brief 4.6: ComputeLU_SGSPreconditioner on the device (level-scheduled sweeps, same per-row arithmetic).
    *         Reads d_matrix; A/B vs the host apply with SU2_KOKKOS_PRECOND_VERIFY=1. */
