@@ -1,0 +1,11 @@
+### mktarget-invwedge-r1
+### Mon Nov 30 10:54:48 PM EST 2026
+### CMD: python3 TestCases/kokkos_nemo/make_targetcp.py --mesh /home/mpr7366/software/AgenticTest/kk/meshes/invwedge.su2 --marker Euler,Wall /home/mpr7366/software/AgenticTest/kk/runs/TargetCp_invwedge.dat
+wrote /home/mpr7366/software/AgenticTest/kk/runs/TargetCp_invwedge.dat (369 points of marker(s) Euler,Wall, ndim 2)
+rc=0
+### head -3:
+"PointID", "x", "y", "Pressure", "Pressure_Coefficient"
+0, 0.0, 0.0, 0.0, 0.2
+1, -0.05, 0.0, 0.0, 0.195
+### line count:
+370 /home/mpr7366/software/AgenticTest/kk/runs/TargetCp_invwedge.dat

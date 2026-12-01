@@ -143,3 +143,5 @@ LOOP HINT: 2026-11-30T08:09:04-05:00 no progress for 3 rounds on the current ite
 READY FOR REVIEW: MERGE: viscjac (review-57 steps 1-6 ALL GREEN: G1 strict/legacy/native bitwise + 19-case regress bitwise + conv A/B PASS + selftests; logs validation_logs/2026-11-29_viscjac/ committed). Files: CNEMONumerics.hpp, NEMO_diffusion.cpp, CNEMONSSolver.cpp, CNEMOKokkosViscous.hpp/.cpp, CNEMOKokkosResidual.cpp, check.sh, cmp_outputs.py, make_targetcp.py. NOTE: 4.6-AnalyzeInv is 6/7 done; substep 4 (inverse design _tgt/_invcp) BLOCKED — needs reviewer/Dev rework of the NEMO surface-Cp gate (no data rows / no Pressure_Coefficient; residuals NO==YES bitwise, correctness fine; evidence validation_logs/2026-11-29_anlz/probe-tgtmark.log + g1-invcp-r2.log).
 
 - 2026-11-30T22:48:12-05:00 [loop] round 309 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261130_220825_309.log
+
+- 2026-11-30T23:09:07-05:00 [loop] round 310 ended rc=1 with progress. Log: /home/mpr7366/software/AgenticTest/agent_logs/round_20261130_224832_310.log
