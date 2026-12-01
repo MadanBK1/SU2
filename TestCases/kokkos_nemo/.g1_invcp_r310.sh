@@ -3,18 +3,22 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 1
 export SU2_ROOT=/home/mpr7366/software/AgenticTest/SU2
+export MESH_DIR=/home/mpr7366/software/AgenticTest/kk/meshes
 export RUN_DIR=/home/mpr7366/software/AgenticTest/kk/runs
 export BIN=$SU2_ROOT/build-kokkos-strict/SU2_CFD/src/SU2_CFD
 export REF_MODE=HOST RES_TOL=0 FIELD_TOL=0
-export EXTRA_FILES=$RUN_DIR/TargetCp_invwedge.dat
+export EXTRA_FILES=$RUN_DIR/TargetCp.dat
 export RUN_TAG=_invcp
 export EXTRA_CFG="INV_DESIGN_CP= YES;HISTORY_OUTPUT= (ITER, RMS_RES, CP_DIFF)"
 D=validation_logs/2026-12-01_invcp
-LOG=$D/g1-invcp-r3.log
+LOG=$D/g1-invcp-r5.log
 T=TestCases/kokkos_nemo
 mkdir -p "$D"
+# r5 fix: SetCpInverseDesign (CFlowOutput.cpp:1976) hard-codes base name "TargetCp" -> "TargetCp.dat";
+# check.sh copies EXTRA_FILES under its original name, so stage it as TargetCp.dat for the code to find.
+cp -f "$RUN_DIR/TargetCp_invwedge.dat" "$RUN_DIR/TargetCp.dat"
 {
-  echo "### g1-invcp-r3 (review 58 step 2)"
+  echo "### g1-invcp-r5 (review 58 step 2; r3 INVALID MESH_DIR unset; r4 bitwise PASS but CP_DIFF=0: file staged as TargetCp_invwedge.dat, code reads TargetCp.dat)"
   echo "### $(date)"
   echo "### env: BIN=$BIN REF_MODE=HOST RES_TOL=0 FIELD_TOL=0"
   echo "### EXTRA_FILES=$EXTRA_FILES RUN_TAG=_invcp"
