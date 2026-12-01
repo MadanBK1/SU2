@@ -5,7 +5,7 @@ Qwen loop stopped (`~/software/AgenticTest/STOP_AGENT` exists), ollama stopped �
 This folder: `validation_logs/2026-12-01_jacobi-ilu/` (logs, patches, scripts). Last update: 2026-12-01 08:40 EST.
 
 ## Status: code written + benchmarked, verification RUNNING
-Code is committed on branch **`wip/jacobi-ilu`** (pushed to the fork) — NOT merged into `su2kokkos_qwenlocal_agent`.
+Code is committed on branch **`wip/jacobi-ilu`** (pushed to the fork, owner-approved) — NOT merged into `su2kokkos_qwenlocal_agent`.
 Merge only after the gates + converged verification pass and the owner has reviewed (see CLAUDE.local.md).
 Runbook for any session: `CLAUDE.md` (public) + `CLAUDE.local.md` (site, git-ignored; template `.example`).
 
@@ -37,7 +37,8 @@ Run-to-run noise ~20-30% (screening 0.520 vs scan 0.684 for the same config).
 
 ## Verification (in progress)
 - [x] All builds rebuilt with the change (refine_manual.sh build, OUT=this folder): 7/7 rc=0.
-- [ ] GPU, to rms[Rho_0] 1e-10 (report at 1e-8 and 1e-10): super_cat + axi_visccone x {exact, jac2, jacauto},
+- [ ] GPU, to rms[Rho_0] 1e-8 (1e-10 NOT reachable: super_cat exact plateaus at -8.18 after iter 6000,
+      kept as kk/refine_large/verify_jacobi/super_cat/exact_to1e-10_plateau): super_cat + axi_visccone x {exact, jac2, jacauto},
       FGMRES(10,1e-6), true residual + MARKER_ANALYZE mass flow.
       Runs in `~/software/AgenticTest/kk/refine_large/verify_jacobi/<case>/<variant>/`; queue = `verify_jacobi.sh`
       (ONLY="super_cat:jac2 super_cat:jacauto axi_visccone:exact axi_visccone:jac2 axi_visccone:jacauto").

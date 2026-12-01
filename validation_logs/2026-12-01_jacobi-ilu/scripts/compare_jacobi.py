@@ -79,8 +79,8 @@ for c in cases:
         "surface max rel diff", "hist max dlog", "true lin res med/max/miss", "mass imbalance"))
     for v in sorted(os.listdir(cd)):
         d = os.path.join(cd, v)
-        if not os.path.isfile(os.path.join(d, "history.csv")):
-            print("   %-8s missing history" % v)
+        if not os.path.isfile(os.path.join(d, "history.csv")) or not os.path.isfile(os.path.join(d, "restart_flow.csv")):
+            print("   %-8s skipped (no history/restart: run stopped early)" % v)
             continue
         vh, vd, vc = history(d)
         it = vd[-1, vc["Inner_Iter"]]
