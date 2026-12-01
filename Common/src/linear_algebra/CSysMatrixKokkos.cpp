@@ -22,6 +22,17 @@
 #include "../../include/geometry/CGeometry.hpp"
 #include "../../include/toolboxes/allocation_toolbox.hpp"
 
+/*! \brief Device copy of a host vector that is never empty on the device (one value-initialised element when the
+ *         host vector is empty), so the copy never reads past an empty vector's data(). */
+template <class T>
+const T* DeviceCopyNonEmpty(const std::vector<T>& v) {
+  if (v.empty()) {
+    const T zero{};
+    return GPUMemoryAllocation::gpu_alloc_cpy<const T>(&zero, sizeof(T));
+  }
+  return GPUMemoryAllocation::gpu_alloc_cpy<const T>(v.data(), v.size() * sizeof(T));
+}
+
 namespace {
 template <class T>
 using DeviceView = Kokkos::View<T*, typename Kokkos::DefaultExecutionSpace::memory_space,
@@ -700,8 +711,7 @@ void CSysMatrix<ScalarType>::EnsureKokkosILUStructure() {
       }
       for (auto index = row_ptr_ilu[nPointDomain]; index < nnz_ilu; ++index) ptr[index + 1] = pairs.size() / 2;
       d_ilu_upd_ptr = GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(ptr.data(), ptr.size() * sizeof(unsigned long));
-      d_ilu_upd_pair = GPUMemoryAllocation::gpu_alloc_cpy<const std::uint32_t>(
-          pairs.data(), std::max<size_t>(pairs.size(), 1) * sizeof(std::uint32_t));
+      d_ilu_upd_pair = DeviceCopyNonEmpty(pairs); /*--- R3: no read past an empty pairs vector ---*/
     }
     if (SU2_MPI::GetRank() == MASTER_NODE)
       std::cout << "[KOKKOS] ILU update map: " << (d_ilu_upd_ptr ? "ON" : (wanted ? "OFF (32-bit overflow)" : "OFF (SU2_KOKKOS_ILU_UPDMAP=0)"))
@@ -1732,7 +1742,7 @@ void CSysMatrix<ScalarType>::EnsureKokkosLU_SGSStructure() const {
   }
 
   auto up = [](const std::vector<unsigned long>& v) {
-    return GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(v.data(), std::max<size_t>(v.size(), 1) * sizeof(unsigned long));
+    return DeviceCopyNonEmpty(v); /*--- R3: empty level arrays (e.g. no domain rows) ---*/
   };
   d_lusgs_fwd_ptr = up(fp);
   d_lusgs_fwd_rows = up(fr);
@@ -1905,7 +1915,7 @@ void CSysMatrix<ScalarType>::EnsureKokkosLineletStructure(CGeometry* geometry, c
   ll_n_points = pts.size();
 
   auto up = [](const std::vector<unsigned long>& v) {
-    return GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(v.data(), std::max<size_t>(v.size(), 1) * sizeof(unsigned long));
+    return DeviceCopyNonEmpty(v); /*--- R3: empty level arrays (e.g. no domain rows) ---*/
   };
   if (jac.empty()) jac.push_back(0);
   if (pts.empty()) { pts.push_back(0); lblk.push_back(0); ublk.push_back(0); }

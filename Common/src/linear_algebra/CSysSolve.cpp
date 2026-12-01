@@ -1523,7 +1523,8 @@ unsigned long CSysSolve<ScalarType>::BCGSTAB_LinSolver(const CSysVector<ScalarTy
       }
 
       if (config->GetComm_Level() == COMM_FULL) {
-        norm_r = fuse ? (rr > ScalarType(0) ? std::sqrt(rr) : ScalarType(0)) : KokkosLinearAlgebra::Norm(r);
+        /*--- sqrt as Norm (R3): a nonfinite |r|^2 stays nonfinite, so it never passes the convergence test. ---*/
+        norm_r = fuse ? std::sqrt(rr) : KokkosLinearAlgebra::Norm(r);
         if (norm_r < tol * norm0) break;
         if (monitoring && masterRank && ((i + 1) % monitorFreq == 0)) {
           SU2_OMP_MASTER
