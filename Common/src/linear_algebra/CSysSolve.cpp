@@ -684,8 +684,10 @@ unsigned long CSysSolve<ScalarType>::FGMRES_LinSolver(const CSysVector<ScalarTyp
       for (unsigned long k = 0; k <= i; ++k) {
         H(k, i) = h[k];
       }
-      for (unsigned long k = 0; k <= i; ++k) {
-        KokkosLinearAlgebra::AXPY(V[i + 1], -h[k], V[k]);
+      { /*--- refinement B: one fused launch, same per-entry order as the AXPY loop ---*/
+        std::vector<ScalarType> neg(i + 1);
+        for (unsigned long k = 0; k <= i; ++k) neg[k] = -h[k];
+        KokkosLinearAlgebra::MultiAXPY(V[i + 1], neg, V, i + 1);
       }
 
       /*--- SU2 CGS2 pass 2.  Again calculate every coefficient from the same
@@ -694,8 +696,10 @@ unsigned long CSysSolve<ScalarType>::FGMRES_LinSolver(const CSysVector<ScalarTyp
       for (unsigned long k = 0; k <= i; ++k) {
         H(k, i) += dh[k];
       }
-      for (unsigned long k = 0; k <= i; ++k) {
-        KokkosLinearAlgebra::AXPY(V[i + 1], -dh[k], V[k]);
+      { /*--- refinement B: one fused launch, same per-entry order as the AXPY loop ---*/
+        std::vector<ScalarType> neg(i + 1);
+        for (unsigned long k = 0; k <= i; ++k) neg[k] = -dh[k];
+        KokkosLinearAlgebra::MultiAXPY(V[i + 1], neg, V, i + 1);
       }
 
       const ScalarType nrm = KokkosLinearAlgebra::Norm(V[i + 1]);

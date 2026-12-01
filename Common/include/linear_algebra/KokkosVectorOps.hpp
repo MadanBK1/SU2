@@ -12,6 +12,11 @@
 #include <type_traits>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <string>
+#include <algorithm>
+#include <utility>
 
 #include "CSysVector.hpp"
 #include "../parallelization/mpi_structure.hpp"
@@ -159,15 +164,114 @@ inline ScalarType Norm(const CSysVector<ScalarType>& x, bool global_reduce = tru
  * This mirrors the communication semantics of CSysVector::multiDot while
  * keeping the Krylov vectors device-resident.
  */
+/*--- Refinement B (2026-12-01): fused Gram-Schmidt kernels. MultiDot = one array reduction (one launch, one
+ *    device->host result copy) instead of n LocalDot calls; MultiAXPY = one kernel instead of n AXPY launches.
+ *    Per entry the arithmetic and its order are those of the loops (Serial: bitwise identical).
+ *    SU2_KOKKOS_MULTIDOT=loop restores the n-call loops. ---*/
+namespace detail {
+
+inline bool MultiDotFused() {
+  static const bool fused = [] {
+    const char* e = std::getenv("SU2_KOKKOS_MULTIDOT");
+    return !(e != nullptr && std::string(e) == "loop");
+  }();
+  return fused;
+}
+
+/*! \brief Grow-only per-thread device table (+ pinned host side) of vector pointers and coefficients. */
+template <class ScalarType>
+struct GramSchmidtTable {
+  Kokkos::View<std::uintptr_t*> ptr;
+  Kokkos::View<std::uintptr_t*, Kokkos::SharedHostPinnedSpace> hptr;
+  Kokkos::View<ScalarType*> coef;
+  Kokkos::View<ScalarType*, Kokkos::SharedHostPinnedSpace> hcoef;
+
+  static GramSchmidtTable& Get(std::size_t n) {
+    static thread_local GramSchmidtTable* table = nullptr;
+    if (table == nullptr) {
+      table = new GramSchmidtTable();
+      GramSchmidtTable** slot = &table;
+      Kokkos::push_finalize_hook([slot]() {
+        delete *slot;
+        *slot = nullptr;
+      });
+    }
+    if (table->ptr.extent(0) < n) {
+      const auto cap = std::max<std::size_t>(n, 32);
+      table->ptr = decltype(ptr)(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::GS_ptr")), cap);
+      table->hptr = decltype(hptr)(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::GS_hptr")), cap);
+      table->coef = decltype(coef)(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::GS_coef")), cap);
+      table->hcoef = decltype(hcoef)(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::GS_hcoef")), cap);
+    }
+    return *table;
+  }
+
+  void UploadPointers(const std::vector<CSysVector<ScalarType>>& V, std::size_t n) {
+    for (std::size_t k = 0; k < n; ++k) hptr(k) = reinterpret_cast<std::uintptr_t>(V[k].GetDevicePointer());
+    Kokkos::deep_copy(Kokkos::subview(ptr, std::make_pair(std::size_t(0), n)),
+                      Kokkos::subview(hptr, std::make_pair(std::size_t(0), n)));
+  }
+};
+
+/*! \brief Array reduction update[k] += V_k[i] * w[i] (runtime length; class functor for nvcc). */
+template <class ScalarType>
+struct MultiDotFunctor {
+  using value_type = ScalarType[];
+  using size_type = std::size_t;
+  size_type value_count;
+  const std::uintptr_t* ptrs;
+  const ScalarType* w;
+
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long i, ScalarType* update) const {
+    const ScalarType wi = w[i];
+    for (size_type k = 0; k < value_count; ++k) update[k] += reinterpret_cast<const ScalarType*>(ptrs[k])[i] * wi;
+  }
+  KOKKOS_INLINE_FUNCTION void init(ScalarType* update) const {
+    for (size_type k = 0; k < value_count; ++k) update[k] = 0;
+  }
+  KOKKOS_INLINE_FUNCTION void join(ScalarType* dst, const ScalarType* src) const {
+    for (size_type k = 0; k < value_count; ++k) dst[k] += src[k];
+  }
+};
+
+/*! \brief w[i] += alpha_k * V_k[i] for k = 0..n-1 in order (same per-entry sequence as n AXPY calls). */
+template <class ScalarType>
+struct MultiAXPYFunctor {
+  std::size_t n;
+  const std::uintptr_t* ptrs;
+  const ScalarType* alpha;
+  ScalarType* w;
+
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long i) const {
+    ScalarType wi = w[i];
+    for (std::size_t k = 0; k < n; ++k) wi += alpha[k] * reinterpret_cast<const ScalarType*>(ptrs[k])[i];
+    w[i] = wi;
+  }
+};
+
+}  // namespace detail
+
 template <class ScalarType>
 inline std::vector<ScalarType> MultiDot(const std::vector<CSysVector<ScalarType>>& V,
                                         std::size_t n,
                                         const CSysVector<ScalarType>& w,
                                         bool global_reduce = true) {
-  std::vector<ScalarType> local(n);
+  std::vector<ScalarType> local(n, ScalarType(0));
 
-  for (std::size_t k = 0; k < n; ++k) {
-    local[k] = LocalDot(V[k], w);
+  if (!detail::MultiDotFused()) {
+    for (std::size_t k = 0; k < n; ++k) {
+      local[k] = LocalDot(V[k], w);
+    }
+  } else if (n > 0) {
+    for (std::size_t k = 0; k < n; ++k) AssertSameSize(V[k], w, CURRENT_FUNCTION);
+    const auto m = w.GetNElmDomain();
+    if (m > 0) {
+      auto& table = detail::GramSchmidtTable<ScalarType>::Get(n);
+      table.UploadPointers(V, n);
+      const detail::MultiDotFunctor<ScalarType> f{n, table.ptr.data(), w.GetDevicePointer()};
+      Kokkos::parallel_reduce("SU2::KokkosVectorMultiDot", RangePolicy<ScalarType>(0ul, m), f,
+                              Kokkos::View<ScalarType*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged>(local.data(), n));
+    }
   }
 
   if (!global_reduce || SU2_MPI::GetSize() == 1 || n == 0) return local;
@@ -179,6 +283,28 @@ inline std::vector<ScalarType> MultiDot(const std::vector<CSysVector<ScalarType>
                         MPIDatatype<ScalarType>(), MPI_SUM, SU2_MPI::GetComm());
 
   return global;
+}
+
+/*!
+ * \brief y += sum_k alpha[k] * V[k], k = 0..n-1 in order (the CGS2 projection of GMRES); one launch.
+ */
+template <class ScalarType>
+inline void MultiAXPY(CSysVector<ScalarType>& y, const std::vector<ScalarType>& alpha,
+                      const std::vector<CSysVector<ScalarType>>& V, std::size_t n) {
+  if (!detail::MultiDotFused()) {
+    for (std::size_t k = 0; k < n; ++k) AXPY(y, alpha[k], V[k]);
+    return;
+  }
+  const auto m = y.GetLocSize();
+  if (n == 0 || m == 0) return;
+  for (std::size_t k = 0; k < n; ++k) AssertSameSize(V[k], y, CURRENT_FUNCTION);
+  auto& table = detail::GramSchmidtTable<ScalarType>::Get(n);
+  table.UploadPointers(V, n);
+  for (std::size_t k = 0; k < n; ++k) table.hcoef(k) = alpha[k];
+  Kokkos::deep_copy(Kokkos::subview(table.coef, std::make_pair(std::size_t(0), n)),
+                    Kokkos::subview(table.hcoef, std::make_pair(std::size_t(0), n)));
+  const detail::MultiAXPYFunctor<ScalarType> f{n, table.ptr.data(), table.coef.data(), y.GetDevicePointer()};
+  Kokkos::parallel_for("SU2::KokkosVectorMultiAXPY", RangePolicy<ScalarType>(0ul, m), f);
 }
 
 /*--- Synchronization helpers. These are deliberately explicit so solver code can
