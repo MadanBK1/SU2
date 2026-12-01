@@ -856,7 +856,15 @@ constexpr unsigned long ILU_WIDE_AUTO = std::numeric_limits<unsigned long>::max(
 unsigned long ILUApplyWideThreshold() {
   static const unsigned long wide = [] {
     const char* mode = std::getenv("SU2_KOKKOS_ILU_APPLY");
-    if (mode == nullptr || std::string(mode) == "persistent") return 0ul;
+    /*--- R3 review: hybrid is the default (bitwise identical to persistent, 3-5 % faster on the V100 gates);
+     *    SU2_KOKKOS_ILU_APPLY=persistent keeps the single-team reference kernel. ---*/
+    if (mode != nullptr && std::string(mode) == "persistent") return 0ul;
+    if (mode == nullptr) {
+      const char* w0 = std::getenv("SU2_KOKKOS_ILU_WIDE");
+      if (w0 == nullptr || std::string(w0) == "auto") return ILU_WIDE_AUTO;
+      const long v0 = std::atol(w0);
+      return static_cast<unsigned long>(v0 < 1 ? 1 : v0);
+    }
     if (std::string(mode) != "hybrid") SU2_MPI::Error("SU2_KOKKOS_ILU_APPLY must be persistent or hybrid.", CURRENT_FUNCTION);
     const char* w = std::getenv("SU2_KOKKOS_ILU_WIDE");
     if (w == nullptr || std::string(w) == "auto") return ILU_WIDE_AUTO;
@@ -1049,14 +1057,17 @@ void CSysMatrix<ScalarType>::KokkosILUApplyHybrid(const CSysVector<ScalarType>& 
        *    keeps the fastest. Adapts to the device (launch latency vs. single-team throughput: V100, GH200,
        *    Intel GPUs) and to the level-width distribution of the mesh. 1 = every level launched, 2^62 = every
        *    level in single-team segments (the persistent schedule). Each candidate: best of 2 (first = warm-up). ---*/
-      const unsigned long cand[] = {1ul, 32ul, 64ul, 128ul, 256ul, 512ul, 1024ul, 4096ul, 1ul << 62};
+      /*--- R3 review: 5 candidates, 1 timed apply each after one warm-up (was 9 x 2): the tuning overhead showed in
+       *    the 3.5 s gate runs (auto 3.38 s vs fixed 256 3.31 s). ---*/
+      const unsigned long cand[] = {1ul, 64ul, 256ul, 1024ul, 1ul << 62};
       double best = 1e300;
       tuneReport << " auto:";
       for (const auto c : cand) {
         std::vector<unsigned long> seg;
         SegmentLevels(ptr, n_levels, c, seg);
         double t = 1e300;
-        for (int rep = 0; rep < 2; ++rep) {
+        if (c == cand[0]) sweeps(seg); /*--- one warm-up for the whole tuning ---*/
+        for (int rep = 0; rep < 1; ++rep) {
           Kokkos::Timer timer;
           sweeps(seg); /*--- fenced inside ---*/
           t = std::min(t, timer.seconds());
