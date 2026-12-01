@@ -1,0 +1,3 @@
+[LINSOL_TRUE] it=3 est=6.61272e-08 true=6.61272e-08
+[LINSOL_TRUE] it=3 est=1.29818e-08 true=1.29818e-08
+[LINSOL_TRUE] it=3 est=4.85547e-08 true=4.85547e-08

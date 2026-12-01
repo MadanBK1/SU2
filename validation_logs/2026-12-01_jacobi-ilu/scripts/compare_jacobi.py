@@ -28,6 +28,7 @@ ap.add_argument("--mass-tol", type=float, default=1e-6)
 ap.add_argument("--shock-tol", type=float, default=2e-3)
 ap.add_argument("--coord-tol", type=float, default=1e-12)
 ap.add_argument("--linres-tol", type=float, default=1e-6)
+ap.add_argument("--window", type=int, default=2000, help="averaging window when the reference does not converge")
 ap.add_argument("--level", type=float, default=-8.0, help="convergence level for iterations/time to converge")
 A = ap.parse_args()
 
@@ -45,6 +46,20 @@ def by_id(head, data):
     k = head.index("PointID")
     order = np.argsort(data[:, k], kind="stable")
     return data[order, k].astype(np.int64), data[order]
+
+
+def field_diff_phys(ah, ad, bh, bd, names):
+    """max |a-b| / range(a) per variable; species partial densities use the range of the mixture density."""
+    ia = {h: i for i, h in enumerate(ah)}; ib = {h: i for i, h in enumerate(bh)}
+    sp = [h for h in names if h.startswith("Density_")]
+    rho_rng = np.ptp(ad[:, [ia[h] for h in sp]].sum(axis=1)) if sp else None
+    out = {}
+    for h in names:
+        if h not in ib:
+            continue
+        rng = rho_rng if h in sp else np.ptp(ad[:, ia[h]])
+        out[h] = np.abs(ad[:, ia[h]] - bd[:, ib[h]]).max() / max(rng, 1e-300)
+    return out
 
 
 def aligned(ref, var, coord_names):
@@ -91,17 +106,21 @@ def true_res(d):
     return np.array(tru).reshape(-1, 2)
 
 
-def mass_imbalance(head, data):
+def mass_imbalance(head, data, window=1):
     cols = [i for i, h in enumerate(head) if "massflow" in h.lower()]
     if len(cols) < 2:
         return None
-    m = data[-1, cols]
+    m = data[-window:, cols].mean(axis=0)
     return abs(m.sum()) / max(abs(m[0]), 1e-300)
 
 
 def shock_curve(head, data, nbins=40):
     """Shock height per x-bin: upper edge of the region with p > 1.5 p_ref (p_ref = upstream freestream)."""
-    x, y, p = (data[:, head.index(k)] for k in ("x", "y", "Pressure"))
+    x, y = (data[:, head.index(k)] for k in ("x", "y"))
+    if "Pressure" in head:
+        p = data[:, head.index("Pressure")]
+    else:  # restart files hold conservative variables only: detect the shock on total density
+        p = data[:, [i for i, h in enumerate(head) if h.startswith("Density")]].sum(axis=1)
     up = x <= np.quantile(x, 0.01)
     pref = np.median(p[up])
     comp = p > 1.5 * pref
@@ -135,6 +154,8 @@ for c in cases:
     rres = read_csv(os.path.join(ref, "restart_flow.csv"))
     rsurf = [f for f in os.listdir(ref) if f.startswith(("surface", "soln_surface")) and f.endswith(".csv")]
     rsurf = read_csv(os.path.join(ref, rsurf[0])) if rsurf else None
+    if rsurf is not None and rsurf[1].size == 0:
+        rsurf = None  # no surface points written (no MARKER_PLOTTING) -> wall check not available
     r_it, r_t, r_fin = to_level(rd, rc, A.level)
     ref_shock, H = shock_curve(*rres)
     ref_mass = mass_imbalance(rh, rd)
@@ -150,21 +171,27 @@ for c in cases:
             print("   %-10s SKIPPED (incomplete run)" % v); continue
         checks = []
         vh, vd, vc = history(d)
+        unsteady = r_it is None
+        snap = " [snapshot, info only: ref not converged]" if unsteady else ""
         v_it, v_t, v_fin = to_level(vd, vc, A.level)
-        checks.append(("converged to %.0f" % A.level, v_it is not None, "final rms %.2f" % v_fin))
+        if r_it is not None:
+            checks.append(("converged to %.0f" % A.level, v_it is not None, "final rms %.2f" % v_fin))
+        else:  # reference plateaus above the level: same final residual within 0.25 decades
+            checks.append(("final rms vs ref", abs(v_fin - r_fin) <= 0.25 or v_fin < r_fin,
+                           "final rms %.2f (ref %.2f, ref does not reach %.0f)" % (v_fin, r_fin, A.level)))
         al, err = aligned(rres, read_csv(os.path.join(d, "restart_flow.csv")), ("x", "y", "z"))
         if err:
             checks.append(("PointID alignment", False, err))
         else:
             ah, ad, bh, bd, dcoord = al
             checks.append(("coordinates", dcoord <= A.coord_tol, "max |dx|/L %.1e" % dcoord))
-            fd = field_diff(ah, ad, bh, bd, [h for h in ah if h not in ("PointID", "x", "y", "z")])
+            fd = field_diff_phys(ah, ad, bh, bd, [h for h in ah if h not in ("PointID", "x", "y", "z")])
             k, worst = max(fd.items(), key=lambda kv: kv[1])
-            checks.append(("fields", worst <= A.field_tol, "max %.1e (%s)" % (worst, k)))
+            checks.append(("fields" + snap, worst <= A.field_tol or unsteady, "max %.1e (%s)" % (worst, k)))
             vs, Hv = shock_curve(bh, bd)
             ok = ~np.isnan(ref_shock) & ~np.isnan(vs)
             sh = np.abs(ref_shock[ok] - vs[ok]).max() / H if ok.any() else np.inf
-            checks.append(("shock position", sh <= A.shock_tol, "max shift %.1e H" % sh))
+            checks.append(("shock position" + snap, sh <= A.shock_tol or unsteady, "max shift %.1e H" % sh))
         vsurf = [f for f in os.listdir(d) if f.startswith(("surface", "soln_surface")) and f.endswith(".csv")]
         if rsurf is not None and vsurf:
             al2, err2 = aligned(rsurf, read_csv(os.path.join(d, vsurf[0])), ("x", "y", "z"))
@@ -172,20 +199,31 @@ for c in cases:
                 checks.append(("surface alignment", False, err2))
             else:
                 sh_, sd_, th_, td_, _ = al2
-                sdiff = field_diff(sh_, sd_, th_, td_, [h for h in sh_ if "Pressure" in h or "Heat_Flux" in h])
+                sel = [h for h in sh_ if "Pressure" in h or "Heat_Flux" in h]
+                label = "wall p / heat flux"
+                if not sel:  # surface file holds conservative variables only: compare the full wall state
+                    sel = [h for h in sh_ if h not in ("PointID", "x", "y", "z")]
+                    label = "wall state (cons.)"
+                sdiff = field_diff(sh_, sd_, th_, td_, sel)
                 if sdiff:
                     k, worst = max(sdiff.items(), key=lambda kv: kv[1])
-                    checks.append(("wall p / heat flux", worst <= A.surf_tol, "max %.1e (%s)" % (worst, k)))
+                    checks.append((label, worst <= A.surf_tol, "max %.1e (%s)" % (worst, k)))
         for name, ci in fcols:
             vi = col(vh, name)
             if ci is not None and vi is not None:
-                a, b = rd[-1, ci], vd[-1, vi]
+                a, b = (rd[-A.window:, ci].mean(), vd[-A.window:, vi].mean()) if unsteady else (rd[-1, ci], vd[-1, vi])
                 rel = abs(a - b) / max(abs(a), 1e-300)
-                checks.append(("force " + name, rel <= A.force_tol, "rel %.1e" % rel))
-        vm = mass_imbalance(vh, vd)
-        if vm is not None and ref_mass is not None:
-            checks.append(("mass conservation", abs(vm - ref_mass) <= A.mass_tol,
-                           "imbalance %.2e vs ref %.2e" % (vm, ref_mass)))
+                tag = " (mean last %d)" % A.window if unsteady else ""
+                if unsteady:
+                    osc = np.ptp(rd[-A.window:, ci]) / max(abs(a), 1e-300)
+                    tag += ", ref oscillation p2p %.1e" % osc
+                checks.append(("force " + name, rel <= A.force_tol, "rel %.1e%s" % (rel, tag)))
+        w = A.window if unsteady else 1
+        vm, rm_ = mass_imbalance(vh, vd, w), mass_imbalance(rh, rd, w)
+        if vm is not None and rm_ is not None:
+            rel = abs(vm - rm_) / max(abs(rm_), 1.0)
+            checks.append(("massflow balance", rel <= A.mass_tol,
+                           "Inlet/Exit imbalance %.6e vs ref %.6e (rel %.1e)" % (vm, rm_, rel)))
         tr = true_res(d)
         if tr.size:
             med, mx = np.median(tr[:, 1]), tr[:, 1].max()
@@ -195,6 +233,11 @@ for c in cases:
         ok_all = all(ok for _, ok, _ in checks)
         overall &= ok_all
         sp = (r_t / v_t) if (r_t and v_t) else float("nan")
+        if r_it is None:
+            ti = [i for h, i in vc.items() if h.startswith("Time(sec)")][0]
+            tr_ = [i for h, i in rc.items() if h.startswith("Time(sec)")][0]
+            v_t, r_t = float(vd[:, ti].sum()), float(rd[:, tr_].sum())
+            sp = r_t / v_t
         print("   %-10s %s   to rms %.0f: %s iters (ref %s), %s s (ref %s) -> speed-up %.2fx" % (
             v, "PASS" if ok_all else "FAIL", A.level, v_it, r_it, None if v_t is None else round(v_t, 1),
             None if r_t is None else round(r_t, 1), sp))

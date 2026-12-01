@@ -1,0 +1,43 @@
+== axi_visccone   reference=exact: None iters / None s to rms -8, final rms -6.60, mass imbalance 2.61e+01
+   jac2       PASS   to rms -8: None iters (ref None), 1086.5 s (ref 4768.4) -> speed-up 4.39x
+        ok   final rms vs ref       final rms -6.65 (ref -6.60, ref does not reach -8)
+        ok   coordinates            max |dx|/L 0.0e+00
+        ok   fields [snapshot, info only: ref not converged] max 1.8e-02 (Momentum_y)
+        ok   shock position [snapshot, info only: ref not converged] max shift 7.9e-03 H
+        ok   force CD               rel 5.7e-06 (mean last 2000), ref oscillation p2p 2.4e-04
+        ok   force CL               rel 4.2e-06 (mean last 2000), ref oscillation p2p 2.7e-04
+        ok   force HF               rel 1.3e-06 (mean last 2000), ref oscillation p2p 1.7e-04
+        ok   massflow balance       Inlet/Exit imbalance 2.613133e+01 vs ref 2.613133e+01 (rel 1.6e-07)
+        ok   true linear residual   median 4.4e-07 max 1.0e-06, max |log10 true/est| 0.0e+00, 20000 solves
+   jacauto    PASS   to rms -8: None iters (ref None), 1200.7 s (ref 4768.4) -> speed-up 3.97x
+        ok   final rms vs ref       final rms -6.64 (ref -6.60, ref does not reach -8)
+        ok   coordinates            max |dx|/L 0.0e+00
+        ok   fields [snapshot, info only: ref not converged] max 1.9e-02 (Momentum_y)
+        ok   shock position [snapshot, info only: ref not converged] max shift 2.2e-03 H
+        ok   force CD               rel 8.6e-06 (mean last 2000), ref oscillation p2p 2.4e-04
+        ok   force CL               rel 8.4e-06 (mean last 2000), ref oscillation p2p 2.7e-04
+        ok   force HF               rel 2.7e-06 (mean last 2000), ref oscillation p2p 1.7e-04
+        ok   massflow balance       Inlet/Exit imbalance 2.613133e+01 vs ref 2.613133e+01 (rel 1.4e-07)
+        ok   true linear residual   median 2.6e-07 max 1.0e-06, max |log10 true/est| 0.0e+00, 20000 solves
+== super_cat   reference=exact: 4171 iters / 979.1 s to rms -8, final rms -8.00, mass imbalance 4.21e+00
+   jac2       PASS   to rms -8: 4171 iters (ref 4171), 204.1 s (ref 979.1) -> speed-up 4.80x
+        ok   converged to -8        final rms -8.00
+        ok   coordinates            max |dx|/L 0.0e+00
+        ok   fields                 max 3.5e-08 (Momentum_y)
+        ok   shock position         max shift 0.0e+00 H
+        ok   force CD               rel 3.6e-09
+        ok   force CL               rel 1.5e-09
+        ok   force HF               rel 9.2e-09
+        ok   massflow balance       Inlet/Exit imbalance 4.205298e+00 vs ref 4.205298e+00 (rel 0.0e+00)
+        ok   true linear residual   median 7.7e-07 max 1.0e-06, max |log10 true/est| 0.0e+00, 4172 solves
+   jacauto    PASS   to rms -8: 4171 iters (ref 4171), 233.1 s (ref 979.1) -> speed-up 4.20x
+        ok   converged to -8        final rms -8.00
+        ok   coordinates            max |dx|/L 0.0e+00
+        ok   fields                 max 1.4e-08 (Momentum_y)
+        ok   shock position         max shift 0.0e+00 H
+        ok   force CD               rel 1.4e-09
+        ok   force CL               rel 7.7e-10
+        ok   force HF               rel 3.8e-09
+        ok   massflow balance       Inlet/Exit imbalance 4.205298e+00 vs ref 4.205298e+00 (rel 0.0e+00)
+        ok   true linear residual   median 3.1e-07 max 1.0e-06, max |log10 true/est| 0.0e+00, 4172 solves
+OVERALL: PASS

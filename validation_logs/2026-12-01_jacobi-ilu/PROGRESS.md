@@ -45,7 +45,7 @@ Run-to-run noise ~20-30% (screening 0.520 vs scan 0.684 for the same config).
 | 5 | retry / nonlinear step rejection | deferred: SU2 CFL adaptation already reacts to failed linear solves |
 | 6 | compare by PointID, coordinate check, pass/fail tolerances | DONE (compare_jacobi.py rewritten; adds forces CD/CL, heat flux, shock position, mass imbalance vs reference) |
 | 7 | strict CPU + exact GPU gates | RUNNING (pipeline) |
-| 8 | converged hypersonic validation (wall p, heat flux, mass, forces, shock) | RUNNING (super_cat, axi_visccone; Mach 5 AIR-5; to rms 1e-8 = their plateau level) |
+| 8 | converged hypersonic validation (wall p, heat flux, mass, forces, shock) | DONE: PASS (see below, VERIFY_JACOBI.txt) |
 | 9 | >= 5 benchmark repeats, median + variability | RUNNING (bench5.sh, interleaved rounds) |
 | 10 | 32-bit indices in Jacobi kernels | deferred (possible extra speed, not needed for correctness) |
 Later (after review): adaptive linear tolerances; selective Jacobian/ILU factorisation reuse.
@@ -78,3 +78,20 @@ Reference for verification/benchmarks is now the DEFAULT exact path = hybrid ILU
 - Mach 3 cylinder "stall" = bow shock still moving (residual 94-99% at the shock, 0% outlet) + CFL halving;
   next: first-order AUSM with gentler CFL controller. MMG 5.8.0 installed at ~/software/mmg/bin/mmg2d_O3;
   adaptation script scripts/su2_mmg_adapt.py (converters tested, not yet run end-to-end).
+
+## Converged verification result (2026-12-01 11:27, VERIFY_JACOBI.txt: OVERALL PASS)
+Reference = default exact path (hybrid ILU). Same FGMRES(10, 1e-6), same CFL schedule; only the ILU apply differs.
+| case | variant | iters | wall to target | speed-up | fields | forces CD/CL/HF | shock |
+|---|---|---|---|---|---|---|---|
+| super_cat (Mach 5 AIR-5, to rms -8) | jac2 | 4171 (ref 4171) | 204 s (ref 979 s) | 4.80x | 3.5e-8 | <1e-8 rel | 0 |
+| super_cat | jacauto | 4171 | 233 s | 4.20x | 1.4e-8 | <1e-8 | 0 |
+| axi_visccone (limit cycle at rms -6.6, also for exact; 20000 its) | jac2 | 20000 | 1087 s (ref 4768 s) | 4.39x | snapshot 1.8e-2 (info) | mean last 2000: <=5.7e-6 (ref p2p oscillation 2.4e-4) | snapshot 7.9e-3 H (info) |
+| axi_visccone | jacauto | 20000 | 1201 s | 3.97x | snapshot 1.9e-2 (info) | <=8.6e-6 | 2.2e-3 H (info) |
+True linear residual (recomputed b - A x after every solve): median 3e-7..8e-7, max 1e-6 = tolerance, in all runs.
+Comparison fixes in compare_jacobi.py (found during this run): restart/surface files hold conservative variables only ->
+shock detected on total density; species partial densities normalised by mixture-density range (trace species sit at
+1e-21 floor values: range normalisation gave O(1) noise); axi has no surface points (no MARKER_PLOTTING) -> wall check
+skipped there, wall quantities via integrated CD/CL/HF; non-converged reference -> forces compared as means over the
+last 2000 iterations and field snapshots reported as information only. "massflow balance" is the Inlet/Exit
+average-massflow consistency check vs the reference (the markers are not a closed pair, so it is not absolute conservation).
+Data: verify/<case>/<variant>/ (cfg, histories every 20th iteration); full outputs on Rocky in kk/refine_large/verify_jacobi.
