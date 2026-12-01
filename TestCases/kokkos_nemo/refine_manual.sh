@@ -144,8 +144,8 @@ if [ "$stage" = gpu ] || [ "$stage" = all ]; then
   for d in build-kokkos-cuda build-kokkos-cuda-generic build-kokkos-cuda-lb build-kokkos-cuda-noexact; do
     b=$ROOT/$d/SU2_CFD/src/SU2_CFD
     [ -x "$b" ] || { note "SKIP resources $d (no binary)"; continue; }
-    bash "$T/gpu_resource_report.sh" static "$b" "$OUT/resources-$d.txt" > /dev/null 2>&1
-    note "RESOURCES $d -> resources-$d.txt"
+    bash "$T/gpu_resource_report.sh" static "$b" "$OUT/resources-$d.txt" > "$OUT/resources-$d.log" 2>&1
+    note "RESOURCES $d rc=$? -> resources-$d.txt (log resources-$d.log)"
   done
   # prep <case> <dir> : run directory with the case cfg on the device
   declare -A CFG=([super_cat]=$ROOT/TestCases/nonequilibrium/visc_wedge/super_cat.cfg

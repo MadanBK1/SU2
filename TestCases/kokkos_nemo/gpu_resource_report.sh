@@ -26,16 +26,26 @@ for l in sys.stdin:
 names=subprocess.run(["c++filt"],input="\n".join(r[0] for r in rows),capture_output=True,text=True).stdout.splitlines()
 def short(n):
     m=re.search(r"(Kernel\w+<[^>]*>|SU2::\w+|NEMO::\w+)",n); return m.group(1) if m else n[:100]
-print(f"{\"REG\":>4} {\"STACK\":>6} {\"LOCAL\":>6}  kernel")
+print("%4s %6s %6s  kernel" % ("REG", "STACK", "LOCAL"))
 for r,n in sorted(zip(rows,names),key=lambda t:-t[0][2]):
     if r[1]>=64 or r[2]>0: print(f"{r[1]:4d} {r[2]:6d} {r[4]:6d}  {short(n)}")
 ' | tee "$out"
-  echo "(spill counts: rebuild with CUDA flag -Xptxas -v and grep the build log for 'spill')" ;;
+  rc=${PIPESTATUS[1]}
+  [ -s "$out" ] || { echo "ERROR: empty resource report (python rc=$rc)" >&2; [ "$rc" -eq 0 ] && rc=1; }
+  echo "(spill counts: rebuild with CUDA flag -Xptxas -v and grep the build log for 'spill')"
+  exit "$rc" ;;
 occupancy)
   dir=${2:?run dir}; bin=${3:?binary}; out=${4:-resources_occupancy.csv}
   cd "$dir" || exit 2
   ncu --csv --kernel-name-base demangled --kernel-name regex:'Kernel|NEMO|SU2::' --launch-count 200 \
       --metrics launch__registers_per_thread,launch__occupancy_limit_registers,launch__block_size,sm__warps_active.avg.pct_of_peak_sustained_active,l1tex__t_bytes_pipe_lsu_mem_local_op_ld.sum,l1tex__t_bytes_pipe_lsu_mem_local_op_st.sum,gpu__time_duration.sum \
-      "$bin" run.cfg > "$out" 2> ncu.err; echo "ncu rc=$? -> $dir/$out" ;;
+      "$bin" run.cfg > "$out" 2> ncu.err
+  rc=$?
+  # ncu writes ==ERROR== lines (e.g. ERR_NVGPUCTRPERM: no access to GPU performance counters) into the csv itself.
+  if grep -q '==ERROR==' "$out" ncu.err; then
+    grep -h '==ERROR==' "$out" ncu.err | cut -c1-200 >&2; [ "$rc" -eq 0 ] && rc=1
+  fi
+  echo "ncu rc=$rc -> $out"
+  exit "$rc" ;;
 *) echo "unknown mode"; exit 2 ;;
 esac

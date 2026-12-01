@@ -1,0 +1,16 @@
+# CLAUDE.local.md — site settings (copy to CLAUDE.local.md; it is git-ignored and loaded by Claude Code)
+
+## Machine
+- Host / how to reach it: <e.g. local, or `ssh mycluster`>
+- CPU: <model>, <N> physical cores → `NP=<N>`; GPU: <model, memory> → `GPU_ARCH=<sm_70 | sm_80 | sm_90 | ...>`
+- `SU2_ROOT=<path to this repo>`, `CUDA_HOME=<path>`, `GXX=<host C++ compiler>`, `GCC=<host C compiler>`
+- `MESH_DIR=<folder with invwedge.su2, viscwedge.su2, 5x5Mesh.su2 from su2code/TestCases>`, `RUN_DIR=<scratch>`
+- MPI: <implementation/version, launcher flags>; scheduler: <none | slurm partition/account>
+- Free core for pinning the GPU host process: <core id>
+- Profiling available: <ncu counters yes/no, nsys yes/no>
+
+## Workflow rules
+- <e.g. review before commit, branches to use, how to push, resource limits, who to ask>
+
+## Current work
+- <path to the active validation_logs/<date>_<topic>/PROGRESS.md>
