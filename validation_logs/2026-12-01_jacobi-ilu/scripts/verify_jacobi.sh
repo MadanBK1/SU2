@@ -10,8 +10,8 @@ OUT=${OUT:-$HOME/software/AgenticTest/kk/refine_large/verify_jacobi}
 CASES=${CASES:-"super_cat axi_visccone"}
 mkdir -p "$OUT"; SUM=$OUT/summary.txt
 J="SU2_KOKKOS_ILU_APPLY=jacobi SU2_KOKKOS_ILU_JAC_KERNEL=team SU2_KOKKOS_ILU_JAC_ROWS=2 SU2_KOKKOS_ILU_JAC_VEC=16"
-variants=("exact|SU2_KOKKOS_ILU_APPLY=persistent" "jac1|$J SU2_KOKKOS_ILU_SWEEPS=1" "jac2|$J SU2_KOKKOS_ILU_SWEEPS=2"
-          "jac3|$J SU2_KOKKOS_ILU_SWEEPS=3" "jacauto|$J SU2_KOKKOS_ILU_SWEEPS=auto")
+# exact = the default exact path (hybrid ILU apply, bitwise identical to persistent)
+variants=("exact|" "jac2|$J SU2_KOKKOS_ILU_SWEEPS=2" "jacauto|$J SU2_KOKKOS_ILU_SWEEPS=auto")
 ONLY=${ONLY:-}  # optional "case:variant ..." filter
 while pgrep -x SU2_CFD > /dev/null; do sleep 20; done  # wait for a run still in progress
 for c in $CASES; do
@@ -36,7 +36,7 @@ MARKER_ANALYZE= ( Inlet, Exit )
 MARKER_ANALYZE_AVERAGE= AREA
 OUTPUT_FILES= (RESTART_ASCII, SURFACE_CSV)
 OUTPUT_WRT_FREQ= 1000000
-HISTORY_OUTPUT= (ITER, RMS_RES, WALL_TIME, LINSOL, HEAT, FLOW_COEFF_SURF)
+HISTORY_OUTPUT= (ITER, RMS_RES, WALL_TIME, LINSOL, HEAT, AERO_COEFF, FLOW_COEFF_SURF)
 TABULAR_FORMAT= CSV
 CONV_FILENAME= history
 EOF

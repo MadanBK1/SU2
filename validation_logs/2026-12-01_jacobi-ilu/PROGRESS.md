@@ -35,6 +35,26 @@ Registers: row 54-56 + 160 B stack; rowt 72; team 56-66, 0 stack, no spills. ncu
 Same nonlinear rms in all variants at 100 iters; linear residual 1 sweep 1e-10 (0.5M) / 1e-6.5 (0.15M).
 Run-to-run noise ~20-30% (screening 0.520 vs scan 0.684 for the same config).
 
+## External review (2026-12-01, 10 points) — triage, owner asked: only important changes
+| # | point | decision |
+|---|---|---|
+| 1 | adaptive max >= min when MAX unset | FIXED (default max = max(8, min); explicit max < min -> error) |
+| 2 | validate env vars + team/vector launch config | FIXED for the new switches (strict integer parse, ranges, power-of-2 vector <= backend max, rows*vec <= 1024); tested: invalid values give clear errors |
+| 3 | temporary exact fallback with recovery | deferred: permanent fallback goes to exact ILU (always correct, only slower) |
+| 4 | adapt on the true residual | deferred: FGMRES (flexible) estimate equals the true residual; documented by LINSOL_TRUE in the verification |
+| 5 | retry / nonlinear step rejection | deferred: SU2 CFL adaptation already reacts to failed linear solves |
+| 6 | compare by PointID, coordinate check, pass/fail tolerances | DONE (compare_jacobi.py rewritten; adds forces CD/CL, heat flux, shock position, mass imbalance vs reference) |
+| 7 | strict CPU + exact GPU gates | RUNNING (pipeline) |
+| 8 | converged hypersonic validation (wall p, heat flux, mass, forces, shock) | RUNNING (super_cat, axi_visccone; Mach 5 AIR-5; to rms 1e-8 = their plateau level) |
+| 9 | >= 5 benchmark repeats, median + variability | RUNNING (bench5.sh, interleaved rounds) |
+| 10 | 32-bit indices in Jacobi kernels | deferred (possible extra speed, not needed for correctness) |
+Later (after review): adaptive linear tolerances; selective Jacobian/ILU factorisation reuse.
+
+## Pipeline (detached, resumable): `~/software/AgenticTest/kk/refine_large/pipeline_review.sh`
+Steps: build -> verify (+ compare, VERIFY_JACOBI.txt) -> bench5 (bench5/BENCH5.txt) -> gates_cpu (SUMMARY.txt) ->
+gates_gpu (G7/). Progress: `PIPELINE.txt` in this folder; done markers in `.pipeline_done/` (rerun skips done steps).
+Reference for verification/benchmarks is now the DEFAULT exact path = hybrid ILU (origin commit dccf6e61fe).
+
 ## Verification (in progress)
 - [x] All builds rebuilt with the change (refine_manual.sh build, OUT=this folder): 7/7 rc=0.
 - [ ] GPU, to rms[Rho_0] 1e-8 (1e-10 NOT reachable: super_cat exact plateaus at -8.18 after iter 6000,

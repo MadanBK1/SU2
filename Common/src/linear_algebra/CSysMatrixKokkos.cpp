@@ -3,6 +3,7 @@
  * \brief Portable Kokkos implementation of the block-CSR matrix-vector product.
  */
 
+#include <cerrno>
 #include <utility>
 #include <algorithm>
 #include <cstdlib>
@@ -879,18 +880,28 @@ unsigned long ILUApplyWideThreshold() {
 
 /*! \brief GPU ILU (2026-12-01): number of Jacobi sweeps per triangular solve for SU2_KOKKOS_ILU_APPLY=jacobi,
  *         0 when the mode is not jacobi. SU2_KOKKOS_ILU_SWEEPS=<n> (default 3, clamped to 1..50). */
+/*! \brief Strict integer env parsing for the Jacobi ILU switches: unset -> def; anything that is not a whole
+ *         base-10 integer in [lo, hi] is an error (no silent clamping or atoi defaults). */
+int ILUJacobiEnvInt(const char* name, int def, int lo, int hi) {
+  const char* s = std::getenv(name);
+  if (s == nullptr || *s == '\0') return def;
+  char* end = nullptr;
+  errno = 0;
+  const long v = std::strtol(s, &end, 10);
+  if (errno != 0 || end == s || *end != '\0' || v < lo || v > hi)
+    SU2_MPI::Error(std::string(name) + "=" + s + " is invalid: expected an integer in [" + std::to_string(lo) + ", " +
+                   std::to_string(hi) + "].", CURRENT_FUNCTION);
+  return static_cast<int>(v);
+}
+
 int ILUJacobiSweeps() {
   static const int sweeps = [] {
     const char* mode = std::getenv("SU2_KOKKOS_ILU_APPLY");
     if (mode == nullptr || std::string(mode) != "jacobi") return 0;
     const char* s = std::getenv("SU2_KOKKOS_ILU_SWEEPS");
-    if (s != nullptr && std::string(s) == "auto") { /*--- adaptive: start at the minimum ---*/
-      const char* m = std::getenv("SU2_KOKKOS_ILU_SWEEPS_MIN");
-      const int v = (m == nullptr) ? 1 : std::atoi(m);
-      return v < 1 ? 1 : (v > 50 ? 50 : v);
-    }
-    const int v = (s == nullptr) ? 3 : std::atoi(s);
-    return v < 1 ? 1 : (v > 50 ? 50 : v);
+    if (s != nullptr && std::string(s) == "auto") /*--- adaptive: start at the minimum ---*/
+      return ILUJacobiEnvInt("SU2_KOKKOS_ILU_SWEEPS_MIN", 1, 1, 50);
+    return ILUJacobiEnvInt("SU2_KOKKOS_ILU_SWEEPS", 3, 1, 50);
   }();
   return sweeps;
 }
@@ -902,8 +913,9 @@ ILUJacobiAutoCfg ILUJacobiAuto() {
     ILUJacobiAutoCfg r;
     const char* s = std::getenv("SU2_KOKKOS_ILU_SWEEPS");
     r.on = (s != nullptr && std::string(s) == "auto");
-    if (const char* m = std::getenv("SU2_KOKKOS_ILU_SWEEPS_MIN")) r.min = std::max(1, std::min(50, std::atoi(m)));
-    if (const char* m = std::getenv("SU2_KOKKOS_ILU_SWEEPS_MAX")) r.max = std::max(r.min, std::min(50, std::atoi(m)));
+    r.min = ILUJacobiEnvInt("SU2_KOKKOS_ILU_SWEEPS_MIN", 1, 1, 50);
+    r.max = ILUJacobiEnvInt("SU2_KOKKOS_ILU_SWEEPS_MAX", std::max(8, r.min), 1, 50); /*--- default never below min ---*/
+    if (r.max < r.min) SU2_MPI::Error("SU2_KOKKOS_ILU_SWEEPS_MAX must be >= SU2_KOKKOS_ILU_SWEEPS_MIN.", CURRENT_FUNCTION);
     return r;
   }();
   return c;
@@ -1154,9 +1166,16 @@ ILUJacobiTuning ILUJacobiTune() {
       else if (s == "team") r.kernel = 2;
       else SU2_MPI::Error("SU2_KOKKOS_ILU_JAC_KERNEL must be row, rowt or team.", CURRENT_FUNCTION);
     }
-    if (const char* v = std::getenv("SU2_KOKKOS_ILU_JAC_ROWS")) r.rows = std::max(1, std::atoi(v));
-    if (const char* v = std::getenv("SU2_KOKKOS_ILU_JAC_VEC")) r.vec = std::max(1, std::atoi(v));
-    if ((r.vec & (r.vec - 1)) != 0) SU2_MPI::Error("SU2_KOKKOS_ILU_JAC_VEC must be a power of 2.", CURRENT_FUNCTION);
+    r.rows = ILUJacobiEnvInt("SU2_KOKKOS_ILU_JAC_ROWS", r.rows, 1, 1024);
+    r.vec = ILUJacobiEnvInt("SU2_KOKKOS_ILU_JAC_VEC", r.vec, 1, 1024);
+    /*--- launch configuration: valid on the backend (CUDA/HIP warps, SYCL sub-groups), checked before any launch ---*/
+    const int vmax = static_cast<int>(Kokkos::TeamPolicy<Kokkos::DefaultExecutionSpace>::vector_length_max());
+    if ((r.vec & (r.vec - 1)) != 0 || r.vec > vmax)
+      SU2_MPI::Error("SU2_KOKKOS_ILU_JAC_VEC must be a power of 2 <= " + std::to_string(vmax) + " on this backend.",
+                     CURRENT_FUNCTION);
+    if (r.kernel == 2 && r.rows * r.vec > 1024)
+      SU2_MPI::Error("SU2_KOKKOS_ILU_JAC_ROWS * SU2_KOKKOS_ILU_JAC_VEC must be <= 1024 (team size limit).",
+                     CURRENT_FUNCTION);
     return r;
   }();
   return t;

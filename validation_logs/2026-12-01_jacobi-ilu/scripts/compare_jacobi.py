@@ -1,16 +1,35 @@
 #!/usr/bin/env python3
-"""Compare Jacobi ILU variants against exact ILU for each case in a verify_jacobi output directory.
-Usage: compare_jacobi.py <verify_dir> [case ...]"""
+"""Verify Jacobi-ILU variants against the exact-ILU reference of each case (converged runs from verify_jacobi.sh).
+
+Fields are aligned by global PointID; coordinates must agree. Every check has an explicit tolerance and the
+variant gets PASS only if all checks pass. Usage:
+  compare_jacobi.py <verify_dir> [--cases a,b] [--ref exact] [--field-tol 1e-5] [--surf-tol 1e-4]
+                    [--force-tol 1e-5] [--mass-tol 1e-6] [--shock-tol 2e-3] [--coord-tol 1e-12] [--linres-tol 1e-6]
+Tolerances: field/surface = max |a-b| / range(a) over all variables (surface: Pressure, Heat_Flux);
+force = relative difference of final CD, CL and total heat flux; mass = |imbalance(variant) - imbalance(ref)|
+with imbalance = |m_in + m_out| / |m_in|; shock = max shift of the shock curve / domain height;
+linres = median true linear residual must be <= linres-tol (solver tolerance)."""
+import argparse
 import csv
-import math
 import os
 import re
 import sys
 
 import numpy as np
 
-root = sys.argv[1]
-cases = sys.argv[2:] or sorted(d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d)))
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--cases", default="")
+ap.add_argument("--ref", default="exact")
+ap.add_argument("--field-tol", type=float, default=1e-5)
+ap.add_argument("--surf-tol", type=float, default=1e-4)
+ap.add_argument("--force-tol", type=float, default=1e-5)
+ap.add_argument("--mass-tol", type=float, default=1e-6)
+ap.add_argument("--shock-tol", type=float, default=2e-3)
+ap.add_argument("--coord-tol", type=float, default=1e-12)
+ap.add_argument("--linres-tol", type=float, default=1e-6)
+ap.add_argument("--level", type=float, default=-8.0, help="convergence level for iterations/time to converge")
+A = ap.parse_args()
 
 
 def read_csv(path):
@@ -21,94 +40,165 @@ def read_csv(path):
     return head, data
 
 
-def history(d):
-    head, data = read_csv(os.path.join(d, "history.csv"))
-    col = {h: i for i, h in enumerate(head)}
-    return head, data, col
+def by_id(head, data):
+    """Return (sorted ids, data rows sorted by PointID)."""
+    k = head.index("PointID")
+    order = np.argsort(data[:, k], kind="stable")
+    return data[order, k].astype(np.int64), data[order]
 
 
-def true_res(d):
-    est, tru = [], []
-    for line in open(os.path.join(d, "log.txt"), errors="replace"):
-        m = re.match(r"\[LINSOL_TRUE\] it=(\d+) est=(\S+) true=(\S+)", line)
-        if m:
-            est.append(float(m.group(2)))
-            tru.append(float(m.group(3)))
-    return np.array(est), np.array(tru)
+def aligned(ref, var, coord_names):
+    (rh, rd), (vh, vd) = ref, var
+    rid, rd = by_id(rh, rd)
+    vid, vd = by_id(vh, vd)
+    if rid.shape != vid.shape or np.any(rid != vid):
+        return None, "PointID sets differ (%d vs %d points)" % (rid.size, vid.size)
+    L = max(np.ptp(rd[:, rh.index(c)]) for c in coord_names if c in rh) or 1.0
+    dc = max(np.abs(rd[:, rh.index(c)] - vd[:, vh.index(c)]).max() for c in coord_names if c in rh and c in vh)
+    return (rh, rd, vh, vd, dc / L), None
 
 
-def field_diff(a_head, a, b_head, b, skip=("PointID", "x", "y", "z")):
+def field_diff(rh, rd, vh, vd, names):
     out = {}
-    for k, h in enumerate(a_head):
-        if h in skip or h not in b_head:
+    for h in names:
+        if h not in rh or h not in vh:
             continue
-        x, y = a[:, k], b[:, b_head.index(h)]
+        x, y = rd[:, rh.index(h)], vd[:, vh.index(h)]
         rng = max(np.ptp(x), np.abs(x).max(), 1e-300)
-        out[h] = (np.abs(x - y).max() / rng, np.linalg.norm(x - y) / max(np.linalg.norm(x), 1e-300))
+        out[h] = np.abs(x - y).max() / rng
     return out
 
 
-def first_below(data, rho_i, t_i, it_i, thr):
-    k = np.where(data[:, rho_i] <= thr)[0]
+def history(d):
+    head, data = read_csv(os.path.join(d, "history.csv"))
+    return head, data, {h: i for i, h in enumerate(head)}
+
+
+def col(head, *keys):
+    for k in keys:
+        for i, h in enumerate(head):
+            if h == k or h.startswith(k):
+                return i
+    return None
+
+
+def true_res(d):
+    tru = []
+    for line in open(os.path.join(d, "log.txt"), errors="replace"):
+        m = re.match(r"\[LINSOL_TRUE\] it=(\d+) est=(\S+) true=(\S+)", line)
+        if m:
+            tru.append((float(m.group(2)), float(m.group(3))))
+    return np.array(tru).reshape(-1, 2)
+
+
+def mass_imbalance(head, data):
+    cols = [i for i, h in enumerate(head) if "massflow" in h.lower()]
+    if len(cols) < 2:
+        return None
+    m = data[-1, cols]
+    return abs(m.sum()) / max(abs(m[0]), 1e-300)
+
+
+def shock_curve(head, data, nbins=40):
+    """Shock height per x-bin: upper edge of the region with p > 1.5 p_ref (p_ref = upstream freestream)."""
+    x, y, p = (data[:, head.index(k)] for k in ("x", "y", "Pressure"))
+    up = x <= np.quantile(x, 0.01)
+    pref = np.median(p[up])
+    comp = p > 1.5 * pref
+    edges = np.linspace(x[comp].min(), x[comp].max(), nbins + 1)
+    ys = np.full(nbins, np.nan)
+    for b in range(nbins):
+        sel = comp & (x >= edges[b]) & (x < edges[b + 1])
+        if sel.any():
+            ys[b] = y[sel].max()
+    return ys, max(np.ptp(y), 1e-300)
+
+
+def to_level(data, c, level):
+    it_i, rho_i = c["Inner_Iter"], [i for h, i in c.items() if h.startswith("rms[Rho_0]")][0]
+    t_i = [i for h, i in c.items() if h.startswith("Time(sec)")][0]
+    k = np.where(data[:, rho_i] <= level)[0]
     if k.size == 0:
-        return None, None
-    return int(data[k[0], it_i]), float(data[:k[0] + 1, t_i].sum())
+        return None, None, data[-1, rho_i]
+    return int(data[k[0], it_i]), float(data[:k[0] + 1, t_i].sum()), data[-1, rho_i]
 
 
-def massflow(head, data):
-    cols = [i for i, h in enumerate(head) if "massflow" in h.lower() and ("Inlet" in h or "Exit" in h)]
-    return {head[i]: data[-1, i] for i in cols}
-
-
+cases = A.cases.split(",") if A.cases else sorted(d for d in os.listdir(A.root) if os.path.isdir(os.path.join(A.root, d)))
+overall = True
 for c in cases:
-    cd = os.path.join(root, c)
-    ref = os.path.join(cd, "exact")
-    if not os.path.isfile(os.path.join(ref, "history.csv")):
-        print("== %s: no exact reference" % c)
-        continue
+    cd = os.path.join(A.root, c)
+    ref = os.path.join(cd, A.ref)
+    need = ("history.csv", "restart_flow.csv")
+    if not all(os.path.isfile(os.path.join(ref, f)) for f in need):
+        print("== %s: reference '%s' incomplete -> skipped" % (c, A.ref)); overall = False; continue
     rh, rd, rc = history(ref)
-    rr_head, rr = read_csv(os.path.join(ref, "restart_flow.csv"))
-    sfile = [f for f in os.listdir(ref) if f.startswith("surface") and f.endswith(".csv")]
-    rs_head, rs = read_csv(os.path.join(ref, sfile[0])) if sfile else ([], None)
-    rho_col = [h for h in rh if h.startswith("rms[Rho_0]")][0]
-    t_col = [i for i, h in enumerate(rh) if h.startswith("Time(sec)")]
-    print("== %s (exact: %d iters, %.1f s solver time)" % (c, rd[-1, rc["Inner_Iter"]], rd[:, t_col[0]].sum()))
-    ri8 = first_below(rd, rc[rho_col], t_col[0], rc["Inner_Iter"], -8)
-    print("   %-8s %13s %15s | %6s %8s %7s | %-26s | %-22s | %-14s | %-28s | %s" % (
-        "variant", "it@1e-8 (x)", "t@1e-8 s (x)", "it@end", "solve_s", "speedup", "field max rel diff (var)",
-        "surface max rel diff", "hist max dlog", "true lin res med/max/miss", "mass imbalance"))
+    rres = read_csv(os.path.join(ref, "restart_flow.csv"))
+    rsurf = [f for f in os.listdir(ref) if f.startswith(("surface", "soln_surface")) and f.endswith(".csv")]
+    rsurf = read_csv(os.path.join(ref, rsurf[0])) if rsurf else None
+    r_it, r_t, r_fin = to_level(rd, rc, A.level)
+    ref_shock, H = shock_curve(*rres)
+    ref_mass = mass_imbalance(rh, rd)
+    fcols = [(k, col(rh, k)) for k in ("CD", "CL", "TOTAL_HEATFLUX", "HF")]
+    print("== %s   reference=%s: %s iters / %s s to rms %.0f, final rms %.2f, mass imbalance %s" % (
+        c, A.ref, r_it, None if r_t is None else round(r_t, 1), A.level, r_fin,
+        "n/a" if ref_mass is None else "%.2e" % ref_mass))
     for v in sorted(os.listdir(cd)):
         d = os.path.join(cd, v)
-        if not os.path.isfile(os.path.join(d, "history.csv")) or not os.path.isfile(os.path.join(d, "restart_flow.csv")):
-            print("   %-8s skipped (no history/restart: run stopped early)" % v)
+        if v == A.ref or not os.path.isdir(d):
             continue
+        if not all(os.path.isfile(os.path.join(d, f)) for f in need):
+            print("   %-10s SKIPPED (incomplete run)" % v); continue
+        checks = []
         vh, vd, vc = history(d)
-        it = vd[-1, vc["Inner_Iter"]]
-        ts = vd[:, [i for i, h in enumerate(vh) if h.startswith("Time(sec)")][0]].sum()
-        n = min(len(rd), len(vd))
-        dlog = np.abs(rd[:n, rc[rho_col]] - vd[:n, vc[rho_col]]).max()
-        vr_head, vr = read_csv(os.path.join(d, "restart_flow.csv"))
-        fd = field_diff(rr_head, rr, vr_head, vr)
-        worst = max(fd.items(), key=lambda kv: kv[1][0]) if fd else ("-", (0, 0))
-        sd = "-"
-        vs = [f for f in os.listdir(d) if f.startswith("surface") and f.endswith(".csv")]
-        if rs is not None and vs:
-            vsh, vsd = read_csv(os.path.join(d, vs[0]))
-            sdd = field_diff(rs_head, rs, vsh, vsd, skip=("PointID", "x", "y", "z", "Global_Index"))
-            sel = {k: v for k, v in sdd.items() if "Heat" in k or "Pressure" in k}
-            if sel:
-                k, val = max(sel.items(), key=lambda kv: kv[1][0])
-                sd = "%.1e (%s)" % (val[0], k[:12])
-        est, tru = true_res(d)
-        tr = "-" if tru.size == 0 else "%.1e/%.1e/%d of %d" % (np.median(tru), tru.max(), int((tru > 1e-6 * 1.01).sum()), tru.size)
-        mf = massflow(vh, vd)
-        if len(mf) >= 2:
-            vals = list(mf.values())
-            imb = "%.2e (%s)" % (abs(sum(vals)) / max(abs(vals[0]), 1e-300), ", ".join("%.4e" % x for x in vals))
+        v_it, v_t, v_fin = to_level(vd, vc, A.level)
+        checks.append(("converged to %.0f" % A.level, v_it is not None, "final rms %.2f" % v_fin))
+        al, err = aligned(rres, read_csv(os.path.join(d, "restart_flow.csv")), ("x", "y", "z"))
+        if err:
+            checks.append(("PointID alignment", False, err))
         else:
-            imb = "n/a (%s)" % ",".join(mf) if mf else "n/a"
-        vi8 = first_below(vd, vc[rho_col], [i for i, h in enumerate(vh) if h.startswith("Time(sec)")][0], vc["Inner_Iter"], -8)
-        a8 = "-" if vi8[0] is None or ri8[0] is None else "%d (%.2f)" % (vi8[0], ri8[0] / max(vi8[0], 1))
-        b8 = "-" if vi8[1] is None or ri8[1] is None else "%.1f (%.2f)" % (vi8[1], ri8[1] / max(vi8[1], 1e-9))
-        print("   %-8s %13s %15s | %6d %8.1f %7.2f | %.1e (%-14s) | %-22s | %14.2e | %-28s | %s" % (
-            v, a8, b8, it, ts, rd[:, t_col[0]].sum() / ts if ts else 0, worst[1][0], worst[0][:14], sd, dlog, tr, imb))
+            ah, ad, bh, bd, dcoord = al
+            checks.append(("coordinates", dcoord <= A.coord_tol, "max |dx|/L %.1e" % dcoord))
+            fd = field_diff(ah, ad, bh, bd, [h for h in ah if h not in ("PointID", "x", "y", "z")])
+            k, worst = max(fd.items(), key=lambda kv: kv[1])
+            checks.append(("fields", worst <= A.field_tol, "max %.1e (%s)" % (worst, k)))
+            vs, Hv = shock_curve(bh, bd)
+            ok = ~np.isnan(ref_shock) & ~np.isnan(vs)
+            sh = np.abs(ref_shock[ok] - vs[ok]).max() / H if ok.any() else np.inf
+            checks.append(("shock position", sh <= A.shock_tol, "max shift %.1e H" % sh))
+        vsurf = [f for f in os.listdir(d) if f.startswith(("surface", "soln_surface")) and f.endswith(".csv")]
+        if rsurf is not None and vsurf:
+            al2, err2 = aligned(rsurf, read_csv(os.path.join(d, vsurf[0])), ("x", "y", "z"))
+            if err2:
+                checks.append(("surface alignment", False, err2))
+            else:
+                sh_, sd_, th_, td_, _ = al2
+                sdiff = field_diff(sh_, sd_, th_, td_, [h for h in sh_ if "Pressure" in h or "Heat_Flux" in h])
+                if sdiff:
+                    k, worst = max(sdiff.items(), key=lambda kv: kv[1])
+                    checks.append(("wall p / heat flux", worst <= A.surf_tol, "max %.1e (%s)" % (worst, k)))
+        for name, ci in fcols:
+            vi = col(vh, name)
+            if ci is not None and vi is not None:
+                a, b = rd[-1, ci], vd[-1, vi]
+                rel = abs(a - b) / max(abs(a), 1e-300)
+                checks.append(("force " + name, rel <= A.force_tol, "rel %.1e" % rel))
+        vm = mass_imbalance(vh, vd)
+        if vm is not None and ref_mass is not None:
+            checks.append(("mass conservation", abs(vm - ref_mass) <= A.mass_tol,
+                           "imbalance %.2e vs ref %.2e" % (vm, ref_mass)))
+        tr = true_res(d)
+        if tr.size:
+            med, mx = np.median(tr[:, 1]), tr[:, 1].max()
+            gap = np.max(np.abs(np.log10(np.maximum(tr[:, 1], 1e-300)) - np.log10(np.maximum(tr[:, 0], 1e-300))))
+            checks.append(("true linear residual", med <= A.linres_tol,
+                           "median %.1e max %.1e, max |log10 true/est| %.1e, %d solves" % (med, mx, gap, len(tr))))
+        ok_all = all(ok for _, ok, _ in checks)
+        overall &= ok_all
+        sp = (r_t / v_t) if (r_t and v_t) else float("nan")
+        print("   %-10s %s   to rms %.0f: %s iters (ref %s), %s s (ref %s) -> speed-up %.2fx" % (
+            v, "PASS" if ok_all else "FAIL", A.level, v_it, r_it, None if v_t is None else round(v_t, 1),
+            None if r_t is None else round(r_t, 1), sp))
+        for name, ok, info in checks:
+            print("        %-4s %-22s %s" % ("ok" if ok else "FAIL", name, info))
+print("OVERALL:", "PASS" if overall else "FAIL")
+sys.exit(0 if overall else 1)
