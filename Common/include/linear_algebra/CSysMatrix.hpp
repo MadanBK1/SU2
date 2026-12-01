@@ -231,6 +231,13 @@ class CSysMatrix {
   mutable std::vector<unsigned long> lusgs_fwd_ptr_h, lusgs_bwd_ptr_h, lusgs_fwd_seg, lusgs_bwd_seg;
   /*! \brief Refinement D: ILU apply segments (level begin, level end, wide flag) for SU2_KOKKOS_ILU_APPLY=hybrid. */
   mutable std::vector<unsigned long> ilu_apply_seg;
+  /*! \brief GPU ILU (2026-12-01): scratch for SU2_KOKKOS_ILU_APPLY=jacobi (3 x nPointDomain*nVar). */
+  mutable ScalarType* d_ilu_jacobi_tmp = nullptr;
+  mutable unsigned long ilu_jacobi_tmp_size = 0;
+  /*! \brief Adaptive Jacobi ILU (SU2_KOKKOS_ILU_SWEEPS=auto): current sweeps, consecutive failed / easy solves,
+   *         and the switch to the exact ILU apply after repeated failures at the maximum. */
+  mutable int ilu_jac_sweeps = 0, ilu_jac_fail = 0, ilu_jac_good = 0;
+  mutable bool ilu_jac_fallback = false;
   mutable unsigned long kokkos_lusgs_applies = 0, kokkos_lusgs_verify = 0, kokkos_lusgs_verify_nonbitwise = 0;
   mutable double kokkos_lusgs_seconds = 0.0;
 
@@ -1000,6 +1007,13 @@ class CSysMatrix {
   /*! \brief Refinement D: hybrid level-scheduled ILU triangular solves (wide levels = one launch each, narrow runs
    *         = single-team segments); bitwise identical to the persistent kernel. No halo exchange (caller). */
   void KokkosILUApplyHybrid(const CSysVector<ScalarType>& vec, CSysVector<ScalarType>& prod) const;
+  /*! \brief GPU ILU (2026-12-01): SU2_KOKKOS_ILU_APPLY=jacobi - the ILU triangular solves are replaced by
+   *         SU2_KOKKOS_ILU_SWEEPS (default 3) fully parallel Jacobi sweeps on the same L and U factors
+   *         (approximate, NOT bitwise identical to the exact apply). No halo exchange (caller). */
+  void KokkosILUApplyJacobi(const CSysVector<ScalarType>& vec, CSysVector<ScalarType>& prod) const;
+  /*! \brief Adaptive Jacobi ILU: called once per linear solve with the Krylov outcome. No-op unless
+   *         SU2_KOKKOS_ILU_APPLY=jacobi and SU2_KOKKOS_ILU_SWEEPS=auto. */
+  void KokkosILUJacobiFeedback(unsigned long iterations, unsigned long max_iter, bool converged) const;
 
   /*! \brief 4.6: ComputeLU_SGSPreconditioner on the device (level-scheduled sweeps, same per-row arithmetic).
    *         Reads d_matrix; A/B vs the host apply with SU2_KOKKOS_PRECOND_VERIFY=1. */

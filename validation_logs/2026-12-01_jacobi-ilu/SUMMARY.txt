@@ -1,0 +1,9 @@
+2026-12-01T07:41:33-05:00 === stage build, HEAD e17aeaa506 (su2kokkos_qwenlocal_agent), JOBS=20
+2026-12-01T07:42:27-05:00 BUILD build-kokkos-strict rc=0 wall=54s  (log build-build-kokkos-strict.log)
+2026-12-01T07:43:20-05:00 BUILD build-kokkos-serial rc=0 wall=53s  (log build-build-kokkos-serial.log)
+2026-12-01T07:44:14-05:00 BUILD build-kokkos-strict-mpi rc=0 wall=54s  (log build-build-kokkos-strict-mpi.log)
+2026-12-01T07:46:46-05:00 BUILD build-kokkos-cuda rc=0 wall=152s  (log build-build-kokkos-cuda.log)
+2026-12-01T07:49:12-05:00 BUILD build-kokkos-cuda-generic rc=0 wall=146s  (log build-build-kokkos-cuda-generic.log)
+2026-12-01T07:51:44-05:00 BUILD build-kokkos-cuda-lb rc=0 wall=152s  (log build-build-kokkos-cuda-lb.log)
+2026-12-01T07:54:14-05:00 BUILD build-kokkos-cuda-noexact rc=0 wall=150s  (log build-build-kokkos-cuda-noexact.log)
+2026-12-01T07:54:14-05:00 === done stage build -> /home/mpr7366/software/AgenticTest/SU2/validation_logs/2026-12-01_jacobi-ilu

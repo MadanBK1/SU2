@@ -1,0 +1,12 @@
+e17aeaa506 Merge branch 'su2kokkos_qwenlocal_agent' of https://github.com/MadanBK1/SU2 into su2kokkos_qwenlocal_agent
+0c2b1c6985 validation logs + review: manual refine R1–R3
+1a31649add Add NEMO benchmark package: 20-core CPU (MPI) vs 1 V100, hypersonic cylinder, reacting and frozen AIR-5
+003ee6df1d Merge branch 'su2kokkos_qwenlocal_agent' of https://github.com/MadanBK1/SU2 into su2kokkos_qwenlocal_agent
+9ebb7cb77d Dev: R3-5 — GPU layout microbenchmark, refine_manual.sh R3 steps, audit R3 section
+06bab78d11 Dev: R3-4 — exact compile-time species / variable counts in the specialized NEMO kernels
+564bab0611 Dev: R3-3 — halo exchange Begin/End; SpMV overlaps interior rows with MPI (SU2_KOKKOS_SPMV_OVERLAP=1)
+68385b7e78 Dev: R3-2 — auto-tuned hybrid ILU wide-level threshold (SU2_KOKKOS_ILU_WIDE=auto, the new default)
+ffd5723f8f Dev: R3-1 — empty-vector device copies, cached GMRES pointer table, nonfinite-safe Krylov norms
+f1903b56e4 Merge origin/su2kokkos_qwenlocal_agent (refine_manual.sh fix)
+047dd8784b refine_manual.sh: find meson (PATH / externals/meson / meson.py), single-run lock
+66b70f7f53 Merge remote-tracking branch 'origin/su2kokkos_qwenlocal_agent' into su2kokkos_qwenlocal_agent

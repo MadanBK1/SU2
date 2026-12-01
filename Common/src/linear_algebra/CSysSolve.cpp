@@ -34,6 +34,7 @@
 #include "../../include/linear_algebra/CMatrixVectorProduct.hpp"
 #include "../../include/linear_algebra/CPreconditioner.hpp"
 #include "../../include/linear_algebra/KokkosVectorOps.hpp"
+#include <cstdlib>
 
 SU2_IGNORE_WARNING("-Wmaybe-uninitialized")
 #include "Eigen/Eigenvalues"
@@ -758,6 +759,25 @@ unsigned long CSysSolve<ScalarType>::FGMRES_LinSolver(const CSysVector<ScalarTyp
             END_SU2_OMP_MASTER
           }
         }
+      }
+    }
+
+    /*--- GPU ILU verification (2026-12-01): SU2_LINSOL_TRUE_RESIDUAL=1 prints the true relative residual
+     *    ||b - A x|| / ||b|| of every device FGMRES solve next to the Arnoldi estimate (diagnostic only; off by
+     *    default, it does not change x, the iteration count or the returned residual). ---*/
+    static const bool printTrueRes = [] {
+      const char* e = std::getenv("SU2_LINSOL_TRUE_RESIDUAL");
+      return e != nullptr && std::string(e) == "1";
+    }();
+    if (printTrueRes) {
+      DeviceMatVec(x, V[0]);
+      KokkosLinearAlgebra::AXPY(V[0], ScalarType(-1), b);
+      const ScalarType true_rel = KokkosLinearAlgebra::Norm(V[0]) / (norm0 > 0 ? norm0 : ScalarType(1));
+      if (masterRank) {
+        SU2_OMP_MASTER
+        std::cout << "[LINSOL_TRUE] it=" << i << " est=" << SU2_TYPE::GetValue(beta / norm0)
+                  << " true=" << SU2_TYPE::GetValue(true_rel) << std::endl;
+        END_SU2_OMP_MASTER
       }
     }
 
@@ -2013,6 +2033,10 @@ unsigned long CSysSolve<ScalarType>::Solve(CSysMatrix<ScalarType>& Jacobian, con
     SU2_OMP_MASTER {
       Residual = residual;
       Iterations = IterLinSol;
+#ifdef HAVE_KOKKOS
+      /*--- Adaptive Jacobi ILU feedback (no-op unless SU2_KOKKOS_ILU_APPLY=jacobi, SU2_KOKKOS_ILU_SWEEPS=auto). ---*/
+      if (config->GetKokkos() && kindPrec == ILU) Jacobian.KokkosILUJacobiFeedback(IterLinSol, MaxIter, residual <= SolverTol);
+#endif
     }
     END_SU2_OMP_MASTER
 

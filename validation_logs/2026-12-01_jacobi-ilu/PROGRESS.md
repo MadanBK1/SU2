@@ -1,0 +1,59 @@
+# GPU Jacobi-ILU work — progress log (resume point)
+
+Repo: `~/software/AgenticTest/SU2` on Rocky (`ssh rocky`), branch `su2kokkos_qwenlocal_agent`, HEAD e17aeaa506.
+Qwen loop stopped (`~/software/AgenticTest/STOP_AGENT` exists), ollama stopped — keep both stopped for GPU timing.
+This folder: `validation_logs/2026-12-01_jacobi-ilu/` (logs, patches, scripts). Last update: 2026-12-01 08:40 EST.
+
+## Status: code written + benchmarked, verification RUNNING
+Code is committed on branch **`wip/jacobi-ilu`** (pushed to the fork) — NOT merged into `su2kokkos_qwenlocal_agent`.
+Merge only after the gates + converged verification pass and the owner has reviewed (see CLAUDE.local.md).
+Runbook for any session: `CLAUDE.md` (public) + `CLAUDE.local.md` (site, git-ignored; template `.example`).
+
+Uncommitted code (also saved as `jacobi-ilu-code.patch`, apply with `git apply`):
+- `Common/include/linear_algebra/CSysMatrix.hpp` — scratch buffer, adaptive state, `KokkosILUApplyJacobi`, `KokkosILUJacobiFeedback`
+- `Common/src/linear_algebra/CSysMatrix.cpp` — free scratch buffer
+- `Common/src/linear_algebra/CSysMatrixKokkos.cpp` — Jacobi ILU kernels (row / rowt / team), dispatch, adaptive sweeps
+- `Common/src/linear_algebra/CSysSolve.cpp` — `SU2_LINSOL_TRUE_RESIDUAL=1` diagnostic in device FGMRES; feedback hook
+Separate, older script fixes (also uncommitted): `script-fixes.patch` (gpu_resource_report.sh py3.9 fix, rc propagation).
+
+## Feature (all opt-in; exact ILU stays default; CPU paths unchanged)
+- `SU2_KOKKOS_ILU_APPLY=jacobi` — ILU(0) triangular solves replaced by Jacobi sweeps on the SAME factors (approximate).
+- `SU2_KOKKOS_ILU_SWEEPS=<n>` (default 3) or `auto` (+ `_MIN` 1, `_MAX` 8): double sweeps when Krylov misses tol,
+  -1 after 5 easy solves, exact ILU fallback after 3 failures at max.
+- `SU2_KOKKOS_ILU_JAC_KERNEL=row|rowt|team` (default team), `SU2_KOKKOS_ILU_JAC_ROWS` (2), `SU2_KOKKOS_ILU_JAC_VEC` (16).
+- Launches per apply: 2*S (fused init, no copy, no fence). Persistent scratch buffer (3 x nPD x nVar).
+
+## Results so far (V100S, idle machine, fixed CFL 5, FGMRES exactly 10 its, frozen AIR-5 Mach 3 cylinder)
+CPU = 10 MPI ranks (i9-9900X, build-cpu-mpi). GPU = build-kokkos-cuda.
+| mesh | CPU s/it | GPU exact ILU | GPU Jacobi 1 sweep | 2 sweeps | 3 sweeps |
+|---|---|---|---|---|---|
+| 0.15M | 0.654 | 0.869 | 0.200 (3.3x CPU) | 0.223 | 0.223 |
+| 0.5M  | 2.151 | 1.757 | 0.473 (4.5x CPU) | 0.576 | 0.684 |
+Kernel screening (0.5M, 3 sweeps): row 1.199, rowt 0.786, team 2x16 0.520 (best), team 8-lane 0.72-0.74 s/it.
+Registers: row 54-56 + 160 B stack; rowt 72; team 56-66, 0 stack, no spills. ncu/nsys unusable on Rocky
+(RmProfilingAdminOnly=1; nsys segfaults at exit, no kernel data) -> bandwidth from sweep slopes ~190-380 GB/s (17-33%).
+Same nonlinear rms in all variants at 100 iters; linear residual 1 sweep 1e-10 (0.5M) / 1e-6.5 (0.15M).
+Run-to-run noise ~20-30% (screening 0.520 vs scan 0.684 for the same config).
+
+## Verification (in progress)
+- [x] All builds rebuilt with the change (refine_manual.sh build, OUT=this folder): 7/7 rc=0.
+- [ ] GPU, to rms[Rho_0] 1e-10 (report at 1e-8 and 1e-10): super_cat + axi_visccone x {exact, jac2, jacauto},
+      FGMRES(10,1e-6), true residual + MARKER_ANALYZE mass flow.
+      Runs in `~/software/AgenticTest/kk/refine_large/verify_jacobi/<case>/<variant>/`; queue = `verify_jacobi.sh`
+      (ONLY="super_cat:jac2 super_cat:jacauto axi_visccone:exact axi_visccone:jac2 axi_visccone:jacauto").
+      Compare: `python3 compare_jacobi.py verify_jacobi` (fields, surface, history, true linres, mass imbalance, time).
+- [ ] Strict CPU gates: `OUT=<this folder> bash TestCases/kokkos_nemo/refine_manual.sh gate` (expect 18/18, 0 FAIL).
+- [ ] Exact-ILU GPU gates: `OUT=... bash TestCases/kokkos_nemo/g7_all.sh` (default exact path).
+- [ ] Show user: full diff, profiling table, verification table. ONLY THEN commit + push (user's explicit rule).
+
+## How to resume
+1. `ssh rocky 'pgrep -af "SU2_CFD|verify_jacobi|refine_manual"'` — is anything still running?
+2. `cat ~/software/AgenticTest/kk/refine_large/verify_jacobi/summary.txt` and run compare_jacobi.py.
+3. Continue the unchecked items above. Build env for CUDA: see refine_manual.sh lines 20-24 (gcc-toolset-12, cuda-12.9).
+4. Pushing from Rocky needs SSH: `git push git@github.com:MadanBK1/SU2.git HEAD:su2kokkos_qwenlocal_agent`.
+
+## Side findings (same session)
+- NEMO hangs with OpenMP threads (8x2 hybrid); CPU NEMO = pure MPI, 10 ranks (10 physical cores).
+- Mach 3 cylinder "stall" = bow shock still moving (residual 94-99% at the shock, 0% outlet) + CFL halving;
+  next: first-order AUSM with gentler CFL controller. MMG 5.8.0 installed at ~/software/mmg/bin/mmg2d_O3;
+  adaptation script scripts/su2_mmg_adapt.py (converters tested, not yet run end-to-end).
