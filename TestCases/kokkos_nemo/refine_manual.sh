@@ -76,6 +76,16 @@ if [ "$stage" = build ] || [ "$stage" = all ]; then
   # G option: 128-register cap on the heavy kernels (Kokkos::LaunchBounds<256,2>)
   setup_cuda_variant build-kokkos-cuda-lb "-DSU2_KOKKOS_NEMO_LB_THREADS=256 -DSU2_KOKKOS_NEMO_LB_BLOCKS=2"
   build build-kokkos-cuda-lb
+  # R3-4 option: capacity-only arrays without exact compile-time species counts (R2 behaviour), for nvcc comparison
+  setup_cuda_variant build-kokkos-cuda-noexact "-DSU2_KOKKOS_NEMO_NO_EXACT_COUNTS"
+  build build-kokkos-cuda-noexact
+  # R3 layout microbenchmark (standalone, in-tree Kokkos)
+  if [ ! -x build-layout-bench/layout_bench ]; then
+    cmake -S "$T/layout_bench" -B build-layout-bench -DKokkos_ENABLE_CUDA=ON -DKokkos_ARCH_VOLTA70=ON \
+      -DCMAKE_CXX_COMPILER="$ROOT/subprojects/Kokkos/bin/nvcc_wrapper" > "$OUT/setup-layout-bench.log" 2>&1
+    cmake --build build-layout-bench -j"$JOBS" > "$OUT/build-layout-bench.log" 2>&1
+    note "BUILD layout-bench rc=$?"
+  fi
 fi
 
 if [ "$stage" = gate ] || [ "$stage" = all ]; then
@@ -106,11 +116,20 @@ if [ "$stage" = gate ] || [ "$stage" = all ]; then
   gate g1-ilu-fill1             RUN_TAG=_ilun1  "EXTRA_CFG=LINEAR_SOLVER_ILU_FILL_IN= 1" SU2_KOKKOS_ILU_APPLY=hybrid -- invwedge_ausm super_cat
   gate g1-fgmres                RUN_TAG=_gmres  "EXTRA_CFG=LINEAR_SOLVER= FGMRES" -- invwedge_ausm super_cat thermalbath
   gate g1-fgmres-loop           RUN_TAG=_gmresl "EXTRA_CFG=LINEAR_SOLVER= FGMRES" SU2_KOKKOS_MULTIDOT=loop -- invwedge_ausm super_cat
+  # R3: auto-tuned hybrid threshold (default of the hybrid apply) on the full list; generic kernels for all species
+  gate g1-ilu-hybrid-auto       RUN_TAG=_iluauto SU2_KOKKOS_ILU_APPLY=hybrid SU2_KOKKOS_ILU_WIDE=auto -- $LIST
   # 2 ranks (pinned halo buffers, fused Allreduce).
   if [ -x "$STRICT_MPI" ]; then
     env BIN=$STRICT_MPI NP=2 RUN_TAG=_np2 REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 bash "$T/check.sh" invper_ausm invwedge_mg super_cat \
       > "$OUT/g1-np2.log" 2>&1
     note "GATE g1-np2 rc=$? $(grep -c ': PASS' "$OUT/g1-np2.log") PASS / $(grep -c ': FAIL' "$OUT/g1-np2.log") FAIL"
+    # R3: overlapped SpMV (row kernel + halo Begin/End) on 2 ranks, BiCGSTAB and FGMRES
+    env BIN=$STRICT_MPI NP=2 RUN_TAG=_np2ovl SU2_KOKKOS_SPMV=row SU2_KOKKOS_SPMV_OVERLAP=1 REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 \
+      bash "$T/check.sh" invper_ausm invwedge_mg super_cat > "$OUT/g1-np2-overlap.log" 2>&1
+    note "GATE g1-np2-overlap rc=$? $(grep -c ': PASS' "$OUT/g1-np2-overlap.log") PASS / $(grep -c ': FAIL' "$OUT/g1-np2-overlap.log") FAIL"
+    env BIN=$STRICT_MPI NP=2 RUN_TAG=_np2ovlg SU2_KOKKOS_SPMV=row SU2_KOKKOS_SPMV_OVERLAP=1 "EXTRA_CFG=LINEAR_SOLVER= FGMRES" \
+      REF_MODE=HOST RES_TOL=0 FIELD_TOL=0 bash "$T/check.sh" super_cat > "$OUT/g1-np2-overlap-gmres.log" 2>&1
+    note "GATE g1-np2-overlap-gmres rc=$? $(grep -c ': PASS' "$OUT/g1-np2-overlap-gmres.log") PASS / $(grep -c ': FAIL' "$OUT/g1-np2-overlap-gmres.log") FAIL"
   fi
   grep -h 'kernel species capacity\|ILU update map\|ILU device apply' "$RUN_DIR"/chk_*_YES/log.txt 2>/dev/null | sort | uniq -c \
     > "$OUT/startup-lines.txt"
@@ -122,7 +141,7 @@ if [ "$stage" = gpu ] || [ "$stage" = all ]; then
   fi
   nvidia-smi > "$OUT/nvidia-smi.txt" 2>&1
   # Static resources (registers / stack / local memory) of the three CUDA builds.
-  for d in build-kokkos-cuda build-kokkos-cuda-generic build-kokkos-cuda-lb; do
+  for d in build-kokkos-cuda build-kokkos-cuda-generic build-kokkos-cuda-lb build-kokkos-cuda-noexact; do
     b=$ROOT/$d/SU2_CFD/src/SU2_CFD
     [ -x "$b" ] || { note "SKIP resources $d (no binary)"; continue; }
     bash "$T/gpu_resource_report.sh" static "$b" "$OUT/resources-$d.txt" > /dev/null 2>&1
@@ -159,6 +178,8 @@ if [ "$stage" = gpu ] || [ "$stage" = all ]; then
     "ilu_hybrid|build-kokkos-cuda|SU2_KOKKOS_ILU_APPLY=hybrid"
     "row+hybrid|build-kokkos-cuda|SU2_KOKKOS_SPMV=row SU2_KOKKOS_ILU_APPLY=hybrid"
     "unfused|build-kokkos-cuda|SU2_KOKKOS_KRYLOV_FUSE=0 SU2_KOKKOS_MULTIDOT=loop SU2_KOKKOS_ILU_UPDMAP=0"
+    "noexact|build-kokkos-cuda-noexact|"
+    "hybrid_w256|build-kokkos-cuda|SU2_KOKKOS_ILU_APPLY=hybrid SU2_KOKKOS_ILU_WIDE=256"
   )
   for c in super_cat axi_visccone; do
     for v in "${variants[@]}"; do
@@ -176,6 +197,14 @@ if [ "$stage" = gpu ] || [ "$stage" = all ]; then
       note "TIMING $c $name: $(awk -v c=$c -v n=$name '$1==c && $2==n {printf "%s ", $4}' "$TT")s"
     done
   done
+fi
+if [ "$stage" = gpu ] || [ "$stage" = all ]; then
+  if [ -x build-layout-bench/layout_bench ]; then
+    for ns in 5 2; do
+      ./build-layout-bench/layout_bench 2000000 $ns 3 20 > "$OUT/layout-bench-ns$ns.txt" 2>&1
+      note "LAYOUT ns=$ns: $(tail -3 "$OUT/layout-bench-ns$ns.txt" | awk '{printf "%s %s %s=%s; ", $1, $2, "SoA/AoS", $NF}')"
+    done
+  fi
 fi
 note "=== done stage $stage -> $OUT"
 echo "Archive: git add $OUT && git commit -m 'validation logs: manual refine R1+R2' (agent branch)"
