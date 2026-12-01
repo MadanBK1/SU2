@@ -118,35 +118,40 @@ inline KokkosSpMVKernel SelectedSpMVKernel() {
 }
 
 /*! \brief One thread per block row, NV x NV compile-time block. */
-template <class T, int NV>
+template <class T, int NV, class Idx>
 struct BlockRowSpMVFixed {
   const T* values;
   const unsigned long* rows;
-  const unsigned long* cols;
+  const Idx* cols;
   const T* x;
   T* y;
 
   KOKKOS_INLINE_FUNCTION void operator()(const unsigned long row) const {
     T sum[NV];
+#pragma unroll
     for (int i = 0; i < NV; ++i) sum[i] = 0;
     for (auto b = rows[row]; b < rows[row + 1]; ++b) {
       const T* a = values + b * (NV * NV);
-      const T* xb = x + cols[b] * NV;
+      const T* xb = x + static_cast<unsigned long>(cols[b]) * NV;
       T xl[NV];
+#pragma unroll
       for (int j = 0; j < NV; ++j) xl[j] = xb[j];
+#pragma unroll
       for (int i = 0; i < NV; ++i)
+#pragma unroll
         for (int j = 0; j < NV; ++j) sum[i] += a[i * NV + j] * xl[j];
     }
+#pragma unroll
     for (int i = 0; i < NV; ++i) y[row * NV + i] = sum[i];
   }
 };
 
 /*! \brief One thread per scalar row, runtime block sizes. */
-template <class T>
+template <class T, class Idx>
 struct BlockRowSpMVGeneric {
   const T* values;
   const unsigned long* rows;
-  const unsigned long* cols;
+  const Idx* cols;
   const T* x;
   T* y;
   unsigned long nv, ne;
@@ -156,38 +161,38 @@ struct BlockRowSpMVGeneric {
     T sum = 0;
     for (auto b = rows[row]; b < rows[row + 1]; ++b) {
       const T* a = values + b * nv * ne + br * ne;
-      const T* xb = x + cols[b] * ne;
+      const T* xb = x + static_cast<unsigned long>(cols[b]) * ne;
       for (unsigned long c = 0; c < ne; ++c) sum += a[c] * xb[c];
     }
     y[flat] = sum;
   }
 };
 
-template <class T, int NV>
+template <class T, int NV, class Idx>
 bool TryFixedSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values, const unsigned long* rows,
-                  const unsigned long* cols, const T* x, T* y) {
+                  const Idx* cols, const T* x, T* y) {
   if (nv != NV || ne != NV) return false;
   Kokkos::parallel_for("SU2::BlockRowSpMV_fixed",
                        Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>(0ul, nRows),
-                       BlockRowSpMVFixed<T, NV>{values, rows, cols, x, y});
+                       BlockRowSpMVFixed<T, NV, Idx>{values, rows, cols, x, y});
   return true;
 }
 
-template <class T, int... NVs>
+template <class T, class Idx, int... NVs>
 bool DispatchFixedSpMV(std::integer_sequence<int, NVs...>, unsigned long nv, unsigned long ne, unsigned long nRows,
-                       const T* values, const unsigned long* rows, const unsigned long* cols, const T* x, T* y) {
-  return (TryFixedSpMV<T, NVs>(nv, ne, nRows, values, rows, cols, x, y) || ...);
+                       const T* values, const unsigned long* rows, const Idx* cols, const T* x, T* y) {
+  return (TryFixedSpMV<T, NVs, Idx>(nv, ne, nRows, values, rows, cols, x, y) || ...);
 }
 
-template <class T>
+template <class T, class Idx>
 void BlockRowSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values, const unsigned long* rows,
-                  const unsigned long* cols, const T* x, T* y) {
+                  const Idx* cols, const T* x, T* y) {
   if (nRows == 0) return;
   using sizes = std::integer_sequence<int, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13>;
-  if (DispatchFixedSpMV<T>(sizes{}, nv, ne, nRows, values, rows, cols, x, y)) return;
+  if (DispatchFixedSpMV<T, Idx>(sizes{}, nv, ne, nRows, values, rows, cols, x, y)) return;
   Kokkos::parallel_for("SU2::BlockRowSpMV_generic",
                        Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>(0ul, nRows * nv),
-                       BlockRowSpMVGeneric<T>{values, rows, cols, x, y, nv, ne});
+                       BlockRowSpMVGeneric<T, Idx>{values, rows, cols, x, y, nv, ne});
 }
 
 struct KokkosSpMVExecutionMode {
@@ -732,15 +737,15 @@ unsigned long ILUApplyWideThreshold() {
 constexpr unsigned long ILU_MAX_BLOCK = 20; /*--- rhs size of the persistent backward kernel ---*/
 
 /*! \brief Forward row of the ILU apply: statements of KokkosILUForwardPersistent's row body. */
-template <class T>
+template <class T, class Idx>
 KOKKOS_INLINE_FUNCTION void DeviceILUForwardRow(unsigned long i, const T* factors, const unsigned long* rows,
-                                                const unsigned long* diagonal, const unsigned long* columns,
+                                                const unsigned long* diagonal, const Idx* columns,
                                                 const T* input, T* output, unsigned long block_size,
                                                 unsigned long block_entries) {
   const auto out_i = i * block_size;
   for (unsigned long i_var = 0; i_var < block_size; ++i_var) output[out_i + i_var] = input[out_i + i_var];
   for (auto index = rows[i]; index < diagonal[i]; ++index) {
-    const auto j = columns[index];
+    const unsigned long j = columns[index];
     const auto out_j = j * block_size;
     const auto block = factors + index * block_entries;
     for (unsigned long i_var = 0; i_var < block_size; ++i_var) {
@@ -752,16 +757,16 @@ KOKKOS_INLINE_FUNCTION void DeviceILUForwardRow(unsigned long i, const T* factor
 }
 
 /*! \brief Backward row of the ILU apply: statements of KokkosILUBackwardPersistent's row body. */
-template <class T>
+template <class T, class Idx>
 KOKKOS_INLINE_FUNCTION void DeviceILUBackwardRow(unsigned long i, const T* factors, const unsigned long* rows,
-                                                 const unsigned long* diagonal, const unsigned long* columns, T* output,
+                                                 const unsigned long* diagonal, const Idx* columns, T* output,
                                                  unsigned long block_size, unsigned long block_entries,
                                                  unsigned long domain_points) {
   const auto out_i = i * block_size;
   T rhs[ILU_MAX_BLOCK];
   for (unsigned long i_var = 0; i_var < block_size; ++i_var) rhs[i_var] = output[out_i + i_var];
   for (auto index = diagonal[i] + 1; index < rows[i + 1]; ++index) {
-    const auto j = columns[index];
+    const unsigned long j = columns[index];
     if (j >= domain_points) break; /*--- halo columns are not part of the local triangular solve ---*/
     const auto out_j = j * block_size;
     const auto block = factors + index * block_entries;
@@ -780,49 +785,46 @@ KOKKOS_INLINE_FUNCTION void DeviceILUBackwardRow(unsigned long i, const T* facto
 }
 }  // namespace
 
-/*!
- * \brief Refinement D: hybrid ILU apply. Levels with >= wide rows run as one RangePolicy launch each (all SMs);
- *        runs of consecutive narrow levels run in one single-team launch with team barriers (as the persistent
- *        kernel). Backward: the same segments in reverse order, levels reversed inside each segment. Rows of a level
- *        are independent and each row executes the persistent kernel's statements -> bitwise identical results.
- *        Public member (encloses KOKKOS_LAMBDA, nvcc rule).
- */
+/*! \brief Refinement H: 32-bit copies of the local column / level-row indices (built once, patterns immutable). */
 template <class ScalarType>
-void CSysMatrix<ScalarType>::KokkosILUApplyHybrid(const CSysVector<ScalarType>& vec, CSysVector<ScalarType>& prod) const {
+void CSysMatrix<ScalarType>::EnsureKokkosIndex32(bool ilu) const {
+  static const bool enabled = [] {
+    const char* e = std::getenv("SU2_KOKKOS_INDEX32");
+    return !(e != nullptr && std::string(e) == "0");
+  }();
+  /*--- Every local point index must fit (row / value offsets stay 64-bit, so nnz itself may exceed 2^32). ---*/
+  const bool fits = nPoint < static_cast<unsigned long>(std::numeric_limits<std::uint32_t>::max());
+  auto narrow = [](const unsigned long* src, unsigned long n) {
+    std::vector<std::uint32_t> v(std::max<unsigned long>(n, 1), 0u);
+    for (unsigned long k = 0; k < n; ++k) v[k] = static_cast<std::uint32_t>(src[k]);
+    return GPUMemoryAllocation::gpu_alloc_cpy<const std::uint32_t>(v.data(), v.size() * sizeof(std::uint32_t));
+  };
+  if (!ilu && !index32_checked) {
+    index32_checked = true;
+    if (enabled && fits && col_ind != nullptr) d_col_ind32 = narrow(col_ind, nnz);
+  }
+  if (ilu && !index32_ilu_checked) {
+    index32_ilu_checked = true;
+    if (enabled && fits && col_ind_ilu != nullptr && !levels_ilu.empty()) {
+      d_col_ind_ilu32 = narrow(col_ind_ilu, nnz_ilu);
+      d_ilu_level_rows32 = narrow(levels_ilu.innerIdx(), levels_ilu.getNumNonZeros());
+    }
+  }
+}
+
+/*! \brief Refinement D/H: the hybrid ILU sweeps, templated on the column / level-row index type (free function:
+ *         device lambdas are not allowed in private members for nvcc). */
+template <class ScalarType, class Idx>
+void ILUHybridSweeps(const std::vector<unsigned long>& ilu_apply_seg, const unsigned long* level_ptr_h,
+                     const ScalarType* factors, const unsigned long* rows, const unsigned long* diagonal,
+                     const Idx* columns, const unsigned long* level_ptr, const Idx* level_rows, const ScalarType* input,
+                     ScalarType* output, unsigned long bsz, unsigned long bent, unsigned long nPD) {
   using execution_space = Kokkos::DefaultExecutionSpace;
   using team_policy = Kokkos::TeamPolicy<execution_space>;
   using member_type = typename team_policy::member_type;
   using range_policy = Kokkos::RangePolicy<execution_space, Kokkos::IndexType<unsigned long>>;
   execution_space exec;
   const int team_size = static_cast<int>(std::min<long>(64, static_cast<long>(exec.concurrency())));
-
-  if (nVar != nEqn || nVar > ILU_MAX_BLOCK)
-    SU2_MPI::Error("Kokkos hybrid ILU apply needs square blocks <= 20.", CURRENT_FUNCTION);
-
-  const unsigned long n_levels = levels_ilu.getOuterSize();
-  const unsigned long* level_ptr_h = levels_ilu.outerPtr();
-  if (ilu_apply_seg.empty() && n_levels > 0) {
-    const std::vector<unsigned long> ptr(level_ptr_h, level_ptr_h + n_levels + 1);
-    SegmentLevels(ptr, n_levels, ILUApplyWideThreshold(), ilu_apply_seg);
-    static bool reported = false;
-    if (!reported && SU2_MPI::GetRank() == MASTER_NODE) {
-      reported = true;
-      std::cout << "[KOKKOS] ILU device apply: hybrid (wide >= " << ILUApplyWideThreshold() << " rows; levels="
-                << n_levels << " wide=" << CountWide(ilu_apply_seg) << " segments=" << ilu_apply_seg.size() / 3 << ")"
-                << std::endl;
-    }
-  }
-
-  const auto factors = d_ILU_matrix;
-  const auto rows = d_row_ptr_ilu;
-  const auto diagonal = d_dia_ptr_ilu;
-  const auto columns = d_col_ind_ilu;
-  const auto level_ptr = d_ilu_level_ptr;
-  const auto level_rows = d_ilu_level_rows;
-  const auto input = vec.GetDevicePointer();
-  const auto output = prod.GetDevicePointer();
-  const unsigned long bsz = nVar, bent = nVar * nVar, nPD = nPointDomain;
-
   /*--- Forward sweep: segments in level order on one execution-space instance (stream order = level order). ---*/
   for (size_t s = 0; s + 2 < ilu_apply_seg.size(); s += 3) {
     const unsigned long l0 = ilu_apply_seg[s], l1 = ilu_apply_seg[s + 1];
@@ -874,6 +876,45 @@ void CSysMatrix<ScalarType>::KokkosILUApplyHybrid(const CSysVector<ScalarType>& 
     }
   }
   exec.fence("SU2::Kokkos hybrid ILU triangular solve complete");
+}
+
+/*!
+ * \brief Refinement D: hybrid ILU apply. Levels with >= wide rows run as one RangePolicy launch each (all SMs);
+ *        runs of consecutive narrow levels run in one single-team launch with team barriers (as the persistent
+ *        kernel). Backward: the same segments in reverse order, levels reversed inside each segment. Rows of a level
+ *        are independent and each row executes the persistent kernel's statements -> bitwise identical results.
+ *        Public member (encloses KOKKOS_LAMBDA, nvcc rule).
+ */
+template <class ScalarType>
+void CSysMatrix<ScalarType>::KokkosILUApplyHybrid(const CSysVector<ScalarType>& vec, CSysVector<ScalarType>& prod) const {
+
+  if (nVar != nEqn || nVar > ILU_MAX_BLOCK)
+    SU2_MPI::Error("Kokkos hybrid ILU apply needs square blocks <= 20.", CURRENT_FUNCTION);
+
+  const unsigned long n_levels = levels_ilu.getOuterSize();
+  const unsigned long* level_ptr_h = levels_ilu.outerPtr();
+  if (ilu_apply_seg.empty() && n_levels > 0) {
+    const std::vector<unsigned long> ptr(level_ptr_h, level_ptr_h + n_levels + 1);
+    SegmentLevels(ptr, n_levels, ILUApplyWideThreshold(), ilu_apply_seg);
+    static bool reported = false;
+    if (!reported && SU2_MPI::GetRank() == MASTER_NODE) {
+      reported = true;
+      std::cout << "[KOKKOS] ILU device apply: hybrid (wide >= " << ILUApplyWideThreshold() << " rows; levels="
+                << n_levels << " wide=" << CountWide(ilu_apply_seg) << " segments=" << ilu_apply_seg.size() / 3 << ")"
+                << std::endl;
+    }
+  }
+
+  EnsureKokkosIndex32(true);
+  const unsigned long bsz = nVar, bent = nVar * nVar, nPD = nPointDomain;
+  if (d_col_ind_ilu32 != nullptr && d_ilu_level_rows32 != nullptr)
+    ILUHybridSweeps<ScalarType, std::uint32_t>(ilu_apply_seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
+                                               d_col_ind_ilu32, d_ilu_level_ptr, d_ilu_level_rows32,
+                                               vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
+  else
+    ILUHybridSweeps<ScalarType, unsigned long>(ilu_apply_seg, level_ptr_h, d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu,
+                                               d_col_ind_ilu, d_ilu_level_ptr, d_ilu_level_rows,
+                                               vec.GetDevicePointer(), prod.GetDevicePointer(), bsz, bent, nPD);
 }
 
 template <class ScalarType>
@@ -1100,7 +1141,11 @@ void CSysMatrix<ScalarType>::KokkosMatrixVectorProduct(const CSysVector<ScalarTy
   using team_policy = Kokkos::TeamPolicy<execution_space>;
   using member_type = typename team_policy::member_type;
   if (SelectedSpMVKernel() == KokkosSpMVKernel::ROW) {
-    BlockRowSpMV<ScalarType>(block_size_out, block_size_in, block_rows, values, row_offsets, columns, input, output);
+    EnsureKokkosIndex32(false); /*--- refinement H: 32-bit column indices when they fit ---*/
+    if (d_col_ind32 != nullptr)
+      BlockRowSpMV<ScalarType>(block_size_out, block_size_in, block_rows, values, row_offsets, d_col_ind32, input, output);
+    else
+      BlockRowSpMV<ScalarType>(block_size_out, block_size_in, block_rows, values, row_offsets, columns, input, output);
   } else
   Kokkos::parallel_for(
       "SU2::BlockCrsSpMV", team_policy(block_rows * block_size_out, Kokkos::AUTO),
