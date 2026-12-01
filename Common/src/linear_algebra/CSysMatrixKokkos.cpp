@@ -3,6 +3,7 @@
  * \brief Portable Kokkos implementation of the block-CSR matrix-vector product.
  */
 
+#include <utility>
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -93,6 +94,100 @@ Kokkos::View<T*, Kokkos::SharedHostPinnedSpace>& PinnedHaloBuffer(int which, std
   if (buffers[which]->extent(0) < n)
     *buffers[which] = view_t(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::KokkosHaloHostPinned")), n);
   return *buffers[which];
+}
+
+/*--- Refinement C (2026-12-01): deterministic block-row SpMV with compile-time block sizes.
+ *    SU2_KOKKOS_SPMV=row selects it (default: the team-per-scalar-row kernel "SU2::BlockCrsSpMV", kept as the
+ *    reference). Square blocks with nVar = nEqn in [4, 13] use one thread per block row with NV-wide register
+ *    accumulators: the column index and the input block are read once per block instead of once per scalar row,
+ *    and the NV x NV inner loops are unrolled by the compiler. Other sizes use one thread per scalar row (runtime
+ *    sizes). Each output entry is summed in the CPU order (blocks of the row in CSR order, then block columns),
+ *    the order the team kernel also has on Serial -> bitwise on Serial and run-to-run deterministic on GPUs
+ *    (no team reduction). ---*/
+enum class KokkosSpMVKernel { TEAM, ROW };
+
+inline KokkosSpMVKernel SelectedSpMVKernel() {
+  static const KokkosSpMVKernel k = [] {
+    const char* e = std::getenv("SU2_KOKKOS_SPMV");
+    if (e == nullptr || std::string(e) == "team") return KokkosSpMVKernel::TEAM;
+    if (std::string(e) == "row") return KokkosSpMVKernel::ROW;
+    SU2_MPI::Error("SU2_KOKKOS_SPMV must be team or row.", CURRENT_FUNCTION);
+    return KokkosSpMVKernel::TEAM;
+  }();
+  return k;
+}
+
+/*! \brief One thread per block row, NV x NV compile-time block. */
+template <class T, int NV>
+struct BlockRowSpMVFixed {
+  const T* values;
+  const unsigned long* rows;
+  const unsigned long* cols;
+  const T* x;
+  T* y;
+
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long row) const {
+    T sum[NV];
+    for (int i = 0; i < NV; ++i) sum[i] = 0;
+    for (auto b = rows[row]; b < rows[row + 1]; ++b) {
+      const T* a = values + b * (NV * NV);
+      const T* xb = x + cols[b] * NV;
+      T xl[NV];
+      for (int j = 0; j < NV; ++j) xl[j] = xb[j];
+      for (int i = 0; i < NV; ++i)
+        for (int j = 0; j < NV; ++j) sum[i] += a[i * NV + j] * xl[j];
+    }
+    for (int i = 0; i < NV; ++i) y[row * NV + i] = sum[i];
+  }
+};
+
+/*! \brief One thread per scalar row, runtime block sizes. */
+template <class T>
+struct BlockRowSpMVGeneric {
+  const T* values;
+  const unsigned long* rows;
+  const unsigned long* cols;
+  const T* x;
+  T* y;
+  unsigned long nv, ne;
+
+  KOKKOS_INLINE_FUNCTION void operator()(const unsigned long flat) const {
+    const unsigned long row = flat / nv, br = flat % nv;
+    T sum = 0;
+    for (auto b = rows[row]; b < rows[row + 1]; ++b) {
+      const T* a = values + b * nv * ne + br * ne;
+      const T* xb = x + cols[b] * ne;
+      for (unsigned long c = 0; c < ne; ++c) sum += a[c] * xb[c];
+    }
+    y[flat] = sum;
+  }
+};
+
+template <class T, int NV>
+bool TryFixedSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values, const unsigned long* rows,
+                  const unsigned long* cols, const T* x, T* y) {
+  if (nv != NV || ne != NV) return false;
+  Kokkos::parallel_for("SU2::BlockRowSpMV_fixed",
+                       Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>(0ul, nRows),
+                       BlockRowSpMVFixed<T, NV>{values, rows, cols, x, y});
+  return true;
+}
+
+template <class T, int... NVs>
+bool DispatchFixedSpMV(std::integer_sequence<int, NVs...>, unsigned long nv, unsigned long ne, unsigned long nRows,
+                       const T* values, const unsigned long* rows, const unsigned long* cols, const T* x, T* y) {
+  return (TryFixedSpMV<T, NVs>(nv, ne, nRows, values, rows, cols, x, y) || ...);
+}
+
+template <class T>
+void BlockRowSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values, const unsigned long* rows,
+                  const unsigned long* cols, const T* x, T* y) {
+  if (nRows == 0) return;
+  using sizes = std::integer_sequence<int, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13>;
+  if (DispatchFixedSpMV<T>(sizes{}, nv, ne, nRows, values, rows, cols, x, y)) return;
+  Kokkos::parallel_for("SU2::BlockRowSpMV_generic",
+                       Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>(0ul, nRows * nv),
+                       BlockRowSpMVGeneric<T>{values, rows, cols, x, y, nv, ne});
 }
 
 struct KokkosSpMVExecutionMode {
@@ -786,6 +881,9 @@ void CSysMatrix<ScalarType>::KokkosMatrixVectorProduct(const CSysVector<ScalarTy
   using execution_space = Kokkos::DefaultExecutionSpace;
   using team_policy = Kokkos::TeamPolicy<execution_space>;
   using member_type = typename team_policy::member_type;
+  if (SelectedSpMVKernel() == KokkosSpMVKernel::ROW) {
+    BlockRowSpMV<ScalarType>(block_size_out, block_size_in, block_rows, values, row_offsets, columns, input, output);
+  } else
   Kokkos::parallel_for(
       "SU2::BlockCrsSpMV", team_policy(block_rows * block_size_out, Kokkos::AUTO),
       KOKKOS_LAMBDA(const member_type& team) {
