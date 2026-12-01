@@ -1,0 +1,1 @@
+Runs after g_j1 overlapped the CPU gate stage (unpinned, cores 0-19): timings invalid. g_exact, g_exact_r3, g_j1 clean.

@@ -1,0 +1,6 @@
+mesh  variant           n   median      min      max    CV%   linres vs g_exact  vs c_np10
+0.5M  g_j1              1   0.4620   0.4620   0.4620    0.0   -10.04       nanx       nanx
+0.5M  g_j1_f32_r5       1   0.3737   0.3737   0.3737    0.0    -9.67       nanx       nanx
+0.5M  g_j1_r10          1   0.4412   0.4412   0.4412    0.0    -8.64       nanx       nanx
+0.5M  g_j1_r3           1   0.3882   0.3882   0.3882    0.0    -9.98       nanx       nanx
+0.5M  g_j1_r5           1   0.3740   0.3740   0.3740    0.0    -9.67       nanx       nanx

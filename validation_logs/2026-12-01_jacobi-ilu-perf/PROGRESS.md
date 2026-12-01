@@ -18,3 +18,39 @@ Branch `wip/jacobi-ilu-perf` (from wip/jacobi-ilu e707180cf1). Build: `build-per
 1. Clean GPU window (after review pipeline bench5): screening, 0.5M, 1 rep: exact, j1, j2, j1/j2 + fp32, + reuse 2/3/5.
 2. Final: 5 interleaved reps, 0.5M / 1M / 2M (meshes in kk/refine_large/meshes), incl. CPU np10 (`perf_bench.sh`).
 3. Converged verification of the best combo (verify_jacobi.sh variant) — speed-up only counts if PASS.
+
+## Converged verification of the perf options (super_cat, Mach 5 AIR-5, to rms -8) -- VERIFY_PERF_super_cat.txt: PASS
+Reference = exact ILU run of the main pipeline (979 s). Runs overlapped the CPU gate stage -> wall times are upper bounds.
+| variant | iters | wall | vs exact GPU | fields | forces |
+|---|---|---|---|---|---|
+| jac1 (idx32) | 4171 | 216 s | 4.54x | 1.4e-8 | <=1.4e-9 |
+| jac1 + REUSE=3 | 4171 | 159 s | 6.18x | 7.6e-9 | <=2e-9 |
+| jac1 + FP32 + REUSE=3 | 4171 | 158 s | 6.21x | 7.6e-9 | <=2e-9 |
+| jac1 + REUSE=5 | 4171 | 147 s | 6.68x | 8.3e-9 | <=2e-9 |
+Same nonlinear iteration count in every case; true linear residual <= 1e-6 after every solve.
+Screen at 0.5M (screen_contaminated_by_cpu_gates/): only g_exact 1.761, g_exact_r3 1.684 (skipped builds 1.646 vs 1.760:
+build = 0.114 s/it) and g_j1 0.467 s/it are clean. Expected jac1+REUSE=5: ~0.467 - 0.8*0.114 = 0.376 s/it -> ~5.9x vs CPU np10 (2.21).
+
+## Clean screen 0.5M (screen/SUMMARY.txt, 2026-12-01 ~14:10, GPU+CPU otherwise idle), s/iter, CPU np10 = 2.2125 (bench5)
+g_j1 0.462 (4.79x vs CPU) | g_j1_r3 0.388 (5.70x) | g_j1_r5 0.374 (5.92x) | g_j1_f32_r5 0.374 (5.92x) | g_j1_r10 0.441
+Per-iteration: refactorize iterations 0.46 s, reuse iterations 0.352 s -> ILU build 0.11 s; the rest (0.35 s) is
+residual/Jacobian assembly + Krylov SpMV/dots, i.e. the next target. FP32 factor copy: no gain (apply is not the limit
+after 1 sweep) -> keep off. REUSE=10 slower than 5 (to check; linres -8.64 vs -9.67).
+Recommended opt-in setting: SU2_KOKKOS_ILU_APPLY=jacobi SU2_KOKKOS_ILU_SWEEPS=1 SU2_KOKKOS_ILU_REUSE=5 (verified PASS on super_cat).
+
+## IMPORTANT: Rocky V100S thermal throttling (found 2026-12-01 17:30) -- explains the noisy benchmark rounds
+- Under sustained load the GPU reaches 80-81 C (max operating 83 C) within ~100 iterations and reports SW Thermal
+  Slowdown (clocks_throttle_reasons 0x20); SM clock drops from 1597 MHz to 700-1250 MHz (thermal/tel_*.txt).
+- Effect, 0.5M jac1 (400 its): 0.468 s/it for its 0-49 (cool) -> ~0.65 s/it from it 150 on (+40%). jac1+REUSE=5: ~0.58
+  sustained. Every interleaved benchmark shows it: round 1 clean, later rounds (after a hot 2M run) slow.
+- Exact GPU and CPU numbers were stable (exact GPU has lower power density: level-bound, idle SMs).
+- Not a code issue; needs better airflow / lower power limit (admin, owner decision). Benchmark rule: report cool
+  ("burst") and hot ("sustained") numbers; wait for temperature < 60 C before burst runs.
+### Speed-up vs CPU 10 MPI ranks (c_np10: 0.5M 2.212, 1M 4.374, 2M 8.802 s/it, CV <= 0.4 %)
+| mesh | jac1 cool | jac1 hot | jac1+REUSE=5 cool | jac1+REUSE=5 hot | exact GPU |
+|---|---|---|---|---|---|
+| 0.5M | 0.462 -> 4.79x | 0.64 -> 3.4x | 0.373 -> 5.93x | 0.56-0.58 -> 3.9x | 1.760 -> 1.26x |
+| 1M   | 0.927 -> 4.72x | 1.20 -> 3.6x | (not measured cool) | 1.12 -> 3.9x | 2.341 -> 1.87x |
+| 2M   | (hot only)     | 2.40 -> 3.7x | (hot only) | 2.29 -> 3.8x | 3.630 -> 2.42x |
+Cool 0.5M numbers reproduced 3 times (screen, clock test, rounds 1). Time-to-converge (super_cat, long runs, hence
+hot): jac1+REUSE=5 6.68x vs exact GPU.
