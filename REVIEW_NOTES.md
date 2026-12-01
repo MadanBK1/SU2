@@ -29,8 +29,8 @@ G1 env: BIN=build-kokkos-strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0. T=TestCases
 7. On FAIL: rerun with SU2_KOKKOS_STAGE_VERIFY=1, paste <= 20 StageCompare lines; 3 sessions stuck -> `HEAVY: invcp: <symptom>`.
 8. All green -> `reason: MERGE: 4.6-AnalyzeInv — …` (files: CNEMOEulerSolver.cpp, make_targetcp.py; cite the 2026-11-29_anlz r2
    logs + 2026-12-01_invcp logs). Fix compile errors yourself (smallest change). MERGE only after the logs are committed.
-Madan (V100, optional, still pending): G7 for viscjac — `BIN=build-kokkos-cuda bash $T/g7_all.sh super_cat axi_visccone`
-(and the same with SU2_NEMO_VISC_JAC_LEGACY=1); archive under validation_logs/2026-12-01_g7-viscjac/.
+Madan (V100, optional, still pending): G7 for viscjac — `CASES="super_cat axi_visccone" OUT=validation_logs/2026-12-01_g7-viscjac setsid nohup bash
+$T/g7_all.sh > /dev/null 2>&1 < /dev/null &` (after the CUDA build); commit that OUT dir on the agent branch.
 
 ## 2026-11-29 — review 57 (nothing merged; Dev: viscous Jacobian fix + validation-script fixes)
 Reviewed: 392cb6d186 (REVIEW_REQUEST was the superseded 4.6-MGMPI one, already merged in review 56).
