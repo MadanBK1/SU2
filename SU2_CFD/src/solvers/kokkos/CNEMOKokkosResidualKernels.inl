@@ -27,7 +27,7 @@ void KernelIsothermal(const ResArgs& r, unsigned long v0, unsigned long v1) {
       "NEMO::BC_Isothermal_Wall", CNEMOKokkosData::heavy_policy(v0, v1), KOKKOS_LAMBDA(const unsigned long kv) {
         const UpwArgs& a = r.a;
         const NEMOGasTables& g = a.gas;
-        const int nSpecies = a.ns, nVar = a.nVar, nDim = ND;
+        const int nSpecies = SU2_NEMO_EXACT_NS(a.ns), nVar = SU2_NEMO_EXACT_NV(a.nVar), nDim = ND;
         const NEMOPrimIndices idx(nSpecies, ND);
         const bool implicit = a.implicit;
         const auto iPoint = r.vtxNode(kv);
@@ -188,7 +188,7 @@ void KernelHeatFlux(const ResArgs& r, unsigned long v0, unsigned long v1) {
   Kokkos::parallel_for(
       "NEMO::BC_HeatFlux_Wall", Kokkos::RangePolicy<exec_space>(v0, v1), KOKKOS_LAMBDA(const unsigned long kv) {
         const UpwArgs& a = r.a;
-        const int nSpecies = a.ns, nVar = a.nVar, nDim = ND;
+        const int nSpecies = SU2_NEMO_EXACT_NS(a.ns), nVar = SU2_NEMO_EXACT_NV(a.nVar), nDim = ND;
         const NEMOPrimIndices idx(nSpecies, ND);
         const auto iPoint = r.vtxNode(kv);
         if (iPoint >= r.nPointDomain) return;
@@ -237,7 +237,7 @@ void KernelSmoluchowski(const ResArgs& r, unsigned long v0, unsigned long v1) {
   Kokkos::parallel_for(
       "NEMO::BC_Smoluchowski_Maxwell", Kokkos::RangePolicy<exec_space>(v0, v1), KOKKOS_LAMBDA(const unsigned long kv) {
         const UpwArgs& a = r.a;
-        const int nSpecies = a.ns, nVar = a.nVar, nDim = ND;
+        const int nSpecies = SU2_NEMO_EXACT_NS(a.ns), nVar = SU2_NEMO_EXACT_NV(a.nVar), nDim = ND;
         const NEMOPrimIndices idx(nSpecies, ND);
         const auto iPoint = r.vtxNode(kv);
         if (iPoint >= r.nPointDomain) return;
@@ -407,7 +407,7 @@ void KernelSource(const ResArgs& r, unsigned long& eChm, unsigned long& eVib, un
       KOKKOS_LAMBDA(const unsigned long iPoint, unsigned long& nChm, unsigned long& nVib, unsigned long& nAxi) {
         const UpwArgs& a = r.a;
         const NEMOGasTables& g = a.gas;
-        const int nSpecies = a.ns, nVar = a.nVar;
+        const int nSpecies = SU2_NEMO_EXACT_NS(a.ns), nVar = SU2_NEMO_EXACT_NV(a.nVar);
         const bool implicit = a.implicit;
 
         const double* V = &a.V(iPoint, 0);
@@ -610,7 +610,7 @@ void KernelSymmetry(const ResArgs& r, unsigned long v0, unsigned long v1) {
   Kokkos::parallel_for(
       "NEMO::BC_Sym_Plane", Kokkos::RangePolicy<exec_space>(v0, v1), KOKKOS_LAMBDA(const unsigned long k) {
         const UpwArgs& a = r.a;
-        const int nSpecies = a.ns, nVar = a.nVar, nDim = ND;
+        const int nSpecies = SU2_NEMO_EXACT_NS(a.ns), nVar = SU2_NEMO_EXACT_NV(a.nVar), nDim = ND;
         const NEMOPrimIndices idx(nSpecies, ND);
         const auto iPoint = r.vtxNode(k);
         if (iPoint >= r.nPointDomain) return;
@@ -690,7 +690,7 @@ void KernelBoundaryFlux(const ResArgs& r, int kind, unsigned long v0, unsigned l
       KOKKOS_LAMBDA(const unsigned long k, long& last) {
         const UpwArgs& a = r.a;
         const NEMOGasTables& g = a.gas;
-        const int nSpecies = a.ns, nVar = a.nVar, nDim = ND, nPrimVar = a.nPrimVar;
+        const int nSpecies = SU2_NEMO_EXACT_NS(a.ns), nVar = SU2_NEMO_EXACT_NV(a.nVar), nDim = ND, nPrimVar = a.nPrimVar;
         const NEMOPrimIndices idx(nSpecies, ND);
         const auto iPoint = r.vtxNode(k);
         if (iPoint >= r.nPointDomain) return;
