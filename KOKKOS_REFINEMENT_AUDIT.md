@@ -91,3 +91,31 @@ local-memory reservation at launch. Register cap experiment (ptxas -maxrregcount
 KernelBoundaryFlux 64/52 B and KernelUpwindFlux ~190/320 B of spills, KernelViscousEdges 3D 52/32 B, and doubles the
 theoretical occupancy (8 -> 16 warps/SM). Exposed as opt-in build flags (-DSU2_KOKKOS_NEMO_LB_THREADS=256
 -DSU2_KOKKOS_NEMO_LB_BLOCKS=2, Kokkos::LaunchBounds); whether it is faster must be timed on the V100.
+
+### E — persistent ILU update map (items 4, 5) [fc20c6c]
+Investigation: edge -> Jacobian block positions (`geo.edge_nnz`, `dia_ptr`), edge colouring / levels, ILU and LU-SGS
+level schedules, the ILU(n>0) InitIluRow map and the halo index uploads are already built once and reused while the
+connectivity is unchanged. The one repeated sparse search was in the device ILU factorization (GetBlock_ILUMatrix per
+(i,j,k), repeated bs times per pair in the team build, every Jacobian rebuild). Now a persistent CSR map of matched
+(U_jk, L/U_ik) pairs (32-bit), bitwise identical; `SU2_KOKKOS_ILU_UPDMAP=0` = search path; automatic fallback if
+nnz_ilu >= 2^32.
+
+### F — fused BiCGSTAB (item 6) [3c4150e]
+All gate cases use BCGSTAB. Same formulation; fused kernels do per entry exactly the AXPY/Scale/Dot operations in the
+same order: p-update (3 launches -> 1), x/r update (2 -> 1), A_x.A_x with A_x.r (2 reductions -> 1), final x/r update
+fused with |r|^2 and the next iteration's r.r0 (2 launches + 2 reductions -> 1). Per iteration 5 -> 3 reduction
+syncs. `SU2_KOKKOS_KRYLOV_FUSE=0` = unfused. GMRES Gram-Schmidt fused in round R1 (B).
+
+### H — 32-bit local indices (item 3) [7661b9f]
+32-bit column / ILU-column / level-row copies for the row SpMV and hybrid ILU, 64-bit row and value offsets,
+overflow check (nPoint < 2^32) with automatic 64-bit fallback, `SU2_KOKKOS_INDEX32=0`. Measured: registers unchanged,
+index traffic ~0.6 % of the block traffic for nVar = 9-10. The fixed-size SpMV now keeps its accumulators in
+registers (stack 72-80 B -> 0 B). NEMO edge/vertex connectivity kept 64-bit on purpose: ~48 B of indices per edge out
+of ~4.5 kB of state/gradient/Jacobian traffic (~0.5 %), while a runtime fallback would double the heavy-kernel
+instantiations (already x3 for the species capacities).
+
+### Notes on the other R2 constraints
+- FP64 stays the default everywhere; no FP32 path was added this round.
+- SYCL: all new code is Kokkos-only (SharedHostPinnedSpace -> SYCLHostUSMSpace, LaunchBounds ignored where
+  unsupported, `#pragma unroll` accepted by icpx/clang/nvcc, no CUDA intrinsics). Not compiled for SYCL here.
+- No change to the thermodynamic inversion, reconstruction, fluxes or physical models; no layout refactor.
