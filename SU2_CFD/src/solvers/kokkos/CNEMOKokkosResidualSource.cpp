@@ -18,8 +18,12 @@
 #include "CNEMOKokkosResidualKernels.inl"
 
 namespace nemo_kokkos_res {
-template void KernelSource<2>(const ResArgs&, unsigned long&, unsigned long&, unsigned long&);
-template void KernelSource<3>(const ResArgs&, unsigned long&, unsigned long&, unsigned long&);
+#define SU2_NEMO_INST_KernelSource_2(NSC_) template void KernelSource<2, NSC_>(const ResArgs&, unsigned long&, unsigned long&, unsigned long&);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelSource_2)
+#undef SU2_NEMO_INST_KernelSource_2
+#define SU2_NEMO_INST_KernelSource_3(NSC_) template void KernelSource<3, NSC_>(const ResArgs&, unsigned long&, unsigned long&, unsigned long&);
+SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(SU2_NEMO_INST_KernelSource_3)
+#undef SU2_NEMO_INST_KernelSource_3
 }  // namespace nemo_kokkos_res
 
 #endif  // HAVE_KOKKOS

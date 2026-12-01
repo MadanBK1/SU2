@@ -51,8 +51,9 @@ struct LaxArgs {
   unsigned long lastEdge = 0;
 };
 
-template <int ND, bool ATOMIC>
+template <int ND, bool ATOMIC, int NSC>
 KOKKOS_INLINE_FUNCTION void LaxEdge(const LaxArgs& a, const unsigned long iEdge) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nVar = a.nVar;
   const auto iPoint = a.edge_nodes(iEdge, 0), jPoint = a.edge_nodes(iEdge, 1);
   const double* Normal = &a.edge_normal(iEdge, 0);
@@ -66,7 +67,7 @@ KOKKOS_INLINE_FUNCTION void LaxEdge(const LaxArgs& a, const unsigned long iEdge)
 
   double Flux[MAXNV];
   double Jacobian_i[MAXNV * MAXNV], Jacobian_j[MAXNV * MAXNV];
-  LAXResidual<ND>(a.gas, a.ns, nVar, a.nPrimVar, a.implicit, a.kappa0, Normal, &a.U(iPoint, 0), &a.U(jPoint, 0),
+  LAXResidual<ND, NSC>(a.gas, a.ns, nVar, a.nPrimVar, a.implicit, a.kappa0, Normal, &a.U(iPoint, 0), &a.U(jPoint, 0),
                   &a.V(iPoint, 0), &a.V(jPoint, 0), dPdU_i, dPdU_j, a.Lambda(iPoint), a.Lambda(jPoint),
                   a.nneighbor(iPoint), a.nneighbor(jPoint), Flux, Jacobian_i, Jacobian_j);
 
@@ -103,12 +104,13 @@ KOKKOS_INLINE_FUNCTION void LaxEdge(const LaxArgs& a, const unsigned long iEdge)
   }
 }
 
-template <int ND>
+template <int ND, int NSC>
 void KernelLaxFlux(const LaxArgs& a, unsigned long nEdge, const CNEMOKokkosData::EdgeColoring& col) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   if (col.Atomic()) {
     Kokkos::parallel_for(
-        "NEMO::CenteredLAX", Kokkos::RangePolicy<exec_space>(0, nEdge),
-        KOKKOS_LAMBDA(const unsigned long iEdge) { LaxEdge<ND, true>(a, iEdge); });
+        "NEMO::CenteredLAX", CNEMOKokkosData::heavy_policy(0, nEdge),
+        KOKKOS_LAMBDA(const unsigned long iEdge) { LaxEdge<ND, true, NSC>(a, iEdge); });
     return;
   }
   const auto edges = col.edges;
@@ -116,10 +118,10 @@ void KernelLaxFlux(const LaxArgs& a, unsigned long nEdge, const CNEMOKokkosData:
   for (size_t c = 0; c + 1 < col.colorPtr.size(); ++c) {
     const unsigned long first = col.colorPtr[c], n = col.colorPtr[c + 1] - first;
     Kokkos::parallel_for(
-        "NEMO::CenteredLAX_color", Kokkos::RangePolicy<exec_space>(0, (n + gs - 1) / gs),
+        "NEMO::CenteredLAX_color", CNEMOKokkosData::heavy_policy(0, (n + gs - 1) / gs),
         KOKKOS_LAMBDA(const unsigned long g) {
           const unsigned long end = (g + 1) * gs < n ? (g + 1) * gs : n;
-          for (unsigned long k = g * gs; k < end; ++k) LaxEdge<ND, false>(a, edges(first + k));
+          for (unsigned long k = g * gs; k < end; ++k) LaxEdge<ND, false, NSC>(a, edges(first + k));
         });
   }
 }
@@ -179,8 +181,7 @@ std::vector<double> CNEMOKokkosData::ComputeCenteredResidual(bool implicit, doub
   const unsigned long ne = geo.nEdge;
   a.lastEdge = ne ? ne - 1 : 0;
 
-  if (nDim == 2) KernelLaxFlux<2>(a, ne, edgeColoring);
-  else KernelLaxFlux<3>(a, ne, edgeColoring);
+  SU2_NEMO_KOKKOS_DISPATCH_NS(nSpecies, NSC, if (nDim == 2) KernelLaxFlux<2, NSC>(a, ne, edgeColoring); else KernelLaxFlux<3, NSC>(a, ne, edgeColoring));
   Kokkos::fence();
   P.kernel += timer.seconds();
   timer.reset();

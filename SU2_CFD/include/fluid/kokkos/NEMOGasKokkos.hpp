@@ -35,6 +35,7 @@
 
 #ifdef HAVE_KOKKOS
 
+#include <cstdlib>
 #include <Kokkos_Core.hpp>
 
 class CSU2TCLib;
@@ -49,6 +50,77 @@ constexpr int MAXNR = 24;                         /*!< AIR-7 uses 22 reactions (
 constexpr int MAXNDIM = 3;
 constexpr int MAXNVAR = MAXNS + MAXNDIM + 2;      /*!< rho_s, rho*u_i, rho*E, rho*Eve */
 constexpr int MAXNPRIMVAR = MAXNS + MAXNDIM + 10; /*!< NS layout (Euler uses +8). */
+
+/*--- Compile-time species capacity (refinement G, 2026-12-01). The heavy edge / boundary / source kernels are
+ *    templated on <ND, NSC>: NSC = compile-time upper bound of nSpecies. SU2_NEMO_KOKKOS_CAPACITY(ND, NSC) at the top
+ *    of a device function re-declares MAXNS / MAXNVAR / MAXNPRIMVAR (and the per-file aliases MAXNV / MAXNP / MAXV /
+ *    MAXP) as block-scope constants, so every local array of that function is sized for NSC species and ND dimensions
+ *    instead of 8 species and 3 dimensions. Only array capacities change: every loop still runs to the runtime
+ *    nSpecies / nVar / nPrimVar, so the arithmetic (and its order) is identical for every NSC -> bitwise neutral.
+ *    Instantiated capacities: 2 (N2, Ar, ...), 5 (AIR-5) and MAXNS (generic). Build with
+ *    -DSU2_KOKKOS_NEMO_GENERIC_ONLY to compile only the generic kernels (nvcc compile time); run with
+ *    SU2_KOKKOS_NEMO_SPECIALIZE=0 to select the generic kernels at runtime (A/B). ---*/
+#define SU2_NEMO_KOKKOS_CAPACITY(ND_, NSC_)                                 \
+  [[maybe_unused]] constexpr int MAXNS = (NSC_);                           \
+  [[maybe_unused]] constexpr int MAXNVAR = (NSC_) + (ND_) + 2;             \
+  [[maybe_unused]] constexpr int MAXNPRIMVAR = (NSC_) + (ND_) + 10;        \
+  [[maybe_unused]] constexpr int MAXNV = MAXNVAR;                          \
+  [[maybe_unused]] constexpr int MAXNP = MAXNPRIMVAR;                      \
+  [[maybe_unused]] constexpr int MAXV = MAXNVAR;                           \
+  [[maybe_unused]] constexpr int MAXP = MAXNPRIMVAR;                       \
+  static_assert((NSC_) >= 1 && (NSC_) <= su2kokkos::nemo::MAXNS_GENERIC, "species capacity out of range")
+
+constexpr int MAXNS_GENERIC = MAXNS; /*!< capacity of the generic kernels */
+
+/*! \brief Compile-time capacity used for a run with nSpecies species (host). */
+inline int SpeciesCapacity(int nSpecies) {
+#ifdef SU2_KOKKOS_NEMO_GENERIC_ONLY
+  (void)nSpecies;
+  return MAXNS;
+#else
+  static const bool specialize = [] {
+    const char* e = std::getenv("SU2_KOKKOS_NEMO_SPECIALIZE");
+    return !(e != nullptr && e[0] == '0');
+  }();
+  if (!specialize) return MAXNS;
+  if (nSpecies <= 2) return 2;
+  if (nSpecies <= 5) return 5;
+  return MAXNS;
+#endif
+}
+
+}  // namespace nemo
+}  // namespace su2kokkos
+
+/*! \brief Run the statement(s) with NSC_ bound to the compile-time capacity for ns_ species (host dispatch). */
+#ifdef SU2_KOKKOS_NEMO_GENERIC_ONLY
+#define SU2_NEMO_KOKKOS_DISPATCH_NS(ns_, NSC_, ...)                         \
+  do {                                                                     \
+    (void)(ns_);                                                           \
+    constexpr int NSC_ = su2kokkos::nemo::MAXNS;                           \
+    __VA_ARGS__;                                                           \
+  } while (0)
+#define SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(M_) M_(su2kokkos::nemo::MAXNS)
+#else
+#define SU2_NEMO_KOKKOS_DISPATCH_NS(ns_, NSC_, ...)                         \
+  do {                                                                     \
+    const int su2_nemo_cap_ = su2kokkos::nemo::SpeciesCapacity(ns_);       \
+    if (su2_nemo_cap_ == 2) {                                              \
+      constexpr int NSC_ = 2;                                              \
+      __VA_ARGS__;                                                         \
+    } else if (su2_nemo_cap_ == 5) {                                       \
+      constexpr int NSC_ = 5;                                              \
+      __VA_ARGS__;                                                         \
+    } else {                                                               \
+      constexpr int NSC_ = su2kokkos::nemo::MAXNS;                         \
+      __VA_ARGS__;                                                         \
+    }                                                                      \
+  } while (0)
+#define SU2_NEMO_KOKKOS_FOR_EACH_CAPACITY(M_) M_(2) M_(5) M_(su2kokkos::nemo::MAXNS)
+#endif
+
+namespace su2kokkos {
+namespace nemo {
 
 /*!
  * \brief Index helpers for the NEMO primitive vector layout:

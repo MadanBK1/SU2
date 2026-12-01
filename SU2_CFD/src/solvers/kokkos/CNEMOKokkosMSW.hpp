@@ -26,11 +26,12 @@ namespace {
  * \brief CUpwMSW_NEMO::ComputeResidual. U/V are the states set by Upwind_Residual (cell values, or the MUSCL state
  *        with RecomputeConservativeVector). Jacobian_i/j row-major nVar x nVar (written only if implicit).
  */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void MSWResidual(const NEMOGasTables& g, int nSpecies, int nVar, int nPrimVar, bool implicit,
                                         double alpha, const double* Normal, const double* U_i, const double* U_j,
                                         const double* V_i, const double* V_j, double* Flux, double* Jacobian_i,
                                         double* Jacobian_j) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int TVE_INDEX = idx.TVE(), VEL_INDEX = idx.VEL(), P_INDEX = idx.P(), A_INDEX = idx.A();
@@ -111,9 +112,9 @@ KOKKOS_INLINE_FUNCTION void MSWResidual(const NEMOGasTables& g, int nSpecies, in
   /*--- Compute projected P, invP, and Lambda ---*/
   double l[3] = {0.0, 0.0, 0.0}, m[3] = {0.0, 0.0, 0.0};
   double P_Tensor[MAXNV * MAXNV], invP_Tensor[MAXNV * MAXNV];
-  RoeCreateBasis<ND>(UnitNormal, l, m);
-  RoeGetPMatrix<ND>(nSpecies, nVar, Ust_i, Vst_i, dPdUst_i, UnitNormal, l, m, P_Tensor);
-  RoeGetPMatrixInv<ND>(nSpecies, nVar, Ust_i, Vst_i, dPdUst_i, UnitNormal, l, m, invP_Tensor);
+  RoeCreateBasis<ND, NSC>(UnitNormal, l, m);
+  RoeGetPMatrix<ND, NSC>(nSpecies, nVar, Ust_i, Vst_i, dPdUst_i, UnitNormal, l, m, P_Tensor);
+  RoeGetPMatrixInv<ND, NSC>(nSpecies, nVar, Ust_i, Vst_i, dPdUst_i, UnitNormal, l, m, invP_Tensor);
 
   /*--- Projected flux (f+) at i ---*/
   for (int iVar = 0; iVar < nVar; iVar++) {
@@ -139,9 +140,9 @@ KOKKOS_INLINE_FUNCTION void MSWResidual(const NEMOGasTables& g, int nSpecies, in
   Lambda_j[nSpecies + nDim + 1] = 0.5 * (ProjVelst_j - Kokkos::sqrt(ProjVelst_j * ProjVelst_j + epsilon * epsilon));
 
   /*--- Compute projected P, invP, and Lambda ---*/
-  RoeCreateBasis<ND>(UnitNormal, l, m);
-  RoeGetPMatrix<ND>(nSpecies, nVar, Ust_j, Vst_j, dPdUst_j, UnitNormal, l, m, P_Tensor);
-  RoeGetPMatrixInv<ND>(nSpecies, nVar, Ust_j, Vst_j, dPdUst_j, UnitNormal, l, m, invP_Tensor);
+  RoeCreateBasis<ND, NSC>(UnitNormal, l, m);
+  RoeGetPMatrix<ND, NSC>(nSpecies, nVar, Ust_j, Vst_j, dPdUst_j, UnitNormal, l, m, P_Tensor);
+  RoeGetPMatrixInv<ND, NSC>(nSpecies, nVar, Ust_j, Vst_j, dPdUst_j, UnitNormal, l, m, invP_Tensor);
 
   /*--- Projected flux (f-) ---*/
   for (int iVar = 0; iVar < nVar; iVar++) {

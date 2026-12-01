@@ -28,9 +28,10 @@
 namespace {
 
 /*! \brief CNEMONumerics::GetInviscidProjFlux (val_U = conservative, val_V = primitive, Normal not unit). */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void LaxInviscidProjFlux(int nSpecies, int nVar, const double* val_U, const double* val_V,
                                                 const double* val_normal, double* val_Proj_Flux) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const NEMOPrimIndices idx(nSpecies, ND);
   for (int iVar = 0; iVar < nVar; iVar++) val_Proj_Flux[iVar] = 0.0;
 
@@ -63,10 +64,11 @@ KOKKOS_INLINE_FUNCTION void LaxInviscidProjFlux(int nSpecies, int nVar, const do
 }
 
 /*! \brief CNEMONumerics::GetInviscidProjJac, row-major nVar x nVar. */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void LaxInviscidProjJac(int nSpecies, int nVar, const double* val_U, const double* val_V,
                                                const double* val_dPdU, const double* val_normal, double val_scale,
                                                double* J) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const NEMOPrimIndices idx(nSpecies, ND);
   const int nDim = ND;
   const double* rhos = &val_V[idx.RHOS()];
@@ -126,13 +128,14 @@ KOKKOS_INLINE_FUNCTION void LaxInviscidProjJac(int nSpecies, int nVar, const dou
  *        (SetMax_Eigenvalue), nNeighbor = geometry->nodes->GetnNeighbor. kappa0 = config->GetKappa_1st_Flow().
  *        Jacobian_i/j are row-major nVar x nVar and only written if implicit.
  */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void LAXResidual(const NEMOGasTables& g, int nSpecies, int nVar, int nPrimVar, bool implicit,
                                         double kappa0, const double* Normal, const double* U_i, const double* U_j,
                                         const double* V_i, const double* V_j, const double* dPdU_i,
                                         const double* dPdU_j, double Lambda_i, double Lambda_j,
                                         unsigned short Neighbor_i, unsigned short Neighbor_j, double* Flux,
                                         double* Jacobian_i, double* Jacobian_j) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   const double Param_p = 0.3;
@@ -154,7 +157,7 @@ KOKKOS_INLINE_FUNCTION void LAXResidual(const NEMOGasTables& g, int nSpecies, in
 
   /*--- Projected flux tensor ---*/
   double ProjFlux[MAXNV];
-  LaxInviscidProjFlux<ND>(nSpecies, nVar, MeanU, MeanV, Normal, ProjFlux);
+  LaxInviscidProjFlux<ND, NSC>(nSpecies, nVar, MeanU, MeanV, Normal, ProjFlux);
 
   if (implicit) {
     /*--- NonEq specific variables (only the Jacobian reads them) ---*/
@@ -164,7 +167,7 @@ KOKKOS_INLINE_FUNCTION void LAXResidual(const NEMOGasTables& g, int nSpecies, in
     ComputedPdU(g, nDim, MeanV, mean_eves, MeandPdU);
 
     /*--- scale = 0.5 because val_res ~ 0.5*(fc_i+fc_j)*Normal ---*/
-    LaxInviscidProjJac<ND>(nSpecies, nVar, MeanU, MeanV, MeandPdU, Normal, 0.5, Jacobian_i);
+    LaxInviscidProjJac<ND, NSC>(nSpecies, nVar, MeanU, MeanV, MeandPdU, Normal, 0.5, Jacobian_i);
     for (int k = 0; k < nVar * nVar; k++) Jacobian_j[k] = Jacobian_i[k];
   }
 

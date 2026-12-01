@@ -28,8 +28,9 @@
 namespace {
 
 /*! \brief CNumerics::CreateBasis (val_Normal is the UNIT normal in CUpwRoe_NEMO). */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void RoeCreateBasis(const double* val_Normal, double* l, double* m) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nDim = ND;
   double modm, modl;
   if (nDim == 2) {
@@ -69,10 +70,11 @@ KOKKOS_INLINE_FUNCTION void RoeCreateBasis(const double* val_Normal, double* l, 
 }
 
 /*! \brief CNEMONumerics::GetPMatrix, row-major nVar x nVar. */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void RoeGetPMatrix(int nSpecies, int nVar, const double* U, const double* V,
                                           const double* val_dPdU, const double* val_normal, const double* l,
                                           const double* m, double* Pt) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHOS_INDEX = idx.RHOS(), VEL_INDEX = idx.VEL(), RHO_INDEX = idx.RHO(), H_INDEX = idx.H(),
@@ -168,10 +170,11 @@ KOKKOS_INLINE_FUNCTION void RoeGetPMatrix(int nSpecies, int nVar, const double* 
 }
 
 /*! \brief CNEMONumerics::GetPMatrix_inv, row-major nVar x nVar. */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void RoeGetPMatrixInv(int nSpecies, int nVar, const double* U, const double* V,
                                              const double* val_dPdU, const double* val_normal, const double* l,
                                              const double* m, double* Ip) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHOS_INDEX = idx.RHOS(), VEL_INDEX = idx.VEL(), RHO_INDEX = idx.RHO(), A_INDEX = idx.A();
@@ -280,9 +283,10 @@ KOKKOS_INLINE_FUNCTION void RoeGetPMatrixInv(int nSpecies, int nVar, const doubl
 }
 
 /*! \brief CNEMOEulerSolver::RecomputeConservativeVector (MUSCL state of Roe / MSW). */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void RoeRecomputeConservative(const NEMOGasTables& g, int nSpecies, double* U,
                                                      const double* V) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   double rhos[MAXNS];
@@ -305,12 +309,13 @@ KOKKOS_INLINE_FUNCTION void RoeRecomputeConservative(const NEMOGasTables& g, int
  * \brief CUpwRoe_NEMO::ComputeResidual. U/V are the states set by Upwind_Residual (cell or MUSCL), dPdU the node
  *        values (zero for a MUSCL state, only read if implicit). Jacobian_i/j row-major nVar x nVar.
  */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void RoeResidual(const NEMOGasTables& g, int nSpecies, int nVar, int nPrimVar, bool implicit,
                                         const double* Normal, const double* U_i, const double* U_j,
                                         const double* V_i, const double* V_j, const double* dPdU_i,
                                         const double* dPdU_j, double* Flux, double* Jacobian_i,
                                         double* Jacobian_j) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHO_INDEX = idx.RHO(), TVE_INDEX = idx.TVE(), VEL_INDEX = idx.VEL(), P_INDEX = idx.P(),
@@ -339,17 +344,17 @@ KOKKOS_INLINE_FUNCTION void RoeResidual(const NEMOGasTables& g, int nSpecies, in
 
   /*--- Dual grid tangent vectors ---*/
   double l[3] = {0.0, 0.0, 0.0}, m[3] = {0.0, 0.0, 0.0};
-  RoeCreateBasis<ND>(UnitNormal, l, m);
+  RoeCreateBasis<ND, NSC>(UnitNormal, l, m);
 
   /*--- Inviscid projected fluxes ---*/
   double ProjFlux_i[MAXNV], ProjFlux_j[MAXNV];
-  LaxInviscidProjFlux<ND>(nSpecies, nVar, U_i, V_i, Normal, ProjFlux_i);
-  LaxInviscidProjFlux<ND>(nSpecies, nVar, U_j, V_j, Normal, ProjFlux_j);
+  LaxInviscidProjFlux<ND, NSC>(nSpecies, nVar, U_i, V_i, Normal, ProjFlux_i);
+  LaxInviscidProjFlux<ND, NSC>(nSpecies, nVar, U_j, V_j, Normal, ProjFlux_j);
 
   /*--- P, invP ---*/
   double P_Tensor[MAXNV * MAXNV], invP_Tensor[MAXNV * MAXNV];
-  RoeGetPMatrix<ND>(nSpecies, nVar, RoeU, RoeV, RoedPdU, UnitNormal, l, m, P_Tensor);
-  RoeGetPMatrixInv<ND>(nSpecies, nVar, RoeU, RoeV, RoedPdU, UnitNormal, l, m, invP_Tensor);
+  RoeGetPMatrix<ND, NSC>(nSpecies, nVar, RoeU, RoeV, RoedPdU, UnitNormal, l, m, P_Tensor);
+  RoeGetPMatrixInv<ND, NSC>(nSpecies, nVar, RoeU, RoeV, RoedPdU, UnitNormal, l, m, invP_Tensor);
 
   /*--- Projected velocities ---*/
   double ProjVelocity = 0.0, ProjVelocity_i = 0.0, ProjVelocity_j = 0.0;
@@ -390,8 +395,8 @@ KOKKOS_INLINE_FUNCTION void RoeResidual(const NEMOGasTables& g, int nSpecies, in
 
   /*--- Inviscid projected Jacobians (scale 0.5) ---*/
   if (implicit) {
-    LaxInviscidProjJac<ND>(nSpecies, nVar, U_i, V_i, dPdU_i, Normal, 0.5, Jacobian_i);
-    LaxInviscidProjJac<ND>(nSpecies, nVar, U_j, V_j, dPdU_j, Normal, 0.5, Jacobian_j);
+    LaxInviscidProjJac<ND, NSC>(nSpecies, nVar, U_i, V_i, dPdU_i, Normal, 0.5, Jacobian_i);
+    LaxInviscidProjJac<ND, NSC>(nSpecies, nVar, U_j, V_j, dPdU_j, Normal, 0.5, Jacobian_j);
   }
 
   /*--- Difference of conserved variables ---*/

@@ -60,13 +60,14 @@ inline bool ViscJacLegacyEnv() {
 }
 
 /*! \brief CNEMONumerics::GetViscousProjFlux (val_primvar holds Y_s at the species indices). */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void ViscousProjFlux(const ViscConst& c, const double* val_primvar,
                                             const double (*val_gradprimvar)[ND], const double* val_eve,
                                             const double* val_normal, const double* val_diffusioncoeff,
                                             double val_lam_viscosity, double val_eddy_viscosity,
                                             double val_therm_conductivity, double val_therm_conductivity_ve,
                                             double* Proj_Flux_Tensor) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nSpecies = c.ns, nVar = c.nVar, nDim = ND, nHeavy = c.nHeavy;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHOS_INDEX = 0, T_INDEX = idx.T(), TVE_INDEX = idx.TVE(), VEL_INDEX = idx.VEL(), RHO_INDEX = idx.RHO();
@@ -141,7 +142,7 @@ KOKKOS_INLINE_FUNCTION void ViscousProjFlux(const ViscConst& c, const double* va
  * \brief CNEMONumerics::ComputeViscousJacs_impl (static or dynamic sizes give the same per-entry arithmetic).
  * \param[in,out] Jac_i, Jac_j - nVar x nVar row-major, accumulated into ("+=", zeroed by the caller).
  */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void ViscousProjJacs(const ViscConst& c, const double* V_i, const double* V_j,
                                             const double* dTdU_i, const double* dTdU_j, const double* dTvedU_i,
                                             const double* dTvedU_j, const double* val_Mean_PrimVar,
@@ -150,6 +151,7 @@ KOKKOS_INLINE_FUNCTION void ViscousProjJacs(const ViscConst& c, const double* V_
                                             double val_thermal_conductivity, double val_thermal_conductivity_ve,
                                             double val_dist_ij, const double* val_normal, double val_dS,
                                             const double* val_Fv, double* Jac_i, double* Jac_j) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nSpecies = c.ns, nVar = c.nVar, nDim = ND;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHOS_INDEX = 0, T_INDEX = idx.T(), TVE_INDEX = idx.TVE(), VEL_INDEX = idx.VEL(), RHO_INDEX = idx.RHO();
@@ -368,10 +370,11 @@ KOKKOS_INLINE_FUNCTION void ViscousProjJacs(const ViscConst& c, const double* V_
  * \brief CAvgGrad_NEMO::ComputeResidual (corrected = false) / CAvgGradCorrected_NEMO::ComputeResidual (true).
  * \param[out] Jac_i, Jac_j - the residual's jacobian_i / jacobian_j (legacy corrected: both = Jacobian_j).
  */
-template <int ND>
+template <int ND, int NSC>
 KOKKOS_INLINE_FUNCTION void AvgGradResidual(const ViscConst& c, bool corrected, const double* Coord_i,
                                             const double* Coord_j, const double* Normal, const ViscPoint& pi,
                                             const ViscPoint& pj, double* Flux, double* Jac_i, double* Jac_j) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   const int nSpecies = c.ns, nVar = c.nVar, nDim = ND, nPrimVar = c.nPrimVar, nPrimVarGrad = c.nPrimVarGrad;
   const NEMOPrimIndices idx(nSpecies, ND);
   const int RHO_INDEX = idx.RHO();
@@ -441,7 +444,7 @@ KOKKOS_INLINE_FUNCTION void AvgGradResidual(const ViscConst& c, bool corrected, 
   }
 
   double Proj_Flux_Tensor[MAXV];
-  ViscousProjFlux<ND>(c, Mean_PrimVar, Mean_GradPrimVar, Mean_Eve, Normal, Mean_Diffusion_Coeff,
+  ViscousProjFlux<ND, NSC>(c, Mean_PrimVar, Mean_GradPrimVar, Mean_Eve, Normal, Mean_Diffusion_Coeff,
                       Mean_Laminar_Viscosity, Mean_Eddy_Viscosity, Mean_Thermal_Conductivity,
                       Mean_Thermal_Conductivity_ve, Proj_Flux_Tensor);
 
@@ -464,7 +467,7 @@ KOKKOS_INLINE_FUNCTION void AvgGradResidual(const ViscConst& c, bool corrected, 
     Jac_i[k] = 0.0;
     Jac_j[k] = 0.0;
   }
-  ViscousProjJacs<ND>(c, V_i, V_j, pi.dTdU, pj.dTdU, pi.dTvedU, pj.dTvedU, Mean_PrimVar, Mean_Eve, Mean_Cvve,
+  ViscousProjJacs<ND, NSC>(c, V_i, V_j, pi.dTdU, pj.dTdU, pi.dTvedU, pj.dTvedU, Mean_PrimVar, Mean_Eve, Mean_Cvve,
                       Mean_Diffusion_Coeff, Mean_Laminar_Viscosity, Mean_Thermal_Conductivity,
                       Mean_Thermal_Conductivity_ve, dist_ij, UnitNormal, Area, Proj_Flux_Tensor, Jac_i, Jac_j);
   if (corrected && c.legacyJac) {

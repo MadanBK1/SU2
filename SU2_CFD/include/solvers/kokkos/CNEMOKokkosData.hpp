@@ -79,6 +79,16 @@ class CNEMOKokkosData {
  public:
   using exec_space = Kokkos::DefaultExecutionSpace;
   using mem_space = exec_space::memory_space;
+  /*! \brief Policy of the heavy edge / boundary / source kernels (refinement G). With -DSU2_KOKKOS_NEMO_LB_THREADS=T
+   *         -DSU2_KOKKOS_NEMO_LB_BLOCKS=B the launches carry Kokkos::LaunchBounds<T, B> (CUDA/HIP __launch_bounds__:
+   *         at most 65536/(T*B) registers per thread on a V100, e.g. 256/2 -> 128 registers = 2x the occupancy of the
+   *         255-register default, at the cost of some spills; ignored where the backend has no launch bounds).
+   *         Default: plain RangePolicy (unchanged). Arithmetic unaffected. */
+#if defined(SU2_KOKKOS_NEMO_LB_THREADS) && defined(SU2_KOKKOS_NEMO_LB_BLOCKS)
+  using heavy_policy = Kokkos::RangePolicy<exec_space, Kokkos::LaunchBounds<SU2_KOKKOS_NEMO_LB_THREADS, SU2_KOKKOS_NEMO_LB_BLOCKS>>;
+#else
+  using heavy_policy = Kokkos::RangePolicy<exec_space>;
+#endif
   template <class T>
   using View1D = Kokkos::View<T*, mem_space>;
   template <class T>

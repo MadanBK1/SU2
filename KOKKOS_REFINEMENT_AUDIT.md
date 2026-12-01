@@ -63,3 +63,31 @@ Main files: `SU2_CFD/include/solvers/kokkos/CNEMOKokkosData.hpp` (device state, 
 5. FP32 preconditioner factors (item 15).
 6. Opt-in approximate (Jacobi-sweep) triangular solves for ILU (item 6), opt-in positivity limiter (item 13),
    opt-in safeguarded Tve inversion (item 12).
+
+## Round R2 (2026-12-01): register pressure, assembly maps, Krylov fusion, 32-bit indices
+
+### G — compile-time species capacity (N2 / AIR-5) + optional launch bounds: measurements
+
+Static resources per thread, sm_70, measured in the cloud workspace with clang 18 (CUDA mode) + ptxas 12.3 on the
+device code of each translation unit (`ptxas -v`). nvcc numbers differ in absolute value (the port plan quotes nvcc:
+KernelBoundaryFlux 15.5 kB, KernelViscousEdges 12.4 kB, KernelUpwindFlux 4.2 kB) but the ratios carry over. Achieved
+occupancy needs the GPU: `TestCases/kokkos_nemo/gpu_resource_report.sh occupancy ...` on the V100.
+
+| kernel (ND) | regs | stack before (generic 8 sp., 3D arrays) | stack AIR-5 (NSC=5) | stack N2 (NSC=2) |
+|---|---|---|---|---|
+| KernelBoundaryFlux 3D | 254 | 14968 B | 9256 B (-38 %) | 4984 B (-67 %) |
+| KernelBoundaryFlux 2D | 254 | 14792 B | 7736 B (-48 %) | 3872 B (-74 %) |
+| KernelViscousEdges 3D | 223 | 11016 B | 6720 B (-39 %) | 3576 B (-68 %) |
+| KernelViscousEdges 2D | 255 (24/28 B spill) | 10696 B | 5448 B (-49 %) | 2616 B (-76 %) |
+| KernelUpwindFlux 3D | 255 (32/28 B spill) | 7664 B | 4976 B (-35 %) | 2864 B (-63 %) |
+| KernelUpwindFlux 2D | 255 (32/28 B spill) | 7648 B | 4224 B (-45 %) | 2312 B (-70 %) |
+| KernelIsothermal 3D | 255 | 4224 B | 2520 B (-40 %) | 1248 B (-70 %) |
+| KernelLaxFlux 2D | 255 | 3536 B | 1912 B (-46 %) | 1016 B (-71 %) |
+| KernelSource 3D | 242 | 2704 B | 1720 B (-36 %) | 1056 B (-61 %) |
+
+Registers stay at the 255 ceiling: they are driven by the code paths, not by the array sizes (the arrays live in local
+memory). The stack frame is what shrinks: less local-memory footprint per thread (L1/L2 hit rate) and a smaller
+local-memory reservation at launch. Register cap experiment (ptxas -maxrregcount, AIR-5 3D): 128 registers costs
+KernelBoundaryFlux 64/52 B and KernelUpwindFlux ~190/320 B of spills, KernelViscousEdges 3D 52/32 B, and doubles the
+theoretical occupancy (8 -> 16 warps/SM). Exposed as opt-in build flags (-DSU2_KOKKOS_NEMO_LB_THREADS=256
+-DSU2_KOKKOS_NEMO_LB_BLOCKS=2, Kokkos::LaunchBounds); whether it is faster must be timed on the V100.

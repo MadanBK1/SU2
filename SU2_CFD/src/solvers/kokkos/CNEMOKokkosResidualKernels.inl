@@ -20,10 +20,11 @@ namespace nemo_kokkos_res {
  *        energy part of BC_IsothermalCatalytic_Wall, fused per vertex (each vertex reads other points but writes only
  *        the row / diagonal block of its own point, so the per-entry order equals the CPU's two marker loops).
  */
-template <int ND>
+template <int ND, int NSC>
 void KernelIsothermal(const ResArgs& r, unsigned long v0, unsigned long v1) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   Kokkos::parallel_for(
-      "NEMO::BC_Isothermal_Wall", Kokkos::RangePolicy<exec_space>(v0, v1), KOKKOS_LAMBDA(const unsigned long kv) {
+      "NEMO::BC_Isothermal_Wall", CNEMOKokkosData::heavy_policy(v0, v1), KOKKOS_LAMBDA(const unsigned long kv) {
         const UpwArgs& a = r.a;
         const NEMOGasTables& g = a.gas;
         const int nSpecies = a.ns, nVar = a.nVar, nDim = ND;
@@ -181,8 +182,9 @@ void KernelIsothermal(const ResArgs& r, unsigned long v0, unsigned long v1) {
 }
 
 /*! \brief CNEMONSSolver::BC_HeatFluxNonCatalytic_Wall. */
-template <int ND>
+template <int ND, int NSC>
 void KernelHeatFlux(const ResArgs& r, unsigned long v0, unsigned long v1) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   Kokkos::parallel_for(
       "NEMO::BC_HeatFlux_Wall", Kokkos::RangePolicy<exec_space>(v0, v1), KOKKOS_LAMBDA(const unsigned long kv) {
         const UpwArgs& a = r.a;
@@ -229,8 +231,9 @@ void KernelHeatFlux(const ResArgs& r, unsigned long v0, unsigned long v1) {
  *        CPU loop), passed in. SetVelocity_Old(iPoint, Vector) is written to Solution_Old (resident) or to the
  *        per-vertex slip buffer (host-authoritative: the host applies it).
  */
-template <int ND>
+template <int ND, int NSC>
 void KernelSmoluchowski(const ResArgs& r, unsigned long v0, unsigned long v1) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   Kokkos::parallel_for(
       "NEMO::BC_Smoluchowski_Maxwell", Kokkos::RangePolicy<exec_space>(v0, v1), KOKKOS_LAMBDA(const unsigned long kv) {
         const UpwArgs& a = r.a;
@@ -396,10 +399,11 @@ void KernelSmoluchowski(const ResArgs& r, unsigned long v0, unsigned long v1) {
  *        CSource_NEMO::ComputeChemistry then ComputeVibRelaxation, both on the same point state; the chemistry "ws"
  *        is passed to the V-T term explicitly, as the CPU passes it through the gas-model member).
  */
-template <int ND>
+template <int ND, int NSC>
 void KernelSource(const ResArgs& r, unsigned long& eChm, unsigned long& eVib, unsigned long& eAxi) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   Kokkos::parallel_reduce(
-      "NEMO::SourceChemVT", Kokkos::RangePolicy<exec_space>(0, r.nPointDomain),
+      "NEMO::SourceChemVT", CNEMOKokkosData::heavy_policy(0, r.nPointDomain),
       KOKKOS_LAMBDA(const unsigned long iPoint, unsigned long& nChm, unsigned long& nVib, unsigned long& nAxi) {
         const UpwArgs& a = r.a;
         const NEMOGasTables& g = a.gas;
@@ -600,8 +604,9 @@ void KernelSource(const ResArgs& r, unsigned long& eChm, unsigned long& eVib, un
 }
 
 /*! \brief CNEMOEulerSolver::BC_Sym_Plane (NEMO override; also BC_Euler_Wall) for the vertices [v0, v1). */
-template <int ND>
+template <int ND, int NSC>
 void KernelSymmetry(const ResArgs& r, unsigned long v0, unsigned long v1) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   Kokkos::parallel_for(
       "NEMO::BC_Sym_Plane", Kokkos::RangePolicy<exec_space>(v0, v1), KOKKOS_LAMBDA(const unsigned long k) {
         const UpwArgs& a = r.a;
@@ -676,11 +681,12 @@ void KernelSymmetry(const ResArgs& r, unsigned long v0, unsigned long v1) {
  *        SUPERSONIC_INLET (j = node_inlet), SUPERSONIC_OUTLET (j = i). LinSysRes.AddBlock + AddBlock2Diag(J_i).
  * \param[out] lastSub - OUTLET: largest vertex index on the subsonic branch (-1 if none).
  */
-template <int ND>
+template <int ND, int NSC>
 void KernelBoundaryFlux(const ResArgs& r, int kind, unsigned long v0, unsigned long v1, long& lastSub) {
+  SU2_NEMO_KOKKOS_CAPACITY(ND, NSC);
   using K = CNEMOKokkosData::BCKind;
   Kokkos::parallel_reduce(
-      "NEMO::BC_Flux", Kokkos::RangePolicy<exec_space>(v0, v1),
+      "NEMO::BC_Flux", CNEMOKokkosData::heavy_policy(v0, v1),
       KOKKOS_LAMBDA(const unsigned long k, long& last) {
         const UpwArgs& a = r.a;
         const NEMOGasTables& g = a.gas;
@@ -821,13 +827,13 @@ void KernelBoundaryFlux(const ResArgs& r, int kind, unsigned long v0, unsigned l
         const double Sensor_j = Sensor_i; /*--- SetSensor(Sensor(iPoint), Sensor(iPoint)) on the CPU ---*/
         double Flux[MAXNV], Jacobian_i[MAXNV * MAXNV], Jacobian_j[MAXNV * MAXNV];
         if (msw)
-          MSWResidual<ND>(g, nSpecies, nVar, nPrimVar, a.implicit, a.mswAlpha, Normal, U_i, U_j, V_i, V_j, Flux,
+          MSWResidual<ND, NSC>(g, nSpecies, nVar, nPrimVar, a.implicit, a.mswAlpha, Normal, U_i, U_j, V_i, V_j, Flux,
                           Jacobian_i, Jacobian_j);
         else if (roe)
-          RoeResidual<ND>(g, nSpecies, nVar, nPrimVar, a.implicit, Normal, U_i, U_j, V_i, V_j, dPdU_i, dPdU_j, Flux,
+          RoeResidual<ND, NSC>(g, nSpecies, nVar, nPrimVar, a.implicit, Normal, U_i, U_j, V_i, V_j, dPdU_i, dPdU_j, Flux,
                           Jacobian_i, Jacobian_j);
         else
-          AUSMResidual<ND>(a, Normal, V_i, V_j, eve_i, eve_j, dPdU_i, dPdU_j, Gamma_i, Gamma_j, Sensor_i, Sensor_j,
+          AUSMResidual<ND, NSC>(a, Normal, V_i, V_j, eve_i, eve_j, dPdU_i, dPdU_j, Gamma_i, Gamma_j, Sensor_i, Sensor_j,
                            Flux, Jacobian_i, Jacobian_j);
 
         AddRow(a.res, iPoint, nVar, Flux, 1.0);
@@ -867,7 +873,7 @@ void KernelBoundaryFlux(const ResArgs& r, int kind, unsigned long v0, unsigned l
           pj.dTvedU = a.implicit ? bv + nSpecies + nVar : zero;
 
           double FluxV[MAXNV], JiV[MAXNV * MAXNV], JjV[MAXNV * MAXNV];
-          AvgGradResidual<ND>(r.vc, false, Coord_i, Coord_Reflected, Normal, pi, pj, FluxV, JiV, JjV);
+          AvgGradResidual<ND, NSC>(r.vc, false, Coord_i, Coord_Reflected, Normal, pi, pj, FluxV, JiV, JjV);
           AddRow(a.res, iPoint, nVar, FluxV, -1.0);
           if (a.implicit) AddDiag(a, iPoint, JiV, -1.0);
         }
