@@ -741,6 +741,7 @@ void CSysMatrix<ScalarType>::SyncKokkosILUPreconditioner() {
   const auto factor_count = nnz_ilu * nVar * nEqn;
   Kokkos::deep_copy(DeviceView<ScalarType>(d_ILU_matrix, factor_count),
                     HostView<const ScalarType>(ILU_matrix, factor_count));
+  ++ilu_factor_version;
   KokkosTransferLedger::Add(KokkosTransferLedger::PRECOND_H2D, double(factor_count) * sizeof(ScalarType));
 }
 
@@ -1156,6 +1157,13 @@ struct ILUJacobiTuning {
   int vec = 16;    /*--- vector length (power of 2) ---*/
 };
 
+/*! \brief Perf (opt-in): SU2_KOKKOS_ILU_JAC_FP32=1 -> the Jacobi apply reads an FP32 copy of the ILU factors
+ *         (arithmetic and accumulation stay in the working precision). */
+bool ILUJacobiFP32() {
+  static const bool on = ILUJacobiEnvInt("SU2_KOKKOS_ILU_JAC_FP32", 0, 0, 1) == 1;
+  return on;
+}
+
 ILUJacobiTuning ILUJacobiTune() {
   static const ILUJacobiTuning t = [] {
     ILUJacobiTuning r;
@@ -1182,9 +1190,9 @@ ILUJacobiTuning ILUJacobiTune() {
 }
 
 /*! \brief One row of a forward sweep, thread-per-row; NB > 0 compile-time block size, NB == 0 runtime (bsz). */
-template <class T, int NB>
-KOKKOS_INLINE_FUNCTION void JacFwdRow(unsigned long i, const T* factors, const unsigned long* rows,
-                                      const unsigned long* diag, const unsigned long* cols, const T* b,
+template <class T, class FT, class Idx, int NB>
+KOKKOS_INLINE_FUNCTION void JacFwdRow(unsigned long i, const FT* factors, const unsigned long* rows,
+                                      const unsigned long* diag, const Idx* cols, const T* b,
                                       const T* yo, T* yn, T* z, unsigned long bsz_rt) {
   constexpr unsigned long CAP = NB > 0 ? NB : ILU_MAX_BLOCK;
   const unsigned long bsz = NB > 0 ? NB : bsz_rt, bent = bsz * bsz;
@@ -1192,7 +1200,7 @@ KOKKOS_INLINE_FUNCTION void JacFwdRow(unsigned long i, const T* factors, const u
   for (unsigned long a = 0; a < bsz; ++a) acc[a] = b[i * bsz + a];
   for (auto idx = rows[i]; idx < diag[i]; ++idx) {
     const unsigned long j = cols[idx];
-    const T* blk = factors + idx * bent;
+    const FT* blk = factors + idx * bent;
     for (unsigned long a = 0; a < bsz; ++a) {
       T v = 0;
       for (unsigned long c = 0; c < bsz; ++c) v += blk[a * bsz + c] * yo[j * bsz + c];
@@ -1201,7 +1209,7 @@ KOKKOS_INLINE_FUNCTION void JacFwdRow(unsigned long i, const T* factors, const u
   }
   for (unsigned long a = 0; a < bsz; ++a) yn[i * bsz + a] = acc[a];
   if (z != nullptr) { /*--- fused x^0 = Dinv y ---*/
-    const T* dinv = factors + diag[i] * bent;
+    const FT* dinv = factors + diag[i] * bent;
     for (unsigned long a = 0; a < bsz; ++a) {
       T v = 0;
       for (unsigned long c = 0; c < bsz; ++c) v += dinv[a * bsz + c] * acc[c];
@@ -1211,9 +1219,9 @@ KOKKOS_INLINE_FUNCTION void JacFwdRow(unsigned long i, const T* factors, const u
 }
 
 /*! \brief One row of a backward sweep, thread-per-row. */
-template <class T, int NB>
-KOKKOS_INLINE_FUNCTION void JacBwdRow(unsigned long i, const T* factors, const unsigned long* rows,
-                                      const unsigned long* diag, const unsigned long* cols, const T* y,
+template <class T, class FT, class Idx, int NB>
+KOKKOS_INLINE_FUNCTION void JacBwdRow(unsigned long i, const FT* factors, const unsigned long* rows,
+                                      const unsigned long* diag, const Idx* cols, const T* y,
                                       const T* xo, T* xn, unsigned long nPD, unsigned long bsz_rt) {
   constexpr unsigned long CAP = NB > 0 ? NB : ILU_MAX_BLOCK;
   const unsigned long bsz = NB > 0 ? NB : bsz_rt, bent = bsz * bsz;
@@ -1222,14 +1230,14 @@ KOKKOS_INLINE_FUNCTION void JacBwdRow(unsigned long i, const T* factors, const u
   for (auto idx = diag[i] + 1; idx < rows[i + 1]; ++idx) {
     const unsigned long j = cols[idx];
     if (j >= nPD) break; /*--- halo columns are not part of the local triangular solve ---*/
-    const T* blk = factors + idx * bent;
+    const FT* blk = factors + idx * bent;
     for (unsigned long a = 0; a < bsz; ++a) {
       T v = 0;
       for (unsigned long c = 0; c < bsz; ++c) v += blk[a * bsz + c] * xo[j * bsz + c];
       rhs[a] -= v;
     }
   }
-  const T* dinv = factors + diag[i] * bent;
+  const FT* dinv = factors + diag[i] * bent;
   for (unsigned long a = 0; a < bsz; ++a) {
     T v = 0;
     for (unsigned long c = 0; c < bsz; ++c) v += dinv[a * bsz + c] * rhs[c];
@@ -1238,9 +1246,9 @@ KOKKOS_INLINE_FUNCTION void JacBwdRow(unsigned long i, const T* factors, const u
 }
 
 /*! \brief Complete Jacobi ILU apply for one block size (NB == 0: runtime). */
-template <class T, int NB>
-void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigned long* diag,
-                      const unsigned long* cols, const T* b, T* out, T* tmp, unsigned long nPD,
+template <class T, class FT, class Idx, int NB>
+void ILUJacobiApplyNB(const FT* factors, const unsigned long* rows, const unsigned long* diag,
+                      const Idx* cols, const T* b, T* out, T* tmp, unsigned long nPD,
                       unsigned long bsz, int nsweep, const ILUJacobiTuning& tune) {
   using exec_space = Kokkos::DefaultExecutionSpace;
   using team_policy = Kokkos::TeamPolicy<exec_space>;
@@ -1261,7 +1269,7 @@ void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigne
     T* zz = (s == nsweep - 1) ? Z : nullptr;
     if (!team) {
       Kokkos::parallel_for("ILUJacobiFwd", Kokkos::RangePolicy<exec_space>(0, nPD), KOKKOS_LAMBDA(const unsigned long i) {
-        JacFwdRow<T, NB>(i, factors, rows, diag, cols, b, yo, yn, zz, bsz);
+        JacFwdRow<T, FT, Idx, NB>(i, factors, rows, diag, cols, b, yo, yn, zz, bsz);
       });
     } else {
       Kokkos::parallel_for("ILUJacobiFwdTeam", team_policy(league, R, V).set_scratch_size(0, Kokkos::PerTeam(scratch_bytes)),
@@ -1275,7 +1283,7 @@ void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigne
             T acc = b[i * bsz + a];
             for (auto idx = rows[i]; idx < diag[i]; ++idx) {
               const unsigned long j = cols[idx];
-              const T* blk = factors + idx * bent + a * bsz;
+              const FT* blk = factors + idx * bent + a * bsz;
               T v = 0;
               for (unsigned long c = 0; c < (NB > 0 ? NB : bsz); ++c) v += blk[c] * yo[j * bsz + c];
               acc -= v;
@@ -1287,7 +1295,7 @@ void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigne
             m.team_barrier();
             Kokkos::parallel_for(Kokkos::ThreadVectorRange(m, bsz), [&](const unsigned long a) {
               if (!active) return;
-              const T* dinv = factors + diag[i] * bent + a * bsz;
+              const FT* dinv = factors + diag[i] * bent + a * bsz;
               T v = 0;
               for (unsigned long c = 0; c < (NB > 0 ? NB : bsz); ++c) v += dinv[c] * sh(tr * bsz + c);
               zz[i * bsz + a] = v;
@@ -1306,7 +1314,7 @@ void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigne
     T* xn = ((nsweep - s) % 2 == 0) ? out : W;
     if (!team) {
       Kokkos::parallel_for("ILUJacobiBwd", Kokkos::RangePolicy<exec_space>(0, nPD), KOKKOS_LAMBDA(const unsigned long i) {
-        JacBwdRow<T, NB>(i, factors, rows, diag, cols, y, xo, xn, nPD, bsz);
+        JacBwdRow<T, FT, Idx, NB>(i, factors, rows, diag, cols, y, xo, xn, nPD, bsz);
       });
     } else {
       Kokkos::parallel_for("ILUJacobiBwdTeam", team_policy(league, R, V).set_scratch_size(0, Kokkos::PerTeam(scratch_bytes)),
@@ -1321,7 +1329,7 @@ void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigne
             for (auto idx = diag[i] + 1; idx < rows[i + 1]; ++idx) {
               const unsigned long j = cols[idx];
               if (j >= nPD) break;
-              const T* blk = factors + idx * bent + a * bsz;
+              const FT* blk = factors + idx * bent + a * bsz;
               T v = 0;
               for (unsigned long c = 0; c < (NB > 0 ? NB : bsz); ++c) v += blk[c] * xo[j * bsz + c];
               rhs -= v;
@@ -1331,7 +1339,7 @@ void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigne
           m.team_barrier();
           Kokkos::parallel_for(Kokkos::ThreadVectorRange(m, bsz), [&](const unsigned long a) {
             if (!active) return;
-            const T* dinv = factors + diag[i] * bent + a * bsz;
+            const FT* dinv = factors + diag[i] * bent + a * bsz;
             T v = 0;
             for (unsigned long c = 0; c < (NB > 0 ? NB : bsz); ++c) v += dinv[c] * sh(tr * bsz + c);
             xn[i * bsz + a] = v;
@@ -1343,11 +1351,11 @@ void ILUJacobiApplyNB(const T* factors, const unsigned long* rows, const unsigne
 }
 
 /*! \brief Dispatch on block size: compile-time NB for 5..13 (NEMO N2 / AIR-5 2D/3D), runtime otherwise or for "row". */
-template <class T>
-void ILUJacobiKernels(const T* factors, const unsigned long* rows, const unsigned long* diag,
-                      const unsigned long* cols, const T* b, T* out, T* tmp, unsigned long nPD,
+template <class T, class FT, class Idx>
+void ILUJacobiKernels(const FT* factors, const unsigned long* rows, const unsigned long* diag,
+                      const Idx* cols, const T* b, T* out, T* tmp, unsigned long nPD,
                       unsigned long bsz, int nsweep, const ILUJacobiTuning& tune) {
-#define SU2_ILUJAC_CASE(N) case N: ILUJacobiApplyNB<T, N>(factors, rows, diag, cols, b, out, tmp, nPD, bsz, nsweep, tune); return;
+#define SU2_ILUJAC_CASE(N) case N: ILUJacobiApplyNB<T, FT, Idx, N>(factors, rows, diag, cols, b, out, tmp, nPD, bsz, nsweep, tune); return;
   if (tune.kernel != 0) {
     switch (bsz) {
       SU2_ILUJAC_CASE(5) SU2_ILUJAC_CASE(6) SU2_ILUJAC_CASE(7) SU2_ILUJAC_CASE(8) SU2_ILUJAC_CASE(9)
@@ -1356,7 +1364,16 @@ void ILUJacobiKernels(const T* factors, const unsigned long* rows, const unsigne
     }
   }
 #undef SU2_ILUJAC_CASE
-  ILUJacobiApplyNB<T, 0>(factors, rows, diag, cols, b, out, tmp, nPD, bsz, nsweep, tune);
+  ILUJacobiApplyNB<T, FT, Idx, 0>(factors, rows, diag, cols, b, out, tmp, nPD, bsz, nsweep, tune);
+}
+}  // namespace
+
+namespace {
+/*! \brief Perf: FP64 -> FP32 copy of the ILU factors for SU2_KOKKOS_ILU_JAC_FP32. */
+template <class T>
+void ILUJacobiToFP32(const T* src, float* dst, unsigned long count) {
+  Kokkos::parallel_for("ILUJacobiToFP32", Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace>(0, count),
+                       KOKKOS_LAMBDA(const unsigned long k) { dst[k] = static_cast<float>(src[k]); });
 }
 }  // namespace
 
@@ -1381,8 +1398,41 @@ void CSysMatrix<ScalarType>::KokkosILUApplyJacobi(const CSysVector<ScalarType>& 
               << " vector=" << t.vec << "; approximate, " << levels_ilu.getOuterSize()
               << " exact levels replaced)" << std::endl;
   }
-  ILUJacobiKernels<ScalarType>(d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu, d_col_ind_ilu, vec.GetDevicePointer(),
-                               prod.GetDevicePointer(), d_ilu_jacobi_tmp, nPD, bsz, nsweep, ILUJacobiTune());
+  /*--- 32-bit local column indices (refinement H infrastructure, SU2_KOKKOS_INDEX32=0 disables) ---*/
+  EnsureKokkosIndex32(true);
+  const bool idx32 = (d_col_ind_ilu32 != nullptr);
+  const bool fp32 = ILUJacobiFP32();
+  if (fp32 && ilu_f32_version != ilu_factor_version) {
+    const unsigned long count = nnz_ilu * nVar * nVar;
+    if (ilu_f32_size < count) {
+      GPUMemoryAllocation::gpu_free(d_ilu_f32);
+      d_ilu_f32 = GPUMemoryAllocation::gpu_alloc<float>(std::max<unsigned long>(count, 1) * sizeof(float));
+      ilu_f32_size = count;
+    }
+    ILUJacobiToFP32(d_ILU_matrix, d_ilu_f32, count);
+    ilu_f32_version = ilu_factor_version;
+  }
+  static bool reportedPerf = false;
+  if (!reportedPerf && SU2_MPI::GetRank() == MASTER_NODE) {
+    reportedPerf = true;
+    std::cout << "[KOKKOS] ILU jacobi: factors " << (fp32 ? "FP32 copy" : "FP64") << ", columns "
+              << (idx32 ? "32-bit" : "64-bit") << std::endl;
+  }
+  const auto* b_ = vec.GetDevicePointer();
+  auto* x_ = prod.GetDevicePointer();
+  const auto tune = ILUJacobiTune();
+  if (fp32 && idx32)
+    ILUJacobiKernels<ScalarType, float, std::uint32_t>(d_ilu_f32, d_row_ptr_ilu, d_dia_ptr_ilu, d_col_ind_ilu32, b_, x_,
+                                                       d_ilu_jacobi_tmp, nPD, bsz, nsweep, tune);
+  else if (fp32)
+    ILUJacobiKernels<ScalarType, float, unsigned long>(d_ilu_f32, d_row_ptr_ilu, d_dia_ptr_ilu, d_col_ind_ilu, b_, x_,
+                                                       d_ilu_jacobi_tmp, nPD, bsz, nsweep, tune);
+  else if (idx32)
+    ILUJacobiKernels<ScalarType, ScalarType, std::uint32_t>(d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu, d_col_ind_ilu32,
+                                                            b_, x_, d_ilu_jacobi_tmp, nPD, bsz, nsweep, tune);
+  else
+    ILUJacobiKernels<ScalarType, ScalarType, unsigned long>(d_ILU_matrix, d_row_ptr_ilu, d_dia_ptr_ilu, d_col_ind_ilu,
+                                                            b_, x_, d_ilu_jacobi_tmp, nPD, bsz, nsweep, tune);
 }
 
 /*--- Adaptive Jacobi ILU (2026-12-01): more sweeps when the Krylov solve misses its tolerance, fewer after
@@ -1843,6 +1893,19 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
   Kokkos::Timer timer;
   EnsureKokkosILUStructure();
 
+  /*--- Perf (opt-in): SU2_KOKKOS_ILU_REUSE=N refactorizes only every N-th build and keeps the previous factors
+   *    otherwise (preconditioner from a slightly older Jacobian; the Krylov solve uses the current matrix).
+   *    N = 1 (default) is the unchanged behaviour; disabled under SU2_KOKKOS_PRECOND_VERIFY. ---*/
+  {
+    static const int reuse = ILUJacobiEnvInt("SU2_KOKKOS_ILU_REUSE", 1, 1, 1000);
+    static bool reportedReuse = false;
+    if (reuse > 1 && !reportedReuse && SU2_MPI::GetRank() == MASTER_NODE) {
+      reportedReuse = true;
+      std::cout << "[KOKKOS] ILU factor reuse: refactorize every " << reuse << " builds" << std::endl;
+    }
+    if (reuse > 1 && ilu_factors_valid && !PrecondVerifyEnabled() && (++ilu_reuse_count % reuse) != 0) return;
+  }
+
   using range_policy = Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>;
   const auto values = d_matrix;
   const auto ilu = d_ILU_matrix;
@@ -2064,6 +2127,8 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
   }
   Kokkos::fence("SU2::Kokkos ILU(0) build complete");
   kokkos_device_builds++;
+  ilu_factors_valid = true;
+  ++ilu_factor_version;
 
   if (PrecondVerifyEnabled()) {
     /*--- A/B: host build from the downloaded values; the host factors are compared and then synced (run continues

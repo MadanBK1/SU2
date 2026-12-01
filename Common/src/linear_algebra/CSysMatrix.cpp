@@ -97,6 +97,7 @@ CSysMatrix<ScalarType>::~CSysMatrix() {
   GPUMemoryAllocation::gpu_free(d_col_ind_ilu32);
   GPUMemoryAllocation::gpu_free(d_ilu_level_rows32);
   GPUMemoryAllocation::gpu_free(d_ilu_jacobi_tmp);
+  GPUMemoryAllocation::gpu_free(d_ilu_f32);
   GPUMemoryAllocation::gpu_free(d_spmv_bnd_rows);
   GPUMemoryAllocation::gpu_free(d_spmv_int_rows);
   GPUMemoryAllocation::gpu_free(d_lusgs_fwd_ptr);

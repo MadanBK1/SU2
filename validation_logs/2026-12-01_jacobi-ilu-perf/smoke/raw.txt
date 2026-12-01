@@ -1,0 +1,5 @@
+mesh variant rep s_per_iter linres rc
+0.15M j2_idx64 1 0.1769 -8.66 0
+0.15M j2_idx32 1 0.2149 -8.66 0
+0.15M j2_f32 1 0.1992 -8.66 0
+0.15M j2_f32_r3 1 0.1692 -8.22 0

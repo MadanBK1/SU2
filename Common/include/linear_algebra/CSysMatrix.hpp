@@ -238,6 +238,11 @@ class CSysMatrix {
    *         and the switch to the exact ILU apply after repeated failures at the maximum. */
   mutable int ilu_jac_sweeps = 0, ilu_jac_fail = 0, ilu_jac_good = 0;
   mutable bool ilu_jac_fallback = false;
+  /*! \brief Perf (opt-in): ILU factor reuse counter (SU2_KOKKOS_ILU_REUSE), factor version for the FP32 copy
+   *         of the factors used by the Jacobi apply (SU2_KOKKOS_ILU_JAC_FP32). */
+  mutable unsigned long ilu_reuse_count = 0, ilu_factor_version = 0, ilu_f32_version = 0, ilu_f32_size = 0;
+  mutable bool ilu_factors_valid = false;
+  mutable float* d_ilu_f32 = nullptr;
   mutable unsigned long kokkos_lusgs_applies = 0, kokkos_lusgs_verify = 0, kokkos_lusgs_verify_nonbitwise = 0;
   mutable double kokkos_lusgs_seconds = 0.0;
 
