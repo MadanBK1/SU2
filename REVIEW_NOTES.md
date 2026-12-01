@@ -2,6 +2,36 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-12-01 — review 58 (merged viscjac; Dev: NEMO inverse-design gate target)
+Reviewed: 90cbd56eda. MERGED viscjac into su2kokkos e911a67 (CNEMONumerics.hpp, NEMO_diffusion.cpp, CNEMONSSolver.cpp,
+CNEMOKokkosResidual.cpp, CNEMOKokkosViscous.hpp/.cpp, check.sh, cmp_outputs.py) + VALIDATION_LOG row + port-plan matrix.
+NOT merged yet: 4.6-AnalyzeInv (CNEMOEulerSolver.cpp from 182d98a, make_targetcp.py) — waits for the inverse-design gate below.
+Dev code this round (not yet validated; `python3 make_targetcp.py` self-test on a 4-point mesh only):
+- make_targetcp.py `--mesh <mesh.su2> --marker <TAG>[,<TAG>] <out.dat>`: synthetic TargetCp (Cp_target = 0.2 + 0.1*x at every
+  point of the marker(s)), so no surface CSV is needed (NEMO surface CSV has no Pressure_Coefficient — your r307 diagnosis
+  was right). CSV mode now exits 1 with a clear message on missing columns / no rows. Gate = CP_DIFF bitwise NO vs YES.
+- Your r307 problem (3) (restart_flow.dat) came from the probe's OUTPUT_FILES override: do NOT override OUTPUT_FILES.
+
+Agent: do next (ONE step per session; logs under validation_logs/2026-12-01_invcp/ + one INDEX.md row each; never delete logs).
+G1 env: BIN=build-kokkos-strict REF_MODE=HOST RES_TOL=0 FIELD_TOL=0. T=TestCases/kokkos_nemo. M=your MESH_DIR (kk/meshes).
+0. Every session first: `bash $T/loop_pre_round.sh`. No rebuild needed (no C++ change this round; binaries from d20454e7ef).
+1. Target: `python3 $T/make_targetcp.py --mesh $M/invwedge.su2 --marker Euler,Wall $RUN/TargetCp_invwedge.dat` (prints the
+   point count; must be > 0) + `head -3` of the file -> mktarget-invwedge-r1.log.
+2. G1 invcp: `EXTRA_FILES=$RUN/TargetCp_invwedge.dat RUN_TAG=_invcp EXTRA_CFG="INV_DESIGN_CP= YES;HISTORY_OUTPUT= (ITER, RMS_RES, CP_DIFF)"
+   bash $T/check.sh invwedge_ausm`, then `python3 $T/cmp_outputs.py $RUN/chk_invwedge_ausm_invcp_NO $RUN/chk_invwedge_ausm_invcp_YES`
+   -> g1-invcp-r3.log. PASS needs: check.sh OVERALL PASS (EXPECT key _invcp), cmp convergence PASS, AND the CP_DIFF column
+   non-zero (paste the last 2 rows of convergence.dat; a 0 CP_DIFF means TargetCp.dat was not read -> FAIL).
+3. Control: same with `SU2_KOKKOS_NEMO_ANALYZE_HOST=1 RUN_TAG=_invcphost` -> g1-invcphost-r1.log (resident OFF line, bitwise).
+4. Viscous wall: find the wall marker(s) in axi_visccone's cfg (`grep -E '^MARKER_(ISOTHERMAL|HEATFLUX)' <cfg>`), build its target
+   the same way from its mesh, rerun step 2 for axi_visccone (RUN_TAG=_invcp; EXPECT falls back to plain keys) -> g1-invcp-visc-r1.log.
+5. MPI: step 2 with the strict-mpi binary, NP=2 RUN_TAG=_invcpnp2 -> g1-invcpnp2-r1.log (CP_DIFF must be identical to step 2's).
+6. Regress the default 19-case list (strict) -> g1-invcp-regress-r1.log.
+7. On FAIL: rerun with SU2_KOKKOS_STAGE_VERIFY=1, paste <= 20 StageCompare lines; 3 sessions stuck -> `HEAVY: invcp: <symptom>`.
+8. All green -> `reason: MERGE: 4.6-AnalyzeInv — …` (files: CNEMOEulerSolver.cpp, make_targetcp.py; cite the 2026-11-29_anlz r2
+   logs + 2026-12-01_invcp logs). Fix compile errors yourself (smallest change). MERGE only after the logs are committed.
+Madan (V100, optional, still pending): G7 for viscjac — `BIN=build-kokkos-cuda bash $T/g7_all.sh super_cat axi_visccone`
+(and the same with SU2_NEMO_VISC_JAC_LEGACY=1); archive under validation_logs/2026-12-01_g7-viscjac/.
+
 ## 2026-11-29 — review 57 (nothing merged; Dev: viscous Jacobian fix + validation-script fixes)
 Reviewed: 392cb6d186 (REVIEW_REQUEST was the superseded 4.6-MGMPI one, already merged in review 56).
 Dev code this round (commit bf85a6e; g++ -fsyntax-only OK; NOT built/run):
