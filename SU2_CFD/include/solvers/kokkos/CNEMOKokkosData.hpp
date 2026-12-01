@@ -41,6 +41,8 @@
 #include <Kokkos_Core.hpp>
 
 #include <string>
+#include <utility>
+#include <algorithm>
 #include <vector>
 
 #include "../../fluid/kokkos/NEMOGasKokkos.hpp"
@@ -901,7 +903,54 @@ class CNEMOKokkosData {
   unsigned long haloSend = 0, haloRecv = 0;
   View1D<unsigned long> haloSendIdx, haloRecvIdx;
   View1D<double> haloSendBuf, haloRecvBuf;
-  std::vector<double> haloHostSend, haloHostRecv;
+  /*--- Persistent staging (refinement A, 2026-12-01): host sides of every per-iteration DtoH / HtoD staging are pinned
+   *    (Kokkos::SharedHostPinnedSpace: CudaHostPinnedSpace / HIPHostPinnedSpace / SYCLHostUSMSpace, HostSpace on
+   *    Serial/OpenMP) and allocated once (grow-only), instead of a pageable std::vector or a fresh
+   *    create_mirror_view(_and_copy) per call. Same values, same kernels -> bitwise neutral. ---*/
+  using pinned_space = Kokkos::SharedHostPinnedSpace;
+  template <class T>
+  using PinnedView1D = Kokkos::View<T*, pinned_space>;
+  PinnedView1D<double> haloHostSend, haloHostRecv;
+  /*! \brief Grow-only device + pinned-host scratch pair (rows of GatherRowsToHost / ScatterRowsFromHost / AccumulatorRows). */
+  template <class T>
+  struct StagingPair {
+    View1D<T> dev;
+    PinnedView1D<T> host;
+    void Reserve(size_t n, const char* label) {
+      if (dev.extent(0) >= n && host.extent(0) >= n) return;
+      const size_t cap = std::max(n, size_t(2) * dev.extent(0)); /*--- amortised growth ---*/
+      dev = View1D<T>(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string(label)), cap);
+      host = PinnedView1D<T>(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string(label)), cap);
+    }
+    /*! \brief host[0, n) -> dev[0, n). */
+    void ToDevice(size_t n) const {
+      if (n == 0) return;
+      Kokkos::deep_copy(Kokkos::subview(dev, std::make_pair(size_t(0), n)),
+                        Kokkos::subview(host, std::make_pair(size_t(0), n)));
+    }
+    /*! \brief dev[0, n) -> host[0, n) (blocking, so the host may read it on return). */
+    void ToHost(size_t n) const {
+      if (n == 0) return;
+      Kokkos::deep_copy(Kokkos::subview(host, std::make_pair(size_t(0), n)),
+                        Kokkos::subview(dev, std::make_pair(size_t(0), n)));
+    }
+  };
+  StagingPair<double> wsVal_, wsJac_;       /*!< row values / Jacobian block rows */
+  StagingPair<unsigned long> wsIdx_, wsOff_, wsStart_; /*!< row indices / Jacobian row offsets / row starts */
+  /*! \brief Persistent pinned mirror of a persistent device staging view: rebuilt only if the device view was
+   *         reallocated (extent change, or a new allocation when the mirror aliases host-accessible memory). */
+  template <class DV>
+  using PinnedMirror = decltype(Kokkos::create_mirror_view(Kokkos::WithoutInitializing, pinned_space(), std::declval<const DV&>()));
+  template <class DV>
+  static void RefreshMirror(const DV& d, PinnedMirror<DV>& h) {
+    constexpr bool alias = Kokkos::SpaceAccessibility<pinned_space, typename DV::memory_space>::accessible;
+    bool stale = h.size() != d.size();
+    for (unsigned r = 0; r < DV::rank(); ++r) stale = stale || h.extent(r) != d.extent(r);
+    if (alias) stale = stale || static_cast<const void*>(h.data()) != static_cast<const void*>(d.data());
+    if (stale) h = Kokkos::create_mirror_view(Kokkos::WithoutInitializing, pinned_space(), d);
+  }
+  PinnedMirror<View2D<double>> h_bndStage_, h_viscWallStage_;
+  PinnedMirror<View1D<double>> h_bndPStage_;
   void HaloPlan(CGeometry* geometry);
   double* HaloDevicePtr(HaloQuantity q, size_t& rowLen, Group& g);
   double* HaloHostPtr(HaloQuantity q);

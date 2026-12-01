@@ -73,6 +73,28 @@ void EnsureHaloIndices(unsigned long* device_indices, const unsigned long* host_
 
 /*--- Per-thread execution mode used only by an explicitly device-resident Krylov call.
  * Default values preserve the original synchronized SpMV behavior. ---*/
+/*!
+ * \brief Grow-only pinned host buffer per thread for the host-staged halo exchange (0 = send, 1 = receive).
+ *        Heap-held and released by a Kokkos finalize hook (a static Kokkos::View would be destroyed after
+ *        Kokkos::finalize).
+ */
+template <class T>
+Kokkos::View<T*, Kokkos::SharedHostPinnedSpace>& PinnedHaloBuffer(int which, std::size_t n) {
+  using view_t = Kokkos::View<T*, Kokkos::SharedHostPinnedSpace>;
+  static thread_local view_t* buffers[2] = {nullptr, nullptr};
+  if (buffers[which] == nullptr) {
+    buffers[which] = new view_t();
+    view_t** slot = &buffers[which];
+    Kokkos::push_finalize_hook([slot]() {
+      delete *slot;
+      *slot = nullptr;
+    });
+  }
+  if (buffers[which]->extent(0) < n)
+    *buffers[which] = view_t(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string("SU2::KokkosHaloHostPinned")), n);
+  return *buffers[which];
+}
+
 struct KokkosSpMVExecutionMode {
   bool active = false;
   bool matrix_on_device = false;
@@ -255,14 +277,10 @@ void KokkosHostStagedHaloExchange(CSysVector<ScalarType>& vector,
    * Persistent host buffers per execution thread. They grow only when the halo
    * grows, avoiding allocation in every Krylov/preconditioner application.
    */
-  static thread_local std::vector<ScalarType> host_send;
-  static thread_local std::vector<ScalarType> host_recv;
-
-  if (host_send.size() < send_value_count)
-    host_send.resize(send_value_count);
-
-  if (host_recv.size() < recv_value_count)
-    host_recv.resize(recv_value_count);
+  /*--- Refinement A (2026-12-01): the buffers are pinned (Kokkos::SharedHostPinnedSpace; HostSpace on Serial/OpenMP)
+   *    so the two compact copies are DMA transfers instead of pageable staging. Same values -> bitwise neutral. ---*/
+  auto& host_send = PinnedHaloBuffer<ScalarType>(0, send_value_count);
+  auto& host_recv = PinnedHaloBuffer<ScalarType>(1, recv_value_count);
 
   const auto mpi_datatype =
       std::is_same_v<ScalarType, float> ? MPI_FLOAT : MPI_DOUBLE;

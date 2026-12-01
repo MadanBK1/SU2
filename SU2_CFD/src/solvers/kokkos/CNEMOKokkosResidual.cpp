@@ -1221,7 +1221,9 @@ void CNEMOKokkosData::EnsureHostBoundaryPrimitive() {
             stage(q, ng + 3 + ns + s) = hs(i, s);
           }
         });
-    auto h = Kokkos::create_mirror_view_and_copy(HostSpace(), st.viscWallStage);
+    RefreshMirror(st.viscWallStage, h_viscWallStage_); /*--- persistent pinned mirror (refinement A) ---*/
+    Kokkos::deep_copy(h_viscWallStage_, st.viscWallStage);
+    const auto& h = h_viscWallStage_;
     auto* nsv = static_cast<CNEMONSVariable*>(nodes);
     double* hg = nodes->GetGradient_Primitive().data();
     for (size_t q = 0; q < h_viscWallPoints.size(); ++q) {
@@ -1256,7 +1258,9 @@ void CNEMOKokkosData::EnsureHostBoundaryPrimitive() {
         "NEMO::GatherBoundaryPrimitive", Kokkos::RangePolicy<exec_space>(0, nb), KOKKOS_LAMBDA(const size_t k) {
           for (int v = 0; v < npv; ++v) stage(k, v) = V(pts(k), v);
         });
-    auto h = Kokkos::create_mirror_view_and_copy(HostSpace(), st.bndStage);
+    RefreshMirror(st.bndStage, h_bndStage_);
+    Kokkos::deep_copy(h_bndStage_, st.bndStage);
+    const auto& h = h_bndStage_;
     for (size_t k = 0; k < nb; ++k)
       std::memcpy(&nodes->Primitive(h_bndPoints[k], 0), &h(k, 0), size_t(nPrimVar) * sizeof(double));
     P.bytes_d2h += double(nb) * nPrimVar * sizeof(double);
@@ -1271,7 +1275,9 @@ void CNEMOKokkosData::EnsureHostBoundaryPrimitive() {
     Kokkos::parallel_for(
         "NEMO::GatherBoundaryPressure", Kokkos::RangePolicy<exec_space>(0, np),
         KOKKOS_LAMBDA(const size_t k) { stage(k) = V(pts(k), iP); });
-    auto h = Kokkos::create_mirror_view_and_copy(HostSpace(), st.bndPStage);
+    RefreshMirror(st.bndPStage, h_bndPStage_);
+    Kokkos::deep_copy(h_bndPStage_, st.bndPStage);
+    const auto& h = h_bndPStage_;
     for (size_t k = 0; k < np; ++k) nodes->Primitive(h_bndPPoints[k], iP) = h(k);
     P.bytes_d2h += double(np) * sizeof(double);
   }
@@ -1380,8 +1386,8 @@ void CNEMOKokkosData::HaloPlan(CGeometry* geometry) {
   const size_t maxRow = std::max<size_t>(nVar, size_t(nPrimVarGrad) * nDim);
   haloSendBuf = View1D<double>("NEMO::haloSendBuf", nSend * maxRow);
   haloRecvBuf = View1D<double>("NEMO::haloRecvBuf", nRecv * maxRow);
-  haloHostSend.assign(nSend * maxRow, 0.0);
-  haloHostRecv.assign(nRecv * maxRow, 0.0);
+  haloHostSend = PinnedView1D<double>("NEMO::haloHostSend", nSend * maxRow); /*--- pinned (refinement A) ---*/
+  haloHostRecv = PinnedView1D<double>("NEMO::haloHostRecv", nRecv * maxRow);
 }
 
 void CNEMOKokkosData::HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpuAware) {
@@ -1493,15 +1499,20 @@ void CNEMOKokkosData::GatherRowsToHost(HaloQuantity q, const unsigned long* rows
   double* host = HaloHostPtr(q);
   if (g != N_GROUPS) EnsureDevice(g);
   auto& P = syncPerf[SYNC_HALO];
-  View1D<unsigned long> idx("NEMO::haloIdx", n);
-  View2D<double> stage("NEMO::haloStage", n, rowLen);
-  Kokkos::deep_copy(idx, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(rows, n));
+  /*--- Persistent pinned workspaces (refinement A): no per-call allocation. ---*/
+  wsIdx_.Reserve(n, "NEMO::haloIdx");
+  wsVal_.Reserve(n * rowLen, "NEMO::haloStage");
+  std::memcpy(wsIdx_.host.data(), rows, n * sizeof(unsigned long));
+  wsIdx_.ToDevice(n);
+  const auto idx = wsIdx_.dev;
+  const auto stage = wsVal_.dev;
   Kokkos::parallel_for(
       "NEMO::GatherRows", Kokkos::RangePolicy<exec_space>(0, n), KOKKOS_LAMBDA(const unsigned long k) {
-        for (size_t v = 0; v < rowLen; ++v) stage(k, v) = dev[idx(k) * rowLen + v];
+        for (size_t v = 0; v < rowLen; ++v) stage(k * rowLen + v) = dev[idx(k) * rowLen + v];
       });
-  auto h = Kokkos::create_mirror_view_and_copy(HostSpace(), stage);
-  for (unsigned long k = 0; k < n; ++k) std::memcpy(host + rows[k] * rowLen, &h(k, 0), rowLen * sizeof(double));
+  wsVal_.ToHost(n * rowLen);
+  const double* h = wsVal_.host.data();
+  for (unsigned long k = 0; k < n; ++k) std::memcpy(host + rows[k] * rowLen, h + k * rowLen, rowLen * sizeof(double));
   P.bytes_d2h += double(n) * rowLen * sizeof(double);
 }
 
@@ -1512,15 +1523,18 @@ void CNEMOKokkosData::ScatterRowsFromHost(HaloQuantity q, const unsigned long* r
   double* dev = HaloDevicePtr(q, rowLen, g);
   const double* host = HaloHostPtr(q);
   auto& P = syncPerf[SYNC_HALO];
-  View1D<unsigned long> idx("NEMO::haloIdx", n);
-  View2D<double> stage("NEMO::haloStage", n, rowLen);
-  auto h = Kokkos::create_mirror_view(stage);
-  for (unsigned long k = 0; k < n; ++k) std::memcpy(&h(k, 0), host + rows[k] * rowLen, rowLen * sizeof(double));
-  Kokkos::deep_copy(stage, h);
-  Kokkos::deep_copy(idx, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(rows, n));
+  wsIdx_.Reserve(n, "NEMO::haloIdx");
+  wsVal_.Reserve(n * rowLen, "NEMO::haloStage");
+  double* h = wsVal_.host.data();
+  for (unsigned long k = 0; k < n; ++k) std::memcpy(h + k * rowLen, host + rows[k] * rowLen, rowLen * sizeof(double));
+  std::memcpy(wsIdx_.host.data(), rows, n * sizeof(unsigned long));
+  wsVal_.ToDevice(n * rowLen);
+  wsIdx_.ToDevice(n);
+  const auto idx = wsIdx_.dev;
+  const auto stage = wsVal_.dev;
   Kokkos::parallel_for(
       "NEMO::ScatterRows", Kokkos::RangePolicy<exec_space>(0, n), KOKKOS_LAMBDA(const unsigned long k) {
-        for (size_t v = 0; v < rowLen; ++v) dev[idx(k) * rowLen + v] = stage(k, v);
+        for (size_t v = 0; v < rowLen; ++v) dev[idx(k) * rowLen + v] = stage(k * rowLen + v);
       });
   Kokkos::fence();
   P.bytes_h2d += double(n) * rowLen * sizeof(double);
@@ -1533,44 +1547,54 @@ void CNEMOKokkosData::AccumulatorRows(bool toHost, const unsigned long* rows, un
   if (n == 0) return;
   auto& P = syncPerf[SYNC_HALO];
   const size_t nv = nVar, bs = size_t(nVar) * nVar;
-  View1D<unsigned long> idx("NEMO::perIdx", n);
-  Kokkos::deep_copy(idx, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(rows, n));
+  /*--- Persistent pinned workspaces (refinement A). ---*/
+  wsIdx_.Reserve(n, "NEMO::perIdx");
+  std::memcpy(wsIdx_.host.data(), rows, n * sizeof(unsigned long));
+  wsIdx_.ToDevice(n);
+  const auto idx = wsIdx_.dev;
   double* res = st.Res.data();
 
   /*--- Residual rows (nVar each). ---*/
-  View2D<double> rstage("NEMO::perResStage", n, nv);
-  auto hr = Kokkos::create_mirror_view(rstage);
+  wsVal_.Reserve(n * nv, "NEMO::perResStage");
+  const auto rstage = wsVal_.dev;
+  double* hr = wsVal_.host.data();
   if (toHost) {
     Kokkos::parallel_for(
         "NEMO::PerResGather", Kokkos::RangePolicy<exec_space>(0, n), KOKKOS_LAMBDA(const unsigned long k) {
-          for (size_t v = 0; v < nv; ++v) rstage(k, v) = res[idx(k) * nv + v];
+          for (size_t v = 0; v < nv; ++v) rstage(k * nv + v) = res[idx(k) * nv + v];
         });
-    Kokkos::deep_copy(hr, rstage);
-    for (unsigned long k = 0; k < n; ++k) std::memcpy(hostRes + rows[k] * nv, &hr(k, 0), nv * sizeof(double));
+    wsVal_.ToHost(n * nv);
+    for (unsigned long k = 0; k < n; ++k) std::memcpy(hostRes + rows[k] * nv, hr + k * nv, nv * sizeof(double));
     P.bytes_d2h += double(n) * nv * sizeof(double);
   } else {
-    for (unsigned long k = 0; k < n; ++k) std::memcpy(&hr(k, 0), hostRes + rows[k] * nv, nv * sizeof(double));
-    Kokkos::deep_copy(rstage, hr);
+    for (unsigned long k = 0; k < n; ++k) std::memcpy(hr + k * nv, hostRes + rows[k] * nv, nv * sizeof(double));
+    wsVal_.ToDevice(n * nv);
     Kokkos::parallel_for(
         "NEMO::PerResScatter", Kokkos::RangePolicy<exec_space>(0, n), KOKKOS_LAMBDA(const unsigned long k) {
-          for (size_t v = 0; v < nv; ++v) res[idx(k) * nv + v] = rstage(k, v);
+          for (size_t v = 0; v < nv; ++v) res[idx(k) * nv + v] = rstage(k * nv + v);
         });
     P.bytes_h2d += double(n) * nv * sizeof(double);
   }
 
   /*--- Jacobian block rows (row_ptr[r] .. row_ptr[r+1], contiguous in the CSysMatrix layout). ---*/
   if (hostJac != nullptr) {
-    std::vector<unsigned long> hoff(n + 1, 0), hstart(n);
+    wsOff_.Reserve(n + 1, "NEMO::perJacOff");
+    wsStart_.Reserve(n, "NEMO::perJacStart");
+    unsigned long* hoff = wsOff_.host.data();
+    unsigned long* hstart = wsStart_.host.data();
+    hoff[0] = 0;
     for (unsigned long k = 0; k < n; ++k) {
       hstart[k] = hostRowPtr[rows[k]];
       hoff[k + 1] = hoff[k] + (hostRowPtr[rows[k] + 1] - hostRowPtr[rows[k]]);
     }
     const unsigned long nb = hoff[n];
-    View1D<unsigned long> off("NEMO::perJacOff", n + 1), start("NEMO::perJacStart", n);
-    Kokkos::deep_copy(off, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(hoff.data(), n + 1));
-    Kokkos::deep_copy(start, Kokkos::View<const unsigned long*, HostSpace, Unmanaged>(hstart.data(), n));
-    View1D<double> jstage("NEMO::perJacStage", nb * bs);
-    auto hj = Kokkos::create_mirror_view(jstage);
+    wsOff_.ToDevice(n + 1);
+    wsStart_.ToDevice(n);
+    const auto off = wsOff_.dev;
+    const auto start = wsStart_.dev;
+    wsJac_.Reserve(nb * bs, "NEMO::perJacStage");
+    const auto jstage = wsJac_.dev;
+    double* hj = wsJac_.host.data();
     double* jac = st.JacVal.data();
     if (toHost) {
       Kokkos::parallel_for(
@@ -1578,14 +1602,14 @@ void CNEMOKokkosData::AccumulatorRows(bool toHost, const unsigned long* rows, un
             const unsigned long len = (off(k + 1) - off(k)) * bs;
             for (unsigned long e = 0; e < len; ++e) jstage(off(k) * bs + e) = jac[start(k) * bs + e];
           });
-      Kokkos::deep_copy(hj, jstage);
+      wsJac_.ToHost(nb * bs);
       for (unsigned long k = 0; k < n; ++k)
-        std::memcpy(hostJac + hstart[k] * bs, &hj(hoff[k] * bs), (hoff[k + 1] - hoff[k]) * bs * sizeof(double));
+        std::memcpy(hostJac + hstart[k] * bs, hj + hoff[k] * bs, (hoff[k + 1] - hoff[k]) * bs * sizeof(double));
       P.bytes_d2h += double(nb) * bs * sizeof(double);
     } else {
       for (unsigned long k = 0; k < n; ++k)
-        std::memcpy(&hj(hoff[k] * bs), hostJac + hstart[k] * bs, (hoff[k + 1] - hoff[k]) * bs * sizeof(double));
-      Kokkos::deep_copy(jstage, hj);
+        std::memcpy(hj + hoff[k] * bs, hostJac + hstart[k] * bs, (hoff[k + 1] - hoff[k]) * bs * sizeof(double));
+      wsJac_.ToDevice(nb * bs);
       Kokkos::parallel_for(
           "NEMO::PerJacScatter", Kokkos::RangePolicy<exec_space>(0, n), KOKKOS_LAMBDA(const unsigned long k) {
             const unsigned long len = (off(k + 1) - off(k)) * bs;
