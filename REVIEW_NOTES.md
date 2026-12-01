@@ -2,6 +2,10 @@
 
 Newest section first. Do the **Agent: do next** items (tests/analysis), then write READY FOR REVIEW (see ROLE in LOCAL_AGENT_TASK.md).
 
+## 2026-12-01 — duplicate request 20261130T225905-6f96f11ecb answered
+Same content as the request answered in review 58: viscjac is already merged (su2kokkos e911a67). Do the review-58 queue
+(inverse-design gate), then the refinement R1 queue below.
+
 ## 2026-12-01 — refinement round R1 (Madan request: architecture refinement; nothing merged)
 Audit of the 20 requested items: KOKKOS_REFINEMENT_AUDIT.md (status / location / limitation / plan).
 Dev code this round (4 separate commits; g++ -fsyntax-only Kokkos Serial with and without HAVE_MPI; NOT built/run):
