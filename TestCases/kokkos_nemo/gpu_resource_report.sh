@@ -39,13 +39,16 @@ occupancy)
   cd "$dir" || exit 2
   ncu --csv --kernel-name-base demangled --kernel-name regex:'Kernel|NEMO|SU2::' --launch-count 200 \
       --metrics launch__registers_per_thread,launch__occupancy_limit_registers,launch__block_size,sm__warps_active.avg.pct_of_peak_sustained_active,l1tex__t_bytes_pipe_lsu_mem_local_op_ld.sum,l1tex__t_bytes_pipe_lsu_mem_local_op_st.sum,gpu__time_duration.sum \
-      "$bin" run.cfg > "$out" 2> ncu.err
-  rc=$?
-  # ncu writes ==ERROR== lines (e.g. ERR_NVGPUCTRPERM: no access to GPU performance counters) into the csv itself.
-  if grep -q '==ERROR==' "$out" ncu.err; then
+      "$bin" run.cfg > "$out" 2> ncu.err; rc=$?
+  if grep -qi 'ERR_NVGPUCTRPERM' "$out" ncu.err 2>/dev/null; then
+    echo "ncu: no permission for GPU performance counters (ERR_NVGPUCTRPERM). Run with sudo, or once as root:"
+    echo "  echo 'options nvidia NVreg_RestrictProfilingToAdminUsers=0' > /etc/modprobe.d/nvidia-prof.conf  (then reboot)"
+    exit 4
+  fi
+  # any other ncu error is also written into the csv itself: never report success then
+  if grep -q '==ERROR==' "$out" ncu.err 2>/dev/null; then
     grep -h '==ERROR==' "$out" ncu.err | cut -c1-200 >&2; [ "$rc" -eq 0 ] && rc=1
   fi
-  echo "ncu rc=$rc -> $out"
-  exit "$rc" ;;
+  echo "ncu rc=$rc -> $out"; exit $rc ;;
 *) echo "unknown mode"; exit 2 ;;
 esac
