@@ -658,6 +658,50 @@ void CSysMatrix<ScalarType>::EnsureKokkosILUStructure() {
     }
     d_ilu_to_mat = GPUMemoryAllocation::gpu_alloc_cpy<const long>(map.data(), nnz_ilu * sizeof(long));
   }
+
+  /*--- Refinement E: persistent ILU update map (symbolic BuildIluRow, built once; patterns are immutable).
+   *    For every lower entry index = (i, j) of a domain row i, in BuildIluRow's index_ order: the U entries
+   *    index_ = (j, k), k < nPointDomain, whose block (i, k) exists in row i, with that block's position s
+   *    (GetBlock_ILUMatrix). Unmatched (j, k) do nothing on the CPU, so they are left out. 32-bit pairs; if the
+   *    ILU pattern does not fit (nnz_ilu >= 2^32) the build keeps the search path (automatic fallback). ---*/
+  if (!ilu_upd_checked) {
+    ilu_upd_checked = true;
+    const char* e = std::getenv("SU2_KOKKOS_ILU_UPDMAP");
+    const bool wanted = !(e != nullptr && std::string(e) == "0");
+    const bool fits = nnz_ilu < static_cast<unsigned long>(std::numeric_limits<std::uint32_t>::max());
+    if (wanted && fits) {
+      std::vector<unsigned long> ptr(nnz_ilu + 1, 0);
+      std::vector<std::uint32_t> pairs;
+      for (unsigned long iPoint = 0; iPoint < nPointDomain; ++iPoint) {
+        for (auto index = row_ptr_ilu[iPoint]; index < dia_ptr_ilu[iPoint]; ++index) {
+          const auto jPoint = col_ind_ilu[index];
+          for (auto index_ = dia_ptr_ilu[jPoint] + 1; index_ < row_ptr_ilu[jPoint + 1]; ++index_) {
+            const auto kPoint = col_ind_ilu[index_];
+            if (kPoint >= nPointDomain) break;
+            const auto sBeg = (kPoint < iPoint) ? row_ptr_ilu[iPoint] : dia_ptr_ilu[iPoint];
+            const auto sEnd = (kPoint < iPoint) ? dia_ptr_ilu[iPoint] : row_ptr_ilu[iPoint + 1];
+            for (auto s = sBeg; s < sEnd; ++s) {
+              if (col_ind_ilu[s] == kPoint) {
+                pairs.push_back(static_cast<std::uint32_t>(index_));
+                pairs.push_back(static_cast<std::uint32_t>(s));
+                break;
+              }
+            }
+          }
+          ptr[index + 1] = pairs.size() / 2;
+        }
+        /*--- entries that are not lower entries of a domain row keep an empty range ---*/
+        for (auto index = dia_ptr_ilu[iPoint]; index < row_ptr_ilu[iPoint + 1]; ++index) ptr[index + 1] = pairs.size() / 2;
+      }
+      for (auto index = row_ptr_ilu[nPointDomain]; index < nnz_ilu; ++index) ptr[index + 1] = pairs.size() / 2;
+      d_ilu_upd_ptr = GPUMemoryAllocation::gpu_alloc_cpy<const unsigned long>(ptr.data(), ptr.size() * sizeof(unsigned long));
+      d_ilu_upd_pair = GPUMemoryAllocation::gpu_alloc_cpy<const std::uint32_t>(
+          pairs.data(), std::max<size_t>(pairs.size(), 1) * sizeof(std::uint32_t));
+    }
+    if (SU2_MPI::GetRank() == MASTER_NODE)
+      std::cout << "[KOKKOS] ILU update map: " << (d_ilu_upd_ptr ? "ON" : (wanted ? "OFF (32-bit overflow)" : "OFF (SU2_KOKKOS_ILU_UPDMAP=0)"))
+                << std::endl;
+  }
 }
 
 /*--- KOKKOS DEVICE ILU APPLY --------------------------------------------------
@@ -1214,6 +1258,9 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
   const unsigned long nv = nVar, bs = nVar * nVar, end = nPointDomain;
   const bool fillIn = (ilu_fill_in != 0);
   const auto iluToMat = d_ilu_to_mat;
+  const auto updPtr = d_ilu_upd_ptr;   /*--- refinement E (nullptr -> GetBlock_ILUMatrix search) ---*/
+  const auto updPair = d_ilu_upd_pair;
+  const bool useMap = (updPtr != nullptr);
 
   /*--- 4.8 perf: one team per row, block entries / (k-block, entry) pairs spread over the team's threads.
    *    Every block entry is computed by exactly the same statement sequence as the per-row kernel below
@@ -1284,6 +1331,26 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
                   Lij(v) = c;
                 });
                 team.team_barrier();
+
+                if (useMap) {
+                  /*--- Refinement E: precomputed (index_, s) pairs, no search. ---*/
+                  const auto pBeg = updPtr[index], pEnd = updPtr[index + 1];
+                  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, (pEnd - pBeg) * bs), [&](const unsigned long t) {
+                    const auto p = pBeg + t / bs;
+                    const auto v = t % bs;
+                    ScalarType* Block_ik = ilu + static_cast<unsigned long>(updPair[2 * p + 1]) * bs;
+                    const auto* Ujk = ilu + static_cast<unsigned long>(updPair[2 * p]) * bs;
+                    const auto i = v / nv, j = v % nv;
+                    ScalarType c = 0.0;
+                    for (unsigned long kk = 0; kk < nv; kk++) c += Lij(i * nv + kk) * Ujk[kk * nv + j];
+                    Block_ik[v] = Block_ik[v] - c;
+                  });
+                  team.team_barrier();
+                  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, bs),
+                                       [&](const unsigned long v) { Block_ij[v] = Lij(v); });
+                  team.team_barrier();
+                  continue;
+                }
 
                 /*--- Range of index_ before the CPU's "if (kPoint >= end) break;". ---*/
                 const auto kBeg = diagonal[jPoint] + 1;
@@ -1357,6 +1424,18 @@ void CSysMatrix<ScalarType>::KokkosBuildILUPreconditioner() {
               auto* Block_ij = ilu + index * bs;
               const auto* invUjj = ilu + diagonal[jPoint] * bs;
               DeviceGemm(nv, Block_ij, invUjj, Lij);
+
+              if (useMap) {
+                /*--- Refinement E: precomputed (index_, s) pairs, no search. ---*/
+                for (auto p = updPtr[index]; p < updPtr[index + 1]; ++p) {
+                  ScalarType* Block_ik = ilu + static_cast<unsigned long>(updPair[2 * p + 1]) * bs;
+                  const auto* Ujk = ilu + static_cast<unsigned long>(updPair[2 * p]) * bs;
+                  DeviceGemm(nv, Lij, Ujk, Lij_Ujk);
+                  for (unsigned long v = 0; v < bs; ++v) Block_ik[v] = Block_ik[v] - Lij_Ujk[v];
+                }
+                for (unsigned long v = 0; v < bs; ++v) Block_ij[v] = Lij[v];
+                continue;
+              }
 
               for (auto index_ = diagonal[jPoint] + 1; index_ < rows[jPoint + 1]; ++index_) {
                 const auto kPoint = columns[index_];

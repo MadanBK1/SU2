@@ -91,6 +91,8 @@ CSysMatrix<ScalarType>::~CSysMatrix() {
   GPUMemoryAllocation::gpu_free(d_ilu_level_ptr);
   GPUMemoryAllocation::gpu_free(d_ilu_level_rows);
   GPUMemoryAllocation::gpu_free(d_ilu_to_mat);
+  GPUMemoryAllocation::gpu_free(d_ilu_upd_ptr);
+  GPUMemoryAllocation::gpu_free(d_ilu_upd_pair);
   GPUMemoryAllocation::gpu_free(d_lusgs_fwd_ptr);
   GPUMemoryAllocation::gpu_free(d_lusgs_fwd_rows);
   GPUMemoryAllocation::gpu_free(d_lusgs_bwd_ptr);

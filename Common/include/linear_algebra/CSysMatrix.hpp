@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include "../CConfig.hpp"
 #include "CSysVector.hpp"
 #include "CPastixWrapper.hpp"
@@ -171,6 +172,12 @@ class CSysMatrix {
   const unsigned long* d_ilu_level_rows = nullptr;
   /*!< \brief 4.6 ILU(n>0) device build: per ILU block, the matrix block with the same column (-1: fill-in, zero). */
   const long* d_ilu_to_mat = nullptr;
+  /*! \brief Persistent ILU update map (refinement E): for every lower ILU entry (i,j), the matched (U_jk index,
+   *         L/U_ik index) pairs of BuildIluRow, 32-bit, CSR by entry. Replaces the per-build GetBlock_ILUMatrix
+   *         searches. nullptr = not built (SU2_KOKKOS_ILU_UPDMAP=0 or a 32-bit overflow -> search path). */
+  const unsigned long* d_ilu_upd_ptr = nullptr;
+  const std::uint32_t* d_ilu_upd_pair = nullptr;
+  bool ilu_upd_checked = false;
 #endif
 
   /*!< \brief Level structure for alternative shared memory parallelization of ILU. */
