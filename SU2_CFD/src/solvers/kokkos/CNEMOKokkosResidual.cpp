@@ -1385,8 +1385,15 @@ void CNEMOKokkosData::HaloPlan(CGeometry* geometry) {
 }
 
 void CNEMOKokkosData::HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpuAware) {
+  /*--- R3: Begin + End back to back = the previous single-call exchange (same operations, same order). ---*/
+  HaloExchangeBegin(geometry, q, gpuAware);
+  HaloExchangeEnd();
+}
+
+void CNEMOKokkosData::HaloExchangeBegin(CGeometry* geometry, HaloQuantity q, bool gpuAware) {
   if (!ResidentActive()) return;
 #ifdef HAVE_MPI
+  if (haloPending_.active) HaloExchangeEnd(); /*--- one exchange in flight ---*/
   Kokkos::Timer timer;
   HaloPlan(geometry);
   if (haloSend == 0 && haloRecv == 0) return;
@@ -1394,25 +1401,23 @@ void CNEMOKokkosData::HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpu
   Group g = G_SOLUTION;
   double* dev = HaloDevicePtr(q, rowLen, g);
   if (dev == nullptr) SU2_MPI::Error("CNEMOKokkosData: halo exchange of an unallocated device array.", CURRENT_FUNCTION);
-  /*--- The device copy must be current (it is, after the stage that produced it). N_GROUPS = no residency group. ---*/
   if (g != N_GROUPS) EnsureDevice(g);
   auto& P = syncPerf[SYNC_HALO];
-  auto& H = haloPerf[static_cast<int>(q)];
 
+  auto& st = haloPending_;
   const int nMsgR = geometry->nP2PRecv, nMsgS = geometry->nP2PSend;
-  std::vector<SU2_MPI::Request> reqR(nMsgR), reqS(nMsgS);
+  st.reqR.assign(nMsgR, SU2_MPI::Request());
+  st.reqS.assign(nMsgS, SU2_MPI::Request());
   double* recvBase = gpuAware ? haloRecvBuf.data() : haloHostRecv.data();
   double* sendBase = gpuAware ? haloSendBuf.data() : haloHostSend.data();
 
-  /*--- Receives first (CGeometry::PostP2PRecvs: source = Neighbors_P2PRecv, tag = source + 1). ---*/
   for (int iMsg = 0; iMsg < nMsgR; ++iMsg) {
     const auto offset = static_cast<unsigned long>(geometry->nPoint_P2PRecv[iMsg]) * rowLen;
     const int count = static_cast<int>((geometry->nPoint_P2PRecv[iMsg + 1] - geometry->nPoint_P2PRecv[iMsg]) * rowLen);
     const int source = geometry->Neighbors_P2PRecv[iMsg];
-    SU2_MPI::Irecv(recvBase + offset, count, MPI_DOUBLE, source, source + 1, SU2_MPI::GetComm(), &reqR[iMsg]);
+    SU2_MPI::Irecv(recvBase + offset, count, MPI_DOUBLE, source, source + 1, SU2_MPI::GetComm(), &st.reqR[iMsg]);
   }
 
-  /*--- Device gather of the send rows (point-major, the CPU packing order of the row). ---*/
   if (haloSend > 0) {
     const auto idx = haloSendIdx;
     const auto buf = haloSendBuf;
@@ -1428,20 +1433,43 @@ void CNEMOKokkosData::HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpu
       P.bytes_d2h += double(haloSend) * rl * sizeof(double);
     }
   }
-  /*--- Sends (CGeometry::PostP2PSends: dest = Neighbors_P2PSend, tag = rank + 1). ---*/
   const int rank = SU2_MPI::GetRank();
   for (int iMsg = 0; iMsg < nMsgS; ++iMsg) {
     const auto offset = static_cast<unsigned long>(geometry->nPoint_P2PSend[iMsg]) * rowLen;
     const int count = static_cast<int>((geometry->nPoint_P2PSend[iMsg + 1] - geometry->nPoint_P2PSend[iMsg]) * rowLen);
     SU2_MPI::Isend(sendBase + offset, count, MPI_DOUBLE, geometry->Neighbors_P2PSend[iMsg], rank + 1,
-                   SU2_MPI::GetComm(), &reqS[iMsg]);
+                   SU2_MPI::GetComm(), &st.reqS[iMsg]);
   }
-  if (nMsgR > 0) SU2_MPI::Waitall(nMsgR, reqR.data(), MPI_STATUSES_IGNORE);
+  st.active = true;
+  st.geometry = geometry;
+  st.q = q;
+  st.rowLen = rowLen;
+  st.g = g;
+  st.dev = dev;
+  st.gpuAware = gpuAware;
+  st.t0 = timer.seconds();
+#else
+  (void)geometry;
+  (void)q;
+  (void)gpuAware;
+#endif
+}
 
-  /*--- Device scatter of the receive rows. ---*/
+void CNEMOKokkosData::HaloExchangeEnd() {
+#ifdef HAVE_MPI
+  auto& st = haloPending_;
+  if (!st.active) return;
+  st.active = false;
+  Kokkos::Timer timer;
+  auto& P = syncPerf[SYNC_HALO];
+  auto& H = haloPerf[static_cast<int>(st.q)];
+  const size_t rowLen = st.rowLen;
+  double* dev = st.dev;
+  if (!st.reqR.empty()) SU2_MPI::Waitall(static_cast<int>(st.reqR.size()), st.reqR.data(), MPI_STATUSES_IGNORE);
+
   if (haloRecv > 0) {
     const size_t rl = rowLen;
-    if (!gpuAware) {
+    if (!st.gpuAware) {
       Kokkos::deep_copy(Kokkos::subview(haloRecvBuf, std::make_pair(size_t(0), haloRecv * rl)),
                         Kokkos::View<const double*, HostSpace, Unmanaged>(haloHostRecv.data(), haloRecv * rl));
       P.bytes_h2d += double(haloRecv) * rl * sizeof(double);
@@ -1454,18 +1482,13 @@ void CNEMOKokkosData::HaloExchange(CGeometry* geometry, HaloQuantity q, bool gpu
         });
     Kokkos::fence("NEMO::HaloUnpack");
   }
-  if (nMsgS > 0) SU2_MPI::Waitall(nMsgS, reqS.data(), MPI_STATUSES_IGNORE);
+  if (!st.reqS.empty()) SU2_MPI::Waitall(static_cast<int>(st.reqS.size()), st.reqS.data(), MPI_STATUSES_IGNORE);
 
-  /*--- The host copy (if it was current) no longer has the received rows. ---*/
-  if (g != N_GROUPS && residency[g] != Residency::DEVICE) MarkDeviceWritten(g);
+  if (st.g != N_GROUPS && residency[st.g] != Residency::DEVICE) MarkDeviceWritten(st.g);
   P.calls++;
   H.calls++;
   H.bytesMsg += double(haloSend) * rowLen * sizeof(double);
-  H.time += timer.seconds();
-#else
-  (void)geometry;
-  (void)q;
-  (void)gpuAware;
+  H.time += st.t0 + timer.seconds();
 #endif
 }
 
