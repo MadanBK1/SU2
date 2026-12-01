@@ -98,6 +98,14 @@ reads `GXX`, `GCC`, `CUDA_HOME`, `MESH_DIR`, `RUN_DIR`, `JOBS` from the environm
 - Multigrid on GPU costs 2-3x (host transfers every iteration: `[KOKKOS_NEMO_PERF] MG fine-level host transfers`).
 - Meshes < ~0.2M points are launch-bound on the V100; use ≥ 0.5M for GPU speed claims.
 - More switches (SpMV row/overlap, Krylov fusion, 32-bit indices, specialisation): `KOKKOS_REFINEMENT_AUDIT.md`.
+- **Thermal throttling (check before trusting GPU timings).** A passively cooled V100S in a workstation can reach
+  80+ C within ~100 iterations and clock down (throttle reason 0x20 = SW thermal slowdown): Jacobi-ILU runs got 40 %
+  slower (0.47 -> 0.65 s/it at 0.5M). Log `nvidia-smi --query-gpu=temperature.gpu,clocks.sm,power.draw,
+  clocks_throttle_reasons.active --format=csv -lms 1000` during benchmarks; report cool ("burst", start < 60 C) and
+  hot ("sustained") numbers; never mix rounds taken after a hot large-mesh run with cool ones.
+- Perf options (wip/jacobi-ilu-perf branch, opt-in): `SU2_KOKKOS_ILU_REUSE=N` refactorize every N-th build (N=5 best:
+  -20 % s/it, converged results unchanged), `SU2_KOKKOS_ILU_JAC_FP32=1` (no gain on V100, keep off); 32-bit columns
+  in the Jacobi kernels are automatic (`SU2_KOKKOS_INDEX32=0` disables).
 
 ## 8. Error catalogue (symptom → cause → fix)
 | Symptom | Cause | Fix |
