@@ -1,0 +1,14 @@
+test_constant (__main__.TestAdapt.test_constant) ... ok
+test_io (__main__.TestAdapt.test_io) ... ok
+test_metric (__main__.TestAdapt.test_metric) ... ok
+test_r (__main__.TestAdapt.test_r) ... ok
+test_wall (__main__.TestAdapt.test_wall) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.118s
+
+OK
+Synthetic r-adaptation: {'detected_columns': 81, 'total_columns': 81, 'accepted_relaxation': 0.3, 'max_displacement_m': 0.02035224092534197, 'min_scaled_corner_jacobian': 0.5798441666882287, 'max_radial_spacing_ratio': 1.3198056629094617, 'area_relative_change': 1.213442117903508e-16, 'baseline_min_scaled_corner_jacobian': 0.5798441666882291, 'baseline_max_radial_spacing_ratio': 1.050531634222295} shock band count 5 -> 7
+
+Additional manufactured 401x251 case (same radius, elliptic extents, beta and 20-degree extension as original generator):
+Detected 401 columns; accepted relaxation 0.3; maximum displacement 0.020111555 m; minimum scaled corner Jacobian 0.5889922; maximum radial spacing ratio 1.2086307; relative area change 1.2130e-16. Synthetic shock-band points along stagnation ray: 12 -> 17 (±4 mm of manufactured shock).
