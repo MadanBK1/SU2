@@ -4,7 +4,7 @@
 # MARKER_ANALYZE=(Inlet, Exit) for the mass balance; restart + surface CSV for field comparisons.
 set -u
 ROOT=$HOME/software/AgenticTest/SU2
-GPU=$ROOT/build-kokkos-cuda/SU2_CFD/src/SU2_CFD
+GPU=${GPU:-$ROOT/build-kokkos-cuda/SU2_CFD/src/SU2_CFD}
 MESH_DIR=$HOME/software/AgenticTest/kk/meshes
 OUT=${OUT:-$HOME/software/AgenticTest/kk/refine_large/verify_jacobi}
 CASES=${CASES:-"super_cat axi_visccone"}
@@ -12,8 +12,9 @@ mkdir -p "$OUT"; SUM=$OUT/summary.txt
 J="SU2_KOKKOS_ILU_APPLY=jacobi SU2_KOKKOS_ILU_JAC_KERNEL=team SU2_KOKKOS_ILU_JAC_ROWS=2 SU2_KOKKOS_ILU_JAC_VEC=16"
 # exact = the default exact path (hybrid ILU apply, bitwise identical to persistent)
 variants=("exact|" "jac2|$J SU2_KOKKOS_ILU_SWEEPS=2" "jacauto|$J SU2_KOKKOS_ILU_SWEEPS=auto")
+if [ -n "${VARIANTS:-}" ]; then read -r -a variants <<< "$VARIANTS"; variants=("${variants[@]//,/ }"); fi  # "name|ENV,ENV ..."
 ONLY=${ONLY:-}  # optional "case:variant ..." filter
-while pgrep -x SU2_CFD > /dev/null; do sleep 20; done  # wait for a run still in progress
+[ "${NOWAIT:-0}" = 1 ] || while pgrep -x SU2_CFD > /dev/null; do sleep 20; done  # wait for a run still in progress
 for c in $CASES; do
   for v in "${variants[@]}"; do
     name=${v%%|*}; envs=${v#*|}
@@ -25,8 +26,8 @@ for c in $CASES; do
     cat >> "$d/run.cfg" << EOF
 
 ENABLE_KOKKOS= YES
-ITER= 20000
-CONV_RESIDUAL_MINVAL= -8
+ITER= ${VITER:-20000}
+CONV_RESIDUAL_MINVAL= ${VMINVAL:--8}
 CONV_STARTITER= 10
 LINEAR_SOLVER= FGMRES
 LINEAR_SOLVER_ITER= 10
