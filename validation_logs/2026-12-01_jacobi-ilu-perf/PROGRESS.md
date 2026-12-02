@@ -202,3 +202,9 @@ Cool-GPU benchmark (bench_stage1/raw.txt, 2 rounds identical): best stack 0.5M 0
   automated loop), each validated + committed separately, regression tests kept, no accuracy/perf claims without a
   resolved fixed-mesh reference. Phase 1 done: adapt_checks.py, check_run.py, driver gate, tests/test_adapt_phase1.py
   26/26 PASS; real 100k case (full + symmetric) passes all checks (area equal to 1e-10, interface conforming).
+- Owner decision 2026-12-02: use what works = first order. adapt_cyl.sh adapts on the converged first-order solution by default; second order opt-in (STAGE2=1), not pursued now.
+- Phase 2 done (2026-12-02): hessian.py (whitened quadratic LSQ on full hybrid mesh, cond checks, intersection),
+  --hessian quad|lsq2, --combine sum|intersect, sensors T_ve / Density / any field; tests/test_adapt_phase2.py 14/14,
+  Phase 1 26/26. Equal-budget comparison (metric_compare/COMPARE.txt): adapted vs unadapted 5-8x lower interpolation
+  error of the 0.5M first-order field; quad vs lsq2 ~22% lower in the shock band, min angle 1.1 -> 2.5 deg; intersection
+  / 4 sensors within 5% (no gain). Default quad + sum (Mach, T_tr).

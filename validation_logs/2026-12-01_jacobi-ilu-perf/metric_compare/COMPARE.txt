@@ -1,0 +1,9 @@
+errors = |f_ref - I_h f_ref| / range(f_ref) at reference nodes; L1 area-weighted (whole domain / shock band)
+mesh                 nodes  minang | Mach           L1   L1band      max | Temperature_tr L1   L1band      max | Temperature_ve L1   L1band      max | Density        L1   L1band      max
+input (unadapted)   100651   90.00 |                 3.38e-04 2.31e-02 2.35e-01 |                 3.71e-04 2.50e-02 3.00e-01 |                 1.77e-06 2.99e-05 1.37e-03 |                 1.71e-04 9.57e-03 1.33e-01
+lsq2_sum_M-T        101368    1.10 |                 5.98e-05 4.00e-03 3.68e-02 |                 6.52e-05 4.25e-03 4.93e-02 |                 5.08e-06 1.47e-05 1.37e-03 |                 3.28e-05 1.75e-03 2.44e-02
+quad_sum_M-T        100642    2.50 |                 5.39e-05 3.13e-03 3.42e-02 |                 5.91e-05 3.28e-03 4.34e-02 |                 1.01e-05 1.43e-05 1.37e-03 |                 3.24e-05 1.35e-03 1.75e-02
+quad_int_M-T        102223    2.43 |                 5.32e-05 3.08e-03 3.01e-02 |                 5.87e-05 3.23e-03 3.90e-02 |                 9.67e-06 1.43e-05 1.37e-03 |                 3.21e-05 1.34e-03 2.05e-02
+quad_sum_4          103594    2.84 |                 5.13e-05 3.02e-03 2.61e-02 |                 5.60e-05 3.14e-03 3.44e-02 |                 6.15e-06 1.42e-05 1.37e-03 |                 2.94e-05 1.30e-03 1.89e-02
+quad_int_4          103750    2.83 |                 5.25e-05 2.99e-03 2.90e-02 |                 5.78e-05 3.13e-03 3.80e-02 |                 6.22e-06 1.42e-05 1.37e-03 |                 3.12e-05 1.31e-03 2.11e-02
+DONE

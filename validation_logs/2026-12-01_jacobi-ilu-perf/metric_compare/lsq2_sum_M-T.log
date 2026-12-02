@@ -1,0 +1,12 @@
+inputs valid: base 100651 nodes area 1.1440780238e-01; current 100651 nodes, 100000 quads + 0 tris
+vtu <-> mesh node correspondence verified (max coordinate difference 1.49e-08)
+sensors Mach,Temperature_tr, combination sum
+attempt 0: metric complexity 8.158e+04 -> outer vertices (both halves) 73743 (target 81554)
+attempt 1: metric complexity 9.022e+04 -> outer vertices (both halves) 82922 (target 81554)
+layer: 45 rows, 18446 nodes, 18000 quads
+symmetry: 82113 of 101368 nodes without an exact mirror image
+output valid: 101368 nodes, 18000 quads + 165434 tris, area 1.1440780238e-01 (base 1.1440780238e-01), min element area 1.920e-09
+nodes 100651 -> 101368 (layer 18446 + outer 82922); elements: 18000 quads + 165434 triangles
+markers: Wall 400, Farfield 400, Outlet 500
+outer min angle 1.10 deg (input outer 6.78 deg)
+wrote /home/mpr7366/software/AgenticTest/kk/refine_large/metric_compare/lsq2_sum_M-T.su2

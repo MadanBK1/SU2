@@ -1,0 +1,12 @@
+inputs valid: base 100651 nodes area 1.1440780238e-01; current 100651 nodes, 100000 quads + 0 tris
+vtu <-> mesh node correspondence verified (max coordinate difference 1.49e-08)
+hessian quad: stencil min 8 median 24, cond max 6.00e+01 median 2.75e+00, 3-ring refits 0
+sensors Mach,Temperature_tr,Temperature_ve,Density, combination sum
+attempt 0: metric complexity 8.155e+04 -> outer vertices (both halves) 85148 (target 81554)
+layer: 45 rows, 18446 nodes, 18000 quads
+symmetry: 84339 of 103594 nodes without an exact mirror image
+output valid: 103594 nodes, 18000 quads + 169886 tris, area 1.1440780238e-01 (base 1.1440780238e-01), min element area 2.412e-09
+nodes 100651 -> 103594 (layer 18446 + outer 85148); elements: 18000 quads + 169886 triangles
+markers: Wall 400, Farfield 400, Outlet 500
+outer min angle 2.84 deg (input outer 6.78 deg)
+wrote /home/mpr7366/software/AgenticTest/kk/refine_large/metric_compare/quad_sum_4.su2

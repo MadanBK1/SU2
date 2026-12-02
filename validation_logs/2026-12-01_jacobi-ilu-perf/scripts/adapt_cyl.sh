@@ -5,7 +5,8 @@
 # (cap S2ITER), GPU Jacobi ILU + adaptive CFL 5..25; then MMG2D anisotropic adaptation on the Mach Hessian of the
 # stage-2 solution (su2_mmg_adapt_bl.py: wall quad layers kept, Mach+T sensors, stretch cap 15), same node target
 set -u
-# Failure handling (Phase 1): a run is used only if check_run.py accepts it; any rejected run or adaptation stops
+# Default: adapt on the converged FIRST-ORDER solution (works: -8 on base and adapted meshes); STAGE2=1 adds the
+# second-order stage (opt-in, currently unstable). Failure handling (Phase 1): a run is used only if check_run.py accepts it; any rejected run or adaptation stops
 # the loop with status FAILED and keeps the last valid mesh (rollback = no new mesh is promoted).
 A=~/software/AgenticTest; R=$A/kk/refine_large; D=$R/adapt_cyl; BIN=$A/SU2-perf/build-perf-cuda/SU2_CFD/src/SU2_CFD
 L=$A/SU2-perf/validation_logs/2026-12-01_jacobi-ilu-perf/adapt_cyl; mkdir -p $L $D
@@ -46,15 +47,19 @@ for c in $(seq ${START:-0} $((NC-1))); do
   [ $rc -eq 0 ] || fail "cycle $c stage 1 solver exit code $rc"
   chk=$(python3 $CR $s1 --target -8); log "cycle $c stage 1 $chk"
   [[ $chk == ACCEPT* ]] && [ -s $s1/restart_flow.dat ] || fail "cycle $c stage 1 rejected"
+  sol=$s1/flow.vtu
+  if [ "${STAGE2:-0}" = 1 ]; then   # second order is opt-in: no stable setting found yet on the 100k mesh
   cp $s1/restart_flow.dat $s2/solution_stage1.dat
   { base $mesh; printf "MUSCL_FLOW= YES\nRESTART_SOL= YES\nSOLUTION_FILENAME= solution_stage1.dat\nLIMITER_ITER= 2000\nITER= $S2ITER\nCONV_RESIDUAL_MINVAL= -10\nCONV_STARTITER= 50\n"; } > $s2/run.cfg
   run $s2; rc=$?; log "cycle $c stage 2 rc=$rc it,rho0: $(last $s2)"
   [ $rc -eq 0 ] || fail "cycle $c stage 2 solver exit code $rc"
   chk=$(python3 $CR $s2 ${S2TARGET:+--target $S2TARGET}); log "cycle $c stage 2 $chk"
   [[ $chk == ACCEPT* ]] && [ -s $s2/flow.vtu ] || fail "cycle $c stage 2 rejected"
+  sol=$s2/flow.vtu
+  fi
   [ $c -eq $((NC-1)) ] && break
   rm -f $D/mesh_c$((c+1)).su2
-  python3 $AD $mesh $s2/flow.vtu $D/mesh_c$((c+1)).su2 --base $D/mesh_c0.su2 --ni 401 --layers ${LAYERS:-45} --target-nodes $TARGET --workdir $cd_/mmg ${SYMMETRIC:+--symmetric} > $cd_/adapt.log 2>&1
+  python3 $AD $mesh $sol $D/mesh_c$((c+1)).su2 --base $D/mesh_c0.su2 --ni 401 --layers ${LAYERS:-45} --target-nodes $TARGET --workdir $cd_/mmg ${SYMMETRIC:+--symmetric} > $cd_/adapt.log 2>&1
   rc=$?; log "cycle $c adapt rc=$rc $(grep -E "^nodes|min angle|output valid|ADAPT ERROR" $cd_/adapt.log | tr '\n' ' ')"
   [ $rc -eq 0 ] && [ -s $D/mesh_c$((c+1)).su2 ] || fail "cycle $c adaptation rejected (see $cd_/adapt.log); last valid mesh: $mesh"
   mesh=$D/mesh_c$((c+1)).su2

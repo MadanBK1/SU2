@@ -16,7 +16,7 @@ so the output can itself be the input of the next cycle (same --base / --layers)
 
 usage: su2_mmg_adapt_bl.py current.su2 flow.vtu out.su2 --base base.su2 --ni 401 --layers 45
          [--fields Mach,Temperature_tr] [--target-nodes 100000] [--max-aniso 15] [--hmin 1e-5] [--hmax 0.02]
-         [--hgrad 1.3] [--workdir DIR]
+         [--hgrad 1.3] [--workdir DIR] [--hessian quad|lsq2] [--combine sum|intersect]
 """
 import argparse, os, subprocess, sys, time
 import numpy as np
@@ -26,6 +26,7 @@ from su2_mmg_adapt import (read_vtu, tri_areas, min_angles, unique_edges, recove
                            write_medit, write_sol, read_medit)
 from adapt_checks import (AdaptError, validate_mesh, check_vtu_matches_mesh, check_sensor,  # noqa: E402
                           check_target, fresh_output, match_interface, check_interface_edges)
+from hessian import quad_hessian, abs_metric, combine, mirror_hessian  # noqa: E402
 
 
 def read_mesh(path):
@@ -73,18 +74,31 @@ def write_medit_req(path, pts, tris, edges, refs, corners, free_ref=4):
         f.write("\nEnd\n")
 
 
-def metric(pts, tris, fields, N, hmin, hmax, aniso):
-    edges = unique_edges(tris)
+def sensor_hessians(P, elems, flds, method):
+    """|H| of each range-normalised sensor on the FULL hybrid mesh (layer quads + outer cells), so vertices on the
+    layer interface see both sides. method: quad (Phase 2, whitened quadratic LSQ) or lsq2 (original two-pass
+    gradient-of-gradient, kept for comparison)."""
+    out, stats = [], {}
+    if method == 'lsq2':
+        E = np.unique(np.sort(np.concatenate([np.column_stack([e, np.roll(e, -1)]) for e in elems]), axis=1), axis=0)
+    for f in flds:
+        g = f / np.ptp(f)
+        if method == 'quad':
+            H, _ = quad_hessian(P, elems, g, stats)
+        elif method == 'lsq2':
+            h = recover_hessian(P, E, g)
+            H = np.empty((len(P), 2, 2))
+            H[:, 0, 0], H[:, 0, 1], H[:, 1, 0], H[:, 1, 1] = h[:, 0], h[:, 1], h[:, 1], h[:, 2]
+        else:
+            raise AdaptError("unknown --hessian %s" % method)
+        out.append(abs_metric(H))
+    return out, stats
+
+
+def metric(pts, tris, Habs, N, hmin, hmax, aniso, how='sum'):
     areas = np.abs(tri_areas(pts, tris))
     vol = np.bincount(tris.ravel(), np.repeat(areas / 3.0, 3), len(pts))
-    Hs = np.zeros((len(pts), 2, 2))
-    for f in fields:
-        rng = np.ptp(f) or 1.0
-        H = recover_hessian(pts, edges, f / rng)
-        Hm = np.empty((len(pts), 2, 2))
-        Hm[:, 0, 0], Hm[:, 0, 1], Hm[:, 1, 0], Hm[:, 1, 1] = H[:, 0], H[:, 1], H[:, 1], H[:, 2]
-        lam, R = np.linalg.eigh(Hm)
-        Hs += np.einsum('nij,nj,nkj->nik', R, np.abs(lam), R)
+    Hs = combine(Habs, how)
     lam, R = np.linalg.eigh(Hs)
     lam = np.maximum(lam, 0.0)
     lo, hi, r2 = 1.0 / hmax ** 2, 1.0 / hmin ** 2, 1.0 / aniso ** 2
@@ -122,6 +136,10 @@ def main():
     ap.add_argument('--workdir', default='mmg_bl')
     ap.add_argument('--symmetric', action='store_true',
                     help='steady symmetric cases only: adapt the upper half with a metric from both halves, then mirror')
+    ap.add_argument('--hessian', choices=['quad', 'lsq2'], default='quad',
+                    help='quad: whitened quadratic least squares on the full hybrid mesh (default); lsq2: original')
+    ap.add_argument('--combine', choices=['sum', 'intersect'], default='sum',
+                    help='combine the per-sensor metrics by summation (default) or metric intersection')
     a = ap.parse_args()
     ni, K = a.ni, a.layers
     nl = (K + 1) * ni                                   # layer nodes: ids 0..nl-1 (rows j = 0..K)
@@ -179,6 +197,11 @@ def main():
 
     flds = []
     for f in a.fields.split(','):
+        if f == 'Density' and f not in vf:   # mixture density = sum of species densities
+            ks = sorted(k for k in vf if k.startswith('Density_'))
+            if not ks:
+                raise AdaptError("sensor Density: no Density_k fields in vtu")
+            vf[f] = np.sum([np.asarray(vf[k], float) for k in ks], axis=0)
         if f not in vf:
             raise AdaptError("sensor field %s not in vtu (available: %s)" % (f, ", ".join(sorted(vf))))
         v = np.asarray(vf[f], float)
@@ -191,7 +214,14 @@ def main():
         miss = (mirror < 0).sum()
         if miss:
             raise AdaptError("--symmetric: current mesh is not symmetric (%d nodes without a mirror image)" % miss)
-        flds += [f[mirror] for f in flds]
+    Habs, hst = sensor_hessians(cp, ce, flds, a.hessian)
+    if hst:
+        print("hessian %s: stencil min %d median %.0f, cond max %.2e median %.2e, 3-ring refits %d"
+              % (a.hessian, hst['stencil_min'], hst['stencil_median'], hst['cond_max'], hst['cond_median'],
+                 hst['refit_3ring']))
+    if a.symmetric:
+        Habs += [mirror_hessian(H, mirror) for H in Habs]
+    print("sensors %s, combination %s" % (a.fields, a.combine))
     rowK = cp[K * ni:(K + 1) * ni]
 
     def nearest_row(xy):
@@ -228,7 +258,7 @@ def main():
     n_req = len(np.unique(E[Rf != 4]))
     check_target(Neff, n_req, float(np.abs(tri_areas(op, ot)).sum()), a.hmin, a.hmax)
     for attempt in range(5):   # MMG's vertex count is not exactly the metric complexity: rescale until within 5%
-        M, C = metric(op, ot, [f[on] for f in flds], Neff, a.hmin, a.hmax, a.max_aniso)
+        M, C = metric(op, ot, [H[on] for H in Habs], Neff, a.hmin, a.hmax, a.max_aniso, a.combine)
         write_sol(fsol, M)
         for old in (fout, fout[:-5] + '.sol'):
             if os.path.exists(old):

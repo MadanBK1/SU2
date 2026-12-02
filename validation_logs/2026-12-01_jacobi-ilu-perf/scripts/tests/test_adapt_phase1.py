@@ -181,7 +181,12 @@ def main():
             return
         assert False, "invalid mesh accepted (%s)" % needle
 
-    tri = lambda E: next(k for k, e in enumerate(E) if len(e) == 3)
+    def tri(E):   # first triangle with no edge on the boundary (mutations must not depend on the mesh produced)
+        Ed = np.sort(np.concatenate([np.column_stack([e, np.roll(e, -1)]) for e in E]), axis=1)
+        ue, c = np.unique(Ed, axis=0, return_counts=True)
+        bset = set(map(tuple, ue[c == 1]))
+        return next(k for k, e in enumerate(E) if len(e) == 3 and
+                    not any(tuple(sorted((e[m], e[(m + 1) % 3]))) in bset for m in range(3)))
     case("validate: duplicate element", lambda: mesh_reject(lambda P, E, M: (P, E + [E[tri(E)].copy()], M), "duplicate"))
     case("validate: flipped element", lambda: mesh_reject(
         lambda P, E, M: (P, [e[::-1] if k == tri(E) else e for k, e in enumerate(E)], M), "non-positive area"))
