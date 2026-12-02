@@ -1963,6 +1963,73 @@ unsigned long CSysSolve<ScalarType>::Solve(CSysMatrix<ScalarType>& Jacobian, con
     }
   }
 
+  /*--- Adaptive (inexact Newton) linear tolerance, opt-in: SU2_LINSOL_TOL=ew -> Eisenstat-Walker choice 2,
+   *    eta_k = gamma * (||F_k|| / ||F_k-1||)^alpha with the safeguard max(eta_k, gamma * eta_k-1^alpha) when the
+   *    latter exceeds 0.1, bounded to [LINEAR_SOLVER_ERROR (or SU2_LINSOL_TOL_MIN), SU2_LINSOL_TOL_MAX = 0.1].
+   *    ||F|| is taken per equation (the right-hand side is the nonlinear residual): the ratio is the worst
+   *    (largest) per-equation ratio, ignoring equations whose previous norm is negligible (< 1e-20, trace species
+   *    at the residual floor). gamma = SU2_LINSOL_EW_GAMMA (0.9), alpha = SU2_LINSOL_EW_ALPHA (1.5). Off = unchanged. ---*/
+  if (lin_sol_mode == LINEAR_SOLVER_MODE::STANDARD) {
+    static const bool ew = [] {
+      const char* e = std::getenv("SU2_LINSOL_TOL");
+      if (e == nullptr || std::string(e) == "fixed") return false;
+      if (std::string(e) == "ew") return true;
+      SU2_MPI::Error("SU2_LINSOL_TOL must be fixed or ew.", CURRENT_FUNCTION);
+      return false;
+    }();
+    if (ew) {
+      auto envD = [](const char* n, double def, double lo, double hi) {
+        const char* e = std::getenv(n);
+        if (e == nullptr) return def;
+        char* end = nullptr;
+        const double v = std::strtod(e, &end);
+        if (end == e || *end != '\0' || !(v >= lo && v <= hi))
+          SU2_MPI::Error(std::string(n) + " must be a number in [" + std::to_string(lo) + ", " + std::to_string(hi) + "].",
+                         CURRENT_FUNCTION);
+        return v;
+      };
+      static const double gamma = envD("SU2_LINSOL_EW_GAMMA", 0.9, 1e-3, 1.0);
+      static const double alpha = envD("SU2_LINSOL_EW_ALPHA", 1.5, 1.0, 2.0);
+      static const double etaMax = envD("SU2_LINSOL_TOL_MAX", 0.1, 1e-12, 0.9);
+      const double etaMin = envD("SU2_LINSOL_TOL_MIN", SolverTol, 1e-16, etaMax);
+
+      std::vector<passivedouble> n2(LinSysRes.GetNVar(), 0.0);
+#ifdef HAVE_KOKKOS
+      if (config->GetKokkos()) {
+        KokkosLinearAlgebra::HostToDevice(LinSysRes);
+        const auto d = KokkosLinearAlgebra::PerVarSquaredNorms(LinSysRes);
+        for (size_t v = 0; v < n2.size(); ++v) n2[v] = SU2_TYPE::GetValue(d[v]);
+      } else
+#endif
+      {
+        std::vector<passivedouble> loc(n2.size(), 0.0);
+        for (unsigned long i = 0; i < LinSysRes.GetNBlkDomain(); ++i)
+          for (unsigned long v = 0; v < n2.size(); ++v) {
+            const passivedouble x = SU2_TYPE::GetValue(LinSysRes(i, v));
+            loc[v] += x * x;
+          }
+        SU2_MPI::Allreduce(loc.data(), n2.data(), static_cast<int>(n2.size()), MPI_DOUBLE, MPI_SUM, SU2_MPI::GetComm());
+      }
+
+      double eta = etaMax;
+      if (!ew_prev_norm2.empty() && ew_prev_eta > 0) {
+        double ratio = 0.0;
+        for (size_t v = 0; v < n2.size(); ++v)
+          if (ew_prev_norm2[v] > 1e-40) ratio = std::max(ratio, std::sqrt(n2[v] / ew_prev_norm2[v]));
+        eta = gamma * std::pow(ratio, alpha);
+        const double safeguard = gamma * std::pow(ew_prev_eta, alpha);
+        if (safeguard > 0.1) eta = std::max(eta, safeguard);
+      }
+      eta = std::min(etaMax, std::max(etaMin, eta));
+      ew_prev_norm2 = n2;
+      ew_prev_eta = eta;
+      SolverTol = eta;
+      if (SU2_MPI::GetRank() == MASTER_NODE && (ew_solves++ % 100 == 0))
+        std::cout << "[LINSOL_EW] solve " << ew_solves << ": tolerance " << eta << " (bounds " << etaMin << ", " << etaMax
+                  << ", gamma " << gamma << ", alpha " << alpha << ")" << std::endl;
+    }
+  }
+
   const bool nested = SetupInnerSolver(KindSolver, config);
 
   /*--- Stop the recording for the linear solver ---*/

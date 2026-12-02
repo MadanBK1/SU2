@@ -1,0 +1,12 @@
+== super_cat   reference=fixed: 4171 iters / 113.1 s to rms -8, final rms -8.18, mass imbalance 4.21e+00
+   ew         FAIL   to rms -8: 3512 iters (ref 4171), 70.3 s (ref 113.1) -> speed-up 1.61x
+        ok   converged to -8        final rms -8.19
+        ok   coordinates            max |dx|/L 0.0e+00
+        FAIL fields                 max 1.8e-03 (Energy_ve)
+        ok   shock position         max shift 0.0e+00 H
+        FAIL force CD               rel 6.0e-05
+        FAIL force CL               rel 3.8e-04
+        FAIL force HF               rel 3.2e-04
+        FAIL massflow balance       Inlet/Exit imbalance 4.208339e+00 vs ref 4.208288e+00 (rel 1.2e-05)
+        FAIL true linear residual   median 2.0e-02 max 1.0e-01, max |log10 true/est| 0.0e+00, 8000 solves
+OVERALL: FAIL

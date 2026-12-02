@@ -93,6 +93,11 @@ class CSysSolve {
   using PrecondType = CPreconditioner<ScalarType>;
 
  private:
+  /*--- Adaptive linear tolerance (SU2_LINSOL_TOL=ew, opt-in): previous per-equation residual norms and forcing term. ---*/
+  std::vector<passivedouble> ew_prev_norm2;
+  passivedouble ew_prev_eta = -1.0;
+  unsigned long ew_solves = 0;
+
   const ScalarType eps;         /*!< \brief Machine epsilon used in this class. */
   ScalarType Residual = 1e-20;  /*!< \brief Residual at the end of a call to Solve or Solve_b. */
   unsigned long Iterations = 0; /*!< \brief Iterations done in Solve or Solve_b. */

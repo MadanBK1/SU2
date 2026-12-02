@@ -1,0 +1,8 @@
+fixed@4171 vs fixed@8000: (0.06561083403948863, 'Momentum_y')
+ew@8000    vs fixed@8000: (0.001841433833751511, 'Energy_ve')
+fixed CD last 4.16399649e-02  p2p(last2000)/|mean| 5.7e-04  change 6000->8000 5.7e-04
+fixed CL last -1.30718346e-01  p2p(last2000)/|mean| 1.6e-03  change 6000->8000 1.6e-03
+fixed HF last 2.87089442e+03  p2p(last2000)/|mean| 3.1e-03  change 6000->8000 3.1e-03
+ew CD last 4.16424690e-02  p2p(last2000)/|mean| 9.1e-05  change 6000->8000 4.4e-05
+ew CL last -1.30767412e-01  p2p(last2000)/|mean| 9.8e-04  change 6000->8000 9.8e-04
+ew HF last 2.86998458e+03  p2p(last2000)/|mean| 1.3e-03  change 6000->8000 1.3e-03

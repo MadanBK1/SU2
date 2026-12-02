@@ -1,0 +1,3 @@
+super_cat fixed rc=0 iters=7999 wall=215.5s Maximum number of iterations reached
+super_cat ew rc=0 iters=7999 wall=162.5s Maximum number of iterations reached
+=== done

@@ -71,3 +71,18 @@ hot): jac1+REUSE=5 6.68x vs exact GPU.
   converged + sustained); 1 cheap tests (FP32 factors, reuse 10, LINELET, edge color); 2 cached preprocessing,
   Eisenstat-Walker tolerance (choice 2, gamma 0.9, alpha 1.5, [1e-6, 1e-1], ratio from per-equation RMS), adaptive
   reuse (+50% & >=2 its over 2 solves, failure, CFL +-30%, age 10); 3 cooperative assembly; 4 ParILU, GPU FGCRODR, MG.
+
+## Stage 2a: adaptive linear tolerance SU2_LINSOL_TOL=ew (opt-in, EXPERIMENTAL, not verified)
+- Eisenstat-Walker choice 2 (gamma 0.9, alpha 1.5, safeguard, bounds [LINEAR_SOLVER_ERROR, 0.1]), ratio = worst
+  per-equation drop of the RHS (= nonlinear residual), floor equations ignored. Code: CSysSolve::Solve (+ PerVarSquaredNorms).
+- Observed on super_cat (pseudo-transient, local time stepping): ratio ~1 every step -> tolerance pinned at 0.1 ->
+  FGMRES ~1 iteration/solve (fixed: 9). rms Rho_0 -8 at 3512 its / 67 s (fixed: 4171 / 95 s).
+- VERIFICATION ISSUE FOUND: super_cat is not converged at rms Rho_0 = -8 (stopping test on one equation; RhoE -1.8,
+  RhoEve -6.0): the fixed run itself changes fields by 6.6e-2 between it 4171 and 8000 and forces drift 6e-4..3e-3 in
+  the last 2000 its. EW vs fixed at it 8000: fields 1.8e-3, forces 6e-5..4e-4 -> smaller than the reference drift,
+  i.e. not distinguishable on this case. Earlier PASS results (Jacobi vs exact) remain valid as identical-iterate
+  comparisons. Methods that change the iteration path (EW, adaptive reuse, ParILU) need a deeply convergent case
+  (all equations) for verification -> next: pick/build one (e.g. super_cat with CONV on all equations, or a
+  frozen/simpler NEMO case that converges to machine level).
+- EW as such is a poor controller for pseudo-transient continuation (it degenerates to a constant loose tolerance);
+  next variant: tolerance tied to the CFL / residual-drop history (SER-like), per external review.

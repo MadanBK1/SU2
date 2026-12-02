@@ -158,6 +158,28 @@ inline ScalarType Norm(const CSysVector<ScalarType>& x, bool global_reduce = tru
   return std::sqrt(value);
 }
 
+/*! \brief Per-variable squared 2-norms over the domain blocks (global sum), for the adaptive linear tolerance
+ *         (SU2_LINSOL_TOL=ew). One reduction per variable; the vector is read on the device. */
+template <class ScalarType>
+inline std::vector<ScalarType> PerVarSquaredNorms(const CSysVector<ScalarType>& x) {
+  const unsigned long nv = x.GetNVar(), nb = x.GetNBlkDomain();
+  std::vector<ScalarType> local(nv, ScalarType(0)), global(nv, ScalarType(0));
+  const auto* px = x.GetDevicePointer();
+  for (unsigned long v = 0; v < nv; ++v) {
+    ScalarType s = 0;
+    if (nb > 0)
+      Kokkos::parallel_reduce(
+          "SU2::KokkosPerVarNorm", RangePolicy<ScalarType>(0ul, nb),
+          KOKKOS_LAMBDA(const unsigned long i, ScalarType& u) { u += px[i * nv + v] * px[i * nv + v]; }, s);
+    local[v] = s;
+  }
+  if (SU2_MPI::GetSize() == 1) return local;
+  using MPIWrapper = typename SelectMPIWrapper<ScalarType>::W;
+  MPIWrapper::Allreduce(local.data(), global.data(), static_cast<int>(nv), MPIDatatype<ScalarType>(), MPI_SUM,
+                        SU2_MPI::GetComm());
+  return global;
+}
+
 /*!
  * \brief Compute V[0:n]^T w with one MPI reduction for all coefficients.
  *
