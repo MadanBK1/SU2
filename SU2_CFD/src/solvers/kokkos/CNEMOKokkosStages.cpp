@@ -233,52 +233,46 @@ void KernelLeastSquares(const Geo& geo, const PrimField field, int nvg, int idxV
       KOKKOS_LAMBDA(const unsigned long iPoint) {
         const double* coord_i = &coord(iPoint, 0);
 
-        /*--- Clear gradient and Rmatrix. ---*/
-        for (int iVar = 0; iVar < nvg; ++iVar)
-          for (int iDim = 0; iDim < ND; ++iDim) gradient(iPoint, iVar, iDim) = 0.0;
-
-        for (int iDim = 0; iDim < ND; ++iDim)
-          for (int jDim = 0; jDim < ND; ++jDim) Rmatrix(iPoint, iDim, jDim) = 0.0;
-
-        for (auto k = ptr(iPoint); k < ptr(iPoint + 1); ++k) {
-          const auto jPoint = idx(k);
-          const double* coord_j = &coord(jPoint, 0);
-
+        /*--- Perf (2026-12-02): R and c := transpose(A)*b are accumulated in registers instead of read-modify-write
+         *    in device memory. Every accumulator receives the same operations in the same neighbour order as the
+         *    CPU template (the variable loop is moved outside the neighbour loop; dist/weight are recomputed by the
+         *    same expressions), so the result is unchanged (bitwise in strict IEEE builds). ---*/
+        auto distWeight = [&](unsigned long k, double* dist_ij, double& weight) {
+          const double* coord_j = &coord(idx(k), 0);
           /*--- Distance vector from iPoint to jPoint ---*/
-          double dist_ij[ND] = {0.0};
           for (int iDim = 0; iDim < ND; iDim++) dist_ij[iDim] = coord_j[iDim] - coord_i[iDim];
-
           /*--- Compute inverse weight, default 1 (unweighted). ---*/
-          double weight = 1.0;
+          weight = 1.0;
           if (weighted) {
             /*--- GeometryToolbox::SquaredNorm. ---*/
             double sq = 0.0;
             for (int iDim = 0; iDim < ND; ++iDim) sq += dist_ij[iDim] * dist_ij[iDim];
             weight = sq;
           }
+        };
 
+        double R[ND][ND];
+        for (int iDim = 0; iDim < ND; ++iDim)
+          for (int jDim = 0; jDim < ND; ++jDim) R[iDim][jDim] = 0.0;
+
+        for (auto k = ptr(iPoint); k < ptr(iPoint + 1); ++k) {
+          double dist_ij[ND], weight;
+          distWeight(k, dist_ij, weight);
           /*--- Summations for entries of upper triangular matrix R. ---*/
           if (weight > 0.0) {
             weight = 1.0 / weight;
-
             for (int iDim = 0; iDim < ND; ++iDim)
-              for (int jDim = iDim; jDim < ND; ++jDim)
-                Rmatrix(iPoint, iDim, jDim) += dist_ij[iDim] * dist_ij[jDim] * weight;
-
-            if (ND == 3) Rmatrix(iPoint, ND - 1, 1) += dist_ij[0] * dist_ij[ND - 1] * weight;
-
-            /*--- Entries of c:= transpose(A)*b ---*/
-            for (int iVar = 0; iVar < nvg; ++iVar) {
-              const double delta_ij = weight * (field(jPoint, iVar) - field(iPoint, iVar));
-              for (int iDim = 0; iDim < ND; ++iDim) gradient(iPoint, iVar, iDim) += dist_ij[iDim] * delta_ij;
-            }
+              for (int jDim = iDim; jDim < ND; ++jDim) R[iDim][jDim] += dist_ij[iDim] * dist_ij[jDim] * weight;
+            if (ND == 3) R[ND - 1][1] += dist_ij[0] * dist_ij[ND - 1] * weight;
           }
         }
+        for (int iDim = 0; iDim < ND; ++iDim)
+          for (int jDim = 0; jDim < ND; ++jDim) Rmatrix(iPoint, iDim, jDim) = R[iDim][jDim];
 
         /*--- detail::solveLeastSquares<ND, false>. ---*/
-        double r11 = Rmatrix(iPoint, 0, 0);
-        double r12 = Rmatrix(iPoint, 0, 1);
-        double r22 = Rmatrix(iPoint, 1, 1);
+        double r11 = R[0][0];
+        double r12 = R[0][1];
+        double r22 = R[1][1];
         double r13 = 0.0, r23 = 0.0, r33 = 1.0;
 
         r11 = Kokkos::sqrt(kmax(r11, eps));
@@ -286,10 +280,10 @@ void KernelLeastSquares(const Geo& geo, const PrimField field, int nvg, int idxV
         r22 = Kokkos::sqrt(kmax(r22 - r12 * r12, eps));
 
         if (ND == 3) {
-          r13 = Rmatrix(iPoint, 0, ND - 1);
-          r33 = Rmatrix(iPoint, ND - 1, ND - 1);
-          const double r23_a = Rmatrix(iPoint, 1, ND - 1);
-          const double r23_b = Rmatrix(iPoint, ND - 1, 1);
+          r13 = R[0][ND - 1];
+          r33 = R[ND - 1][ND - 1];
+          const double r23_a = R[1][ND - 1];
+          const double r23_b = R[ND - 1][1];
 
           r13 /= r11;
           r23 = r23_a / r22 - r23_b * r12 / (r11 * r22);
@@ -325,13 +319,26 @@ void KernelLeastSquares(const Geo& geo, const PrimField field, int nvg, int idxV
           }
         }
 
-        /*--- Computation of the gradient: S*c ---*/
+        /*--- Per variable: c := transpose(A)*b (neighbour order as on the CPU), then the gradient S*c. ---*/
         for (int iVar = 0; iVar < nvg; ++iVar) {
-          double Cvector[ND] = {0.0};
+          double c[ND];
+          for (int iDim = 0; iDim < ND; ++iDim) c[iDim] = 0.0;
+          for (auto k = ptr(iPoint); k < ptr(iPoint + 1); ++k) {
+            double dist_ij[ND], weight;
+            distWeight(k, dist_ij, weight);
+            if (weight > 0.0) {
+              weight = 1.0 / weight;
+              /*--- Entries of c:= transpose(A)*b ---*/
+              const double delta_ij = weight * (field(idx(k), iVar) - field(iPoint, iVar));
+              for (int iDim = 0; iDim < ND; ++iDim) c[iDim] += dist_ij[iDim] * delta_ij;
+            }
+          }
 
+          /*--- Computation of the gradient: S*c ---*/
+          double Cvector[ND] = {0.0};
           for (int iDim = 0; iDim < ND; ++iDim)
             for (int jDim = 0; jDim < ND; ++jDim)
-              Cvector[iDim] += Smatrix[iDim < jDim ? iDim : jDim][iDim < jDim ? jDim : iDim] * gradient(iPoint, iVar, jDim);
+              Cvector[iDim] += Smatrix[iDim < jDim ? iDim : jDim][iDim < jDim ? jDim : iDim] * c[jDim];
 
           for (int iDim = 0; iDim < ND; ++iDim) gradient(iPoint, iVar, iDim) = Cvector[iDim];
         }
@@ -357,34 +364,37 @@ void KernelLimiter(const Geo& geo, const View2D<double>& field, int nvg, double 
       KOKKOS_LAMBDA(const unsigned long iPoint) {
         const double* coord_i = &coord(iPoint, 0);
 
+        /*--- Perf (2026-12-02): per variable, min/max and projections accumulate in registers over the neighbours
+         *    (same neighbour order and same expressions as before; only the variable loop moved outside), one
+         *    store each at the end -> unchanged results. ---*/
+        /*--- Compute the geometric factor (1 except SHARP_EDGES / WALL_DISTANCE: host-evaluated
+         *    CLimiterDetails::geometricFactor, uploaded once). ---*/
+        const double geoFactor = useGeo ? geoF(iPoint) : 1.0;
+
         for (int iVar = 0; iVar < nvg; ++iVar) {
+          const double f_i = field(iPoint, iVar);
           /*--- Initialize min/max now for iPoint if not periodic (periodic: LimiterPeriodicInit + host
            *    PERIODIC_LIM_PRIM_1 comms already set them, "started outside loop"). ---*/
-          if (!periodic) {
-            fieldMax(iPoint, iVar) = field(iPoint, iVar);
-            fieldMin(iPoint, iVar) = field(iPoint, iVar);
-          }
-        }
+          double fMax = periodic ? fieldMax(iPoint, iVar) : f_i;
+          double fMin = periodic ? fieldMin(iPoint, iVar) : f_i;
+          /*--- Initialize min/max projection out of iPoint. ---*/
+          double projMax = 0.0, projMin = 0.0;
+          double g[ND];
+          for (int iDim = 0; iDim < ND; ++iDim) g[iDim] = gradient(iPoint, iVar, iDim);
 
-        /*--- Initialize min/max projection out of iPoint. ---*/
-        double projMax[MAXNVG], projMin[MAXNVG];
-        for (int iVar = 0; iVar < nvg; ++iVar) projMax[iVar] = projMin[iVar] = 0.0;
+          /*--- Compute max/min projection and values over direct neighbors. ---*/
+          for (auto k = ptr(iPoint); k < ptr(iPoint + 1); ++k) {
+            const auto jPoint = idx(k);
+            const double* coord_j = &coord(jPoint, 0);
+            /*--- Distance vector from iPoint to face (middle of the edge). ---*/
+            double dist_ij[ND] = {0.0};
+            for (int iDim = 0; iDim < ND; ++iDim) dist_ij[iDim] = 0.5 * (coord_j[iDim] - coord_i[iDim]);
 
-        /*--- Compute max/min projection and values over direct neighbors. ---*/
-        for (auto k = ptr(iPoint); k < ptr(iPoint + 1); ++k) {
-          const auto jPoint = idx(k);
-          const double* coord_j = &coord(jPoint, 0);
-
-          /*--- Distance vector from iPoint to face (middle of the edge). ---*/
-          double dist_ij[ND] = {0.0};
-          for (int iDim = 0; iDim < ND; ++iDim) dist_ij[iDim] = 0.5 * (coord_j[iDim] - coord_i[iDim]);
-
-          /*--- Project each variable, update min/max. ---*/
-          for (int iVar = 0; iVar < nvg; ++iVar) {
             double proj = 0.0;
-            for (int iDim = 0; iDim < ND; ++iDim) proj += dist_ij[iDim] * gradient(iPoint, iVar, iDim);
+            for (int iDim = 0; iDim < ND; ++iDim) proj += dist_ij[iDim] * g[iDim];
 
-            const double cent = 0.5 * (field(jPoint, iVar) - field(iPoint, iVar));
+            const double f_j = field(jPoint, iVar);
+            const double cent = 0.5 * (f_j - f_i);
             /*--- LimiterHelpers::umusclProjection(proj, cent, kappa). ---*/
             {
               const double c2 = 0.5 * cent;
@@ -392,27 +402,23 @@ void KernelLimiter(const Geo& geo, const View2D<double>& field, int nvg, double 
               proj = (1.0 - umusclKappa) * upw + (1.0 + umusclKappa) * c2;
             }
 
-            projMax[iVar] = kmax(projMax[iVar], proj);
-            projMin[iVar] = kmin(projMin[iVar], proj);
+            projMax = kmax(projMax, proj);
+            projMin = kmin(projMin, proj);
 
-            fieldMax(iPoint, iVar) = kmax(fieldMax(iPoint, iVar), field(jPoint, iVar));
-            fieldMin(iPoint, iVar) = kmin(fieldMin(iPoint, iVar), field(jPoint, iVar));
+            fMax = kmax(fMax, f_j);
+            fMin = kmin(fMin, f_j);
           }
-        }
+          fieldMax(iPoint, iVar) = fMax;
+          fieldMin(iPoint, iVar) = fMin;
 
-        /*--- Compute the geometric factor (1 except SHARP_EDGES / WALL_DISTANCE: host-evaluated
-         *    CLimiterDetails::geometricFactor, uploaded once). ---*/
-        const double geoFactor = useGeo ? geoF(iPoint) : 1.0;
-
-        for (int iVar = 0; iVar < nvg; ++iVar) {
           const double e2 = eps2(iVar);
           /*--- LimiterHelpers::venkatFunction. ---*/
           auto venkat = [e2](double proj, double delta) {
             const double y = delta * (delta + proj) + e2;
             return (y + delta * proj) / (y + 2 * proj * proj);
           };
-          const double limMax = venkat(projMax[iVar], fieldMax(iPoint, iVar) - field(iPoint, iVar));
-          const double limMin = venkat(projMin[iVar], fieldMin(iPoint, iVar) - field(iPoint, iVar));
+          const double limMax = venkat(projMax, fMax - f_i);
+          const double limMin = venkat(projMin, fMin - f_i);
           limiter(iPoint, iVar) = geoFactor * kmin(limMax, limMin);
         }
       });

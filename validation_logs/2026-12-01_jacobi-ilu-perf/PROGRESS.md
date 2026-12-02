@@ -54,3 +54,20 @@ Recommended opt-in setting: SU2_KOKKOS_ILU_APPLY=jacobi SU2_KOKKOS_ILU_SWEEPS=1 
 | 2M   | (hot only)     | 2.40 -> 3.7x | (hot only) | 2.29 -> 3.8x | 3.630 -> 2.42x |
 Cool 0.5M numbers reproduced 3 times (screen, clock test, rounds 1). Time-to-converge (super_cat, long runs, hence
 hot): jac1+REUSE=5 6.68x vs exact GPU.
+
+## 2026-12-01 evening: next speed-up (warp SpMV, register gradient/limiter, Krylov profiler)
+- SU2_KOKKOS_KRYLOV_PROFILE=1 (opt-in, fences): per-phase FGMRES timing. At 0.5M: SpMV was 13.6 ms/call (team kernel,
+  ~120 GB/s), ILU-Jacobi apply 3.0, CGS2 1.4 ms per Krylov iteration.
+- SU2_KOKKOS_SPMV=warp (opt-in): 32 lanes per block row over the contiguous NV*NV block entries, deterministic scratch
+  reduction: 2.1 ms/call (~760 GB/s). Same final state as team SpMV (10 digits); converged super_cat PASS, 92 s vs
+  exact 979 s (10.6x).
+- Gradient (WLSQ) + Venkatakrishnan limiter kernels (DEFAULT path): registers instead of global read-modify-write,
+  variable loop outside the neighbour loop (same op sequence per accumulator). Gradient 18.1 -> 5.9 ms, limiter
+  26.5 -> 6.3 ms. Strict CPU gate (gate_glim/SUMMARY.txt): 15/15 stages PASS bitwise (np2 not run: no strict-mpi build here).
+- 0.5M cool s/iter: 0.371 (jac1+r5) -> 0.255 (+warp) -> 0.211 (+grad/lim) = 10.5x vs CPU np10.
+- Breakdown now: upwind+viscous 75 ms (161-255 regs, 4.4-7.7 KB stack/thread), linear 67 (near bandwidth),
+  ILU build 23 (amortised), SetPrimVar+gradient 27 (computed twice/iteration), other 19.
+- Plan agreed with external review (Stages 0-4): 0 verification debt (base-build G7 for invwedge_mg/dyn/lax, np2,
+  converged + sustained); 1 cheap tests (FP32 factors, reuse 10, LINELET, edge color); 2 cached preprocessing,
+  Eisenstat-Walker tolerance (choice 2, gamma 0.9, alpha 1.5, [1e-6, 1e-1], ratio from per-equation RMS), adaptive
+  reuse (+50% & >=2 its over 2 solves, failure, CFL +-30%, age 10); 3 cooperative assembly; 4 ParILU, GPU FGCRODR, MG.

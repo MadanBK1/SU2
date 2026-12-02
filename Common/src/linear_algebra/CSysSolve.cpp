@@ -606,6 +606,23 @@ unsigned long CSysSolve<ScalarType>::FGMRES_LinSolver(const CSysVector<ScalarTyp
   if (config->GetKokkos() && mat_vec.SupportsKokkosDeviceResident()) {
     bool matrix_on_device = false;
 
+    /*--- Perf diagnostic (opt-in): SU2_KOKKOS_KRYLOV_PROFILE=1 fences and times the FGMRES phases (precond, SpMV,
+     *    orthogonalisation, update); report every 50 solves on the master rank. Off = no fences, no change. ---*/
+    static const bool kprof = [] {
+      const char* e = std::getenv("SU2_KOKKOS_KRYLOV_PROFILE");
+      return e && std::string(e) == "1";
+    }();
+    static double kp_t[5] = {0, 0, 0, 0, 0};  // precond, spmv, ortho, update+init, total
+    static unsigned long kp_solves = 0, kp_its = 0;
+    Kokkos::Timer kp_timer, kp_total;
+    auto kpMark = [&](int slot) {
+      if (!kprof) return;
+      Kokkos::fence("SU2 krylov profile");
+      kp_t[slot] += kp_timer.seconds();
+      kp_timer.reset();
+    };
+    if (kprof) { Kokkos::fence("SU2 krylov profile"); kp_timer.reset(); kp_total.reset(); }
+
     KokkosLinearAlgebra::HostToDevice(b);
     KokkosLinearAlgebra::HostToDevice(x);
 
@@ -671,12 +688,15 @@ unsigned long CSysSolve<ScalarType>::FGMRES_LinSolver(const CSysVector<ScalarTyp
     for (i = 0; i < m; ++i) {
       if (beta < tol * norm0) break;
 
+      kpMark(3);
       if (flexible) {
         ApplyPreconditioner(V[i], Z[i]);
+        kpMark(0);
         DeviceMatVec(Z[i], V[i + 1]);
       } else {
         DeviceMatVec(V[i], V[i + 1]);
       }
+      kpMark(1);
 
       /*--- SU2 CGS2 pass 1.  Compute all projection coefficients
        * before modifying w.  MultiDot performs one MPI Allreduce for the
@@ -716,6 +736,8 @@ unsigned long CSysSolve<ScalarType>::FGMRES_LinSolver(const CSysVector<ScalarTyp
 
       H(i + 1, i) = nrm;
       KokkosLinearAlgebra::Scale(V[i + 1], ScalarType(1) / nrm);
+      kpMark(2);
+      if (kprof) ++kp_its;
 
       for (unsigned long k = 0; k < i; ++k) ApplyGivens(sn[k], cs[k], H(k, i), H(k + 1, i));
       GenerateGivens(H(i, i), H(i + 1, i), sn[i], cs[i]);
@@ -738,6 +760,17 @@ unsigned long CSysSolve<ScalarType>::FGMRES_LinSolver(const CSysVector<ScalarTyp
       for (unsigned long k = 0; k < i; ++k) KokkosLinearAlgebra::AXPY(x, y[k], Z[k]);
     } else {
       for (unsigned long k = 0; k < i; ++k) KokkosLinearAlgebra::AXPY(x, y[k], V[k]);
+    }
+    if (kprof) {
+      kpMark(3);
+      kp_t[4] += kp_total.seconds();
+      if (++kp_solves % 50 == 0 && masterRank) {
+        const double n = static_cast<double>(kp_solves), it = static_cast<double>(std::max<unsigned long>(kp_its, 1));
+        cout << "[KRYLOV_PROFILE] solves=" << kp_solves << " its/solve=" << it / n << " | per solve [ms]: total "
+             << 1e3 * kp_t[4] / n << " precond " << 1e3 * kp_t[0] / n << " spmv " << 1e3 * kp_t[1] / n << " ortho "
+             << 1e3 * kp_t[2] / n << " init+update " << 1e3 * kp_t[3] / n << " | per iteration [ms]: precond "
+             << 1e3 * kp_t[0] / it << " spmv " << 1e3 * kp_t[1] / it << " ortho " << 1e3 * kp_t[2] / it << endl;
+      }
     }
 
     if (monitoring && config->GetComm_Level() == COMM_FULL) {

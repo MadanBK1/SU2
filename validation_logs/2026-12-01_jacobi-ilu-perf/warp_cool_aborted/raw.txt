@@ -1,0 +1,2 @@
+mesh variant rep s_per_iter linres rc
+0.5M g_j1_r5 1 0.3693 -9.77 0

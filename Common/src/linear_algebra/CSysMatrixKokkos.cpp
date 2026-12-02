@@ -117,14 +117,15 @@ Kokkos::View<T*, Kokkos::SharedHostPinnedSpace>& PinnedHaloBuffer(int which, std
  *    sizes). Each output entry is summed in the CPU order (blocks of the row in CSR order, then block columns),
  *    the order the team kernel also has on Serial -> bitwise on Serial and run-to-run deterministic on GPUs
  *    (no team reduction). ---*/
-enum class KokkosSpMVKernel { TEAM, ROW };
+enum class KokkosSpMVKernel { TEAM, ROW, WARP };
 
 inline KokkosSpMVKernel SelectedSpMVKernel() {
   static const KokkosSpMVKernel k = [] {
     const char* e = std::getenv("SU2_KOKKOS_SPMV");
     if (e == nullptr || std::string(e) == "team") return KokkosSpMVKernel::TEAM;
     if (std::string(e) == "row") return KokkosSpMVKernel::ROW;
-    SU2_MPI::Error("SU2_KOKKOS_SPMV must be team or row.", CURRENT_FUNCTION);
+    if (std::string(e) == "warp") return KokkosSpMVKernel::WARP;
+    SU2_MPI::Error("SU2_KOKKOS_SPMV must be team, row or warp.", CURRENT_FUNCTION);
     return KokkosSpMVKernel::TEAM;
   }();
   return k;
@@ -212,6 +213,104 @@ void BlockRowSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const
   Kokkos::parallel_for("SU2::BlockRowSpMV_generic",
                        Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace, Kokkos::IndexType<unsigned long>>(0ul, nRows * nv),
                        BlockRowSpMVGeneric<T, Idx>{values, rows, cols, x, y, nv, ne, list});
+}
+
+/*--- Perf (opt-in, SU2_KOKKOS_SPMV=warp): one 32-lane vector group per block row, R rows per team
+ *    (SU2_KOKKOS_SPMV_ROWS, default 4). The blocks of a row are contiguous (NV*NV values each), so the lanes stream
+ *    them fully coalesced: lane l owns the fixed block entries e = l, l+32, ... and accumulates a[e] * x[col][e % NV]
+ *    over the blocks of the row (in CSR order); the NV*NV partial sums go to team scratch and lane i then sums row i
+ *    of the partials (j ascending). Deterministic run to run; summation order differs from the CPU (j outer), so the
+ *    result is not bitwise equal to the team/row kernels. ---*/
+template <class T, int NV, class Idx>
+struct BlockRowSpMVWarp {
+  static constexpr int VL = 32, NE = NV * NV, K = (NE + VL - 1) / VL;
+  using policy_t = Kokkos::TeamPolicy<Kokkos::DefaultExecutionSpace>;
+  using member_t = policy_t::member_type;
+  using scratch_t = Kokkos::View<T*, Kokkos::DefaultExecutionSpace::scratch_memory_space, Kokkos::MemoryUnmanaged>;
+  const T* values;
+  const unsigned long* rows;
+  const Idx* cols;
+  const T* x;
+  T* y;
+  unsigned long nRows;
+  int R;
+
+  KOKKOS_INLINE_FUNCTION void operator()(const member_t& team) const {
+    scratch_t part(team.team_scratch(0), R * NE);
+    const int r = team.team_rank();
+    const unsigned long row = static_cast<unsigned long>(team.league_rank()) * R + r;
+    T* my = part.data() + r * NE;
+    if (row < nRows) {
+      Kokkos::parallel_for(Kokkos::ThreadVectorRange(team, VL), [&](const int lane) {
+        T p[K];
+#pragma unroll
+        for (int k = 0; k < K; ++k) p[k] = 0;
+        for (auto b = rows[row]; b < rows[row + 1]; ++b) {
+          const T* a = values + b * NE;
+          const T* xb = x + static_cast<unsigned long>(cols[b]) * NV;
+#pragma unroll
+          for (int k = 0; k < K; ++k) {
+            const int e = lane + k * VL;
+            if (e < NE) p[k] += a[e] * xb[e % NV];
+          }
+        }
+#pragma unroll
+        for (int k = 0; k < K; ++k) {
+          const int e = lane + k * VL;
+          if (e < NE) my[e] = p[k];
+        }
+      });
+    }
+    team.team_barrier();
+    if (row < nRows) {
+      Kokkos::parallel_for(Kokkos::ThreadVectorRange(team, NV), [&](const int i) {
+        T sum = 0;
+#pragma unroll
+        for (int j = 0; j < NV; ++j) sum += my[i * NV + j];
+        y[row * NV + i] = sum;
+      });
+    }
+  }
+};
+
+inline int SpMVWarpRows() {
+  static const int r = [] {
+    const char* e = std::getenv("SU2_KOKKOS_SPMV_ROWS");
+    if (e == nullptr) return 4;
+    char* end = nullptr;
+    const long v = std::strtol(e, &end, 10);
+    if (end == e || *end != '\0' || v < 1 || v > 32)
+      SU2_MPI::Error("SU2_KOKKOS_SPMV_ROWS must be an integer in [1, 32].", CURRENT_FUNCTION);
+    return static_cast<int>(v);
+  }();
+  return r;
+}
+
+template <class T, int NV, class Idx>
+bool TryWarpSpMV(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values, const unsigned long* rows,
+                 const Idx* cols, const T* x, T* y) {
+  if (nv != NV || ne != NV) return false;
+  using F = BlockRowSpMVWarp<T, NV, Idx>;
+  const int R = SpMVWarpRows();
+  typename F::policy_t policy(static_cast<int>((nRows + R - 1) / R), R, F::VL);
+  policy.set_scratch_size(0, Kokkos::PerTeam(sizeof(T) * R * F::NE));
+  Kokkos::parallel_for("SU2::BlockRowSpMV_warp", policy, F{values, rows, cols, x, y, nRows, R});
+  return true;
+}
+
+template <class T, class Idx, int... NVs>
+bool DispatchWarpSpMV(std::integer_sequence<int, NVs...>, unsigned long nv, unsigned long ne, unsigned long nRows,
+                      const T* values, const unsigned long* rows, const Idx* cols, const T* x, T* y) {
+  return (TryWarpSpMV<T, NVs, Idx>(nv, ne, nRows, values, rows, cols, x, y) || ...);
+}
+
+/*! \brief Warp SpMV; returns false for block sizes outside [4, 13] or non-square blocks (caller falls back). */
+template <class T, class Idx>
+bool BlockRowSpMVWarpDispatch(unsigned long nv, unsigned long ne, unsigned long nRows, const T* values,
+                              const unsigned long* rows, const Idx* cols, const T* x, T* y) {
+  if (nRows == 0) return true;
+  using sizes = std::integer_sequence<int, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13>;
+  return DispatchWarpSpMV<T, Idx>(sizes{}, nv, ne, nRows, values, rows, cols, x, y);
 }
 
 struct KokkosSpMVExecutionMode {
@@ -1746,6 +1845,16 @@ void CSysMatrix<ScalarType>::KokkosMatrixVectorProduct(const CSysVector<ScalarTy
       BlockRowSpMV<ScalarType>(block_size_out, block_size_in, block_rows, values, row_offsets, d_col_ind32, input, output);
     else
       BlockRowSpMV<ScalarType>(block_size_out, block_size_in, block_rows, values, row_offsets, columns, input, output);
+  } else if (SelectedSpMVKernel() == KokkosSpMVKernel::WARP &&
+             [&] {
+               EnsureKokkosIndex32(false);
+               return d_col_ind32 != nullptr
+                          ? BlockRowSpMVWarpDispatch<ScalarType>(block_size_out, block_size_in, block_rows, values,
+                                                                 row_offsets, d_col_ind32, input, output)
+                          : BlockRowSpMVWarpDispatch<ScalarType>(block_size_out, block_size_in, block_rows, values,
+                                                                 row_offsets, columns, input, output);
+             }()) {
+    /*--- done (warp kernel) ---*/
   } else
   Kokkos::parallel_for(
       "SU2::BlockCrsSpMV", team_policy(block_rows * block_size_out, Kokkos::AUTO),
