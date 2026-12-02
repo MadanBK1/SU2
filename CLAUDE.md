@@ -76,6 +76,7 @@ reads `GXX`, `GCC`, `CUDA_HOME`, `MESH_DIR`, `RUN_DIR`, `JOBS` from the environm
      first misattributed to the hybrid-ILU `wide` auto-tune — pinning `SU2_KOKKOS_ILU_WIDE` changed nothing).
      `SU2_KOKKOS_NEMO_EDGE=color` is bitwise reproducible (0.0 between runs) but its upwind kernel is ~2.2x slower,
      so keep atomic for speed and run accuracy gates with `color` (or repeat atomic gates and judge the spread).
+  - invwedge_mg is a smoke test only: even CPU strict-vs-prod differs by 1.0 of range at ITER 11/100.
   4. Only then diff the `[KOKKOS]` startup lines of the two trees for other differences (timings stripped).
 - **Methods that change the iteration path** (adaptive linear tolerance, ILU reuse, approximate factorisation)
   cannot be verified with identical-iterate comparisons; they need a case that converges *deeply in every
