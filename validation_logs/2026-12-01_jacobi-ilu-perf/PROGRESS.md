@@ -149,3 +149,51 @@ Cool-GPU benchmark (bench_stage1/raw.txt, 2 rounds identical): best stack 0.5M 0
   0.41M points; viscwedge_r3 1.63M) by scripts/refine_quad_su2.py; wedge_tts.sh (adaptive CFL 3..200, FGMRES20 1e-4).
 - Full strict gate suite running (gate_mgvisc/). NOTE: GPU wedge TTS overlapped with it -> wall times perturbed,
   iteration counts valid; rerun timing in a clean window.
+- CFL diagnostics (diag_cfl/RESULT.txt, 0.41M wedge, 1000 it): jac1+adaptive best (-7.89, 0.29 s/it); jac3 -7.53
+  (0.53 s/it); exact ILU + adaptive: CFL ran to 200 then DIVERGED (2.1 s/it); MG2 fixed CFL 30 jac1: DIVERGED.
+  => Owner decision (2026-12-02): use Jacobi ILU (1 sweep) + adaptive CFL, no MG, for now. CFL max set to 50.
+  MG2 with adaptive CFL: controller flip-flop rule pins CFL at 3 (MG residual oscillation).
+- Owner run: Mach 5 wedge (super_cat conditions, 10 Pa) on viscwedge_r1 (102k pts), 500 it GPU 45 s, VTK every 100:
+  kk/refine_large/wedge_m5_100k (final.png, evolution.png). Shock angle/ratios match oblique-shock theory.
+- Running: wedge_tts_final (GPU jac1 then CPU np10, both CFL max 50, to rms Rho_0 -9.3).
+- Queued overnight (owner: run while away): block-Jacobi (LINEAR_SOLVER_PREC= JACOBI) + adaptive CFL, diag_bjac/.
+- 100k Mach 5 wedge, 500 it: GPU jac1 0.09 s/it (converging, CFL ~25) vs CPU np10 exact ILU 0.67 s/it (CFL hit 50,
+  DIVERGED ~it 450) -> 7.5x per iteration; CPU needs CFL max ~25 on this case.
+- Owner (2026-12-02): no CPU runs now; wants a converged cylinder. Stopped wedge_tts_final GPU (at it 2130, -8.44),
+  CPU queue and overnight block-Jacobi queue. Running scripts/cyl_converge_gpu.sh: frozen AIR-5 Mach 3 cylinder 0.5M,
+  stage 1 first order to -8, stage 2 MUSCL+Venkat (LIMITER_ITER 2000) to -10, GPU jac1 + adaptive CFL <= 25.
+  Output kk/refine_large/cyl_converge, status cyl_converge/STATUS.txt. Device limiter honours LIMITER_ITER.
+- Mesh adaptation: MMG 5.8.0 at ~/software/mmg/bin/mmg2d_O3 + scripts/su2_mmg_adapt.py (converters tested, never
+  run end-to-end); no pyAMG.
+- cyl_converge (0.5M): stage 1 first order reached -8 at it 3770 (27 min GPU; bow shock settled at x=-0.0853 by
+  it 3000, CFL floor 5 needed: with floor 1 the controller pinned CFL=1 while the shock moved). Stage 2 running.
+- Owner (2026-12-02): test mesh adaptation at ~100k. scripts/adapt_cyl.sh: cyl 401x251 (100,651 pts, same family),
+  same two-stage GPU setup, then su2_mmg_adapt.py (Mach Hessian, MMG2D, 100k target) x 3 cycles, restart from
+  freestream each cycle. Runs concurrently with cyl_converge stage 2 on the same GPU (timings not clean).
+  Output kk/refine_large/adapt_cyl, status adapt_cyl/STATUS.txt.
+- Adaptation v1 (adapt_cyl_v1/, su2_mmg_adapt.py, Mach Hessian of FIRST-order solution, all-triangle remesh):
+  adapted mesh produced a large spurious separated region on the aft wall reaching the supersonic outlet (100% subsonic,
+  3306/4220 reversed-flow points within 4 mm, vs 4/1025 original and 90/5137 on the uniform 0.5M) -> outlet BC ill-posed,
+  stage 1 stalled at -6.8. Cause: wall-normal quad layers replaced by stretched triangles (min angle 0.65 deg).
+- Owner: implement fixes and rerun. scripts/su2_mmg_adapt_bl.py: keep the first K=45 wall quad rows of the structured
+  base mesh (1.9 mm at stagnation, 6.8 mm at shoulder), adapt only outside (MMG -nosurf: interface/farfield/outlet
+  fixed), sensors Mach + Temperature_tr (range-normalised |H| sum), stretch cap 15, node count iterated to +-5%.
+  Test on v1 first-order solution: 96,159 nodes (18,446 layer + 77,713 outer), slivers only in the shock band.
+  Running adapt_cyl.sh (3 cycles, second-order stage 2 capped 4000 it, adaptation from the stage-2 solution).
+- Adaptation v2 (adapt_cyl/): cycle 1 mesh 96,159 pts (layers kept): first order converged to -8 (6000 it, CFL 25),
+  outlet/aft wall clean (same as original). Cycle 1 second order (AUSM + Venkat 0.05): only -4.35 after 4000 it, strong
+  streaks wall->shock, p in shock layer 700..1360, jagged shock. Owner: unacceptable. SAME streaks on the uniform 0.5M
+  at second order -> scheme setting, not adaptation. Cycle 2 aborted.
+- scheme_test.sh (original 100k quads, restart from converged first order, 4000 it): AUSM+Venkat0.05 (baseline),
+  AUSM+VenkatWang0.05, AUSM+M+Wang, MSW+Wang, AUSM+Venkat1.0 -> scheme_test/RESULT.txt. GPU upwind: AUSM, AUSM+M,
+  ROE, MSW (AUSM+-up2 explicit only); limiters Venkat, Venkat-Wang, Barth-Jespersen.
+- su2_mmg_adapt_bl.py: default = whole domain (no symmetry assumption; owner: flows may be unsteady/asymmetric);
+  --symmetric = upper half adapted with metric from BOTH halves (mirrored fields), then mirrored; centreline edges
+  may be refined (RequiredEdges for interface/farfield/outlet only). Test: 99,911 nodes, exact mirror.
+- SU2 has NO native adaptation since v7.1 (SU2_MSH removed, commit 433cb427c0); pyAMG branches (feature_adap*,
+  feat_adap_dev 2022, 4475 behind develop) never merged, need Inria pyAMG. Omega_h (Kokkos/GPU, SCOREC) = later option.
+- scheme_test (100k quads, second order from first order, 4000 it, LIMITER_ITER 2000): AUSM+Venkat0.05 (case
+  default) DIVERGED it ~945; AUSM+Wang DIVERGED; AUSM+M+Wang DIVERGED; AUSM+Venkat K=1 streaks, -4.6, HF swing 132%;
+  MSW+Wang: clean smooth shock layer, HF 1017..1032 while limiter active, rms -5.5..-7; after limiter freeze a hot
+  spot (T 60,000 K, theta 96 deg, r 3R, one side) grew -> RhoE +3.3. => frozen limiter harmful. Running MSW+Wang
+  without freeze, 10000 it (scheme_test/msw_wang005_nofreeze).
