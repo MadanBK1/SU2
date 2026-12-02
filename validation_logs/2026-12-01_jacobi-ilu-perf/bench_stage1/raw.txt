@@ -1,0 +1,7 @@
+mesh variant rep s_per_iter linres rc
+0.5M best 1 0.2106 -9.67 0
+1M best 1 0.3980 -11.14 0
+2M best 1 0.7679 -11.92 0
+0.5M best 2 0.2106 -9.67 0
+1M best 2 0.3980 -11.14 0
+2M best 2 0.7675 -11.92 0

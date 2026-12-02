@@ -116,3 +116,36 @@ Perf-branch strict CPU gates (gate_glim/SUMMARY.txt): all 15 GATE lines 0 FAIL (
   rounding difference to O(1); treat it as a smoke test only.
 - [x] Stage 0 GPU-gate classification DONE. Remaining Stage 0: strict-MPI np2 gates in SU2-perf; hot/converged
   checks of warp + register kernels on 0.5M/1M/2M; a deeply convergent verification case.
+
+## 2026-12-02: device viscous multigrid (owner request: "add viscous multigrid on gpu ... efficient and accurate")
+Cool-GPU benchmark (bench_stage1/raw.txt, 2 rounds identical): best stack 0.5M 0.2106 / 1M 0.3980 / 2M 0.7675 s/it
+= 10.5x / 11.0x / 11.5x vs CPU np10. Hot runs dropped (owner: throttling not a concern, future runs on a better system).
+"Duplicate preprocessing" is not a pure duplicate: device Cons2Prim uses the previous Tve as Newton start
+(NEMOGasKokkos ComputeTemperatures Tve_old) -> skipping it changes the iterate (path-changing, ~6.5 %); parked.
+- Before: viscous coarse MG levels ran on the host -> GPU MG1 3.02 s/it, MG2 4.37 s/it (vs MG0 0.213).
+- Code (SU2-perf, uncommitted until gates done):
+  - Device_MGUnsupported: viscous / viscous-wall no longer force the host path (SU2_KOKKOS_NEMO_MG_VISCOUS=0 = old).
+  - Device_ViscousUnsupported: coarse levels allowed; ViscousParams.corrected = (iMesh == MESH_0) ->
+    CAvgGradCorrected_NEMO on MESH_0, CAvgGrad_NEMO on coarse levels (CDriver numerics), same device kernel.
+  - CNEMOKokkosMG.cpp: no-slip wall operations of CMultiGridIntegration on the device, CPU statement order:
+    restriction -> SetVelSolutionVector(0) (= Primitive(rho)*0) -> Euler projection; forcing: momentum
+    Res_TruncError zeroed at no-slip points (domain fused, halo separate kernel); prolongation: Euler projection ->
+    SetVelocity_Old(0). Unique no-slip point list incl. halo (mgViscPts) + per-point flag.
+  - Full MG: SetProlongated_Solution on the device (MGDeviceOp::PROLONG_SOLUTION; idle fine level -> host loop on
+    synced arrays, uploaded at its first SetPrimVar); residency guard relaxed to "device MG path required".
+  - check.sh: residual-row parser skips the MG agglomeration table.
+- Bitwise gate (strict build, REF_MODE=HOST, RES_TOL=FIELD_TOL=0), mg_visc/GATE.txt: super_cat MG1 PASS, MG2 PASS
+  (W-cycle, FGMRES, axi_visccone, partial_cat running).
+- GPU cost now (mg_cost_visc/RESULT.txt): MG0 0.218, **MG1 0.364 (8.3x faster than before), MG2 0.399 s/it**.
+  Fine level does 2 residual evaluations per cycle (2nd one residual-only, SU2 switches to explicit for it).
+- Next: time to solution MG0/1/2 with adaptive CFL (tts/), CPU np10 MG0/MG1 counterpart; FMG bitwise gate.
+- Bitwise gate set complete (mg_visc/GATE.txt): super_cat MG1, MG2, MG2 W, MG1 FGMRES, FMG2 (250 it, 2 transitions);
+  axi_visccone MG1; partial_cat MG1; invwedge_ausm MG2; invwedge FMG2 at 205 it -> all PASS (0 difference).
+  invwedge FMG 250 it: identical to it 219, then the case diverges (NaN in a source term); host stops at 219 ("all
+  convergence criteria satisfied" on NaN), device continues -> NaN handling in a diverged run differs (pre-existing?
+  not investigated). FMG gates need CONV_STARTITER past the coarse phase (else both stop at it ~10 with -inf).
+- Cylinder 0.5M from freestream with adaptive CFL does not converge with or without MG (1500 it: Rho_0 flat at -5.4,
+  RhoE rising) -> dropped for time to solution. New TTS case: super_cat refined 2x2 levels (meshes/viscwedge_r2.su2,
+  0.41M points; viscwedge_r3 1.63M) by scripts/refine_quad_su2.py; wedge_tts.sh (adaptive CFL 3..200, FGMRES20 1e-4).
+- Full strict gate suite running (gate_mgvisc/). NOTE: GPU wedge TTS overlapped with it -> wall times perturbed,
+  iteration counts valid; rerun timing in a clean window.

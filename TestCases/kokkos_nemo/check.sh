@@ -180,8 +180,13 @@ RUN = os.environ.get('RUN_DIR', '/home/claude/runs')
 c, rtol, ftol, ref = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), sys.argv[4]
 phys, noise = sys.argv[5] == '1', float(sys.argv[6])
 def lastrow(mode):
-    rows = [l for l in open(f'{RUN}/chk_{c}_{mode}/log.txt') if re.match(r'^\|\s+\d+\|', l)]
-    return np.array([float(x) for x in rows[-1].strip().strip('|').split('|')[1:]]) if rows else None
+    # numeric residual rows only: MG logs also print a `| level | CVs | 1/3.86 | ...` agglomeration table
+    rows = []
+    for l in open(f'{RUN}/chk_{c}_{mode}/log.txt'):
+        if not re.match(r'^\|\s+\d+\|', l): continue
+        try: rows.append([float(x) for x in l.strip().strip('|').split('|')[1:]])
+        except ValueError: pass
+    return np.array(rows[-1]) if rows else None
 a, b = lastrow('NO'), lastrow('YES')
 ok = a is not None and b is not None and a.shape == b.shape
 if ok:

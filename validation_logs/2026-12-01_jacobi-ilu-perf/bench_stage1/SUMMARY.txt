@@ -1,0 +1,4 @@
+mesh  variant           n   median      min      max    CV%   linres vs g_exact  vs c_np10
+0.5M  best              2   0.2106   0.2106   0.2106    0.0    -9.67       nanx       nanx
+1M    best              2   0.3980   0.3980   0.3980    0.0   -11.14       nanx       nanx
+2M    best              2   0.7677   0.7675   0.7679    0.0   -11.92       nanx       nanx

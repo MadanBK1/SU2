@@ -54,6 +54,18 @@ void ProjectEulerWall(const View2D<double>& s, const View1D<unsigned long>& pts,
         }
       });
 }
+/*--- No-slip walls of CMultiGridIntegration (static grid): SetVelSolutionVector / SetVelocity_Old(zero) on s =
+ *    Solution / Solution_Old: s(i, nSpecies + d) = Primitive(i, RHO) * 0 (the CPU product, NaN-faithful). ---*/
+void ZeroWallMomentum(const View2D<double>& s, const View2D<double>& V, const View1D<unsigned long>& pts, int nSpecies,
+                      int nDim, int iRho) {
+  if (pts.size() == 0) return;
+  Kokkos::parallel_for(
+      "NEMO::MG_NoSlipWall", Kokkos::RangePolicy<exec_space>(0, pts.size()), KOKKOS_LAMBDA(const unsigned long u) {
+        const auto i = pts(u);
+        const double zero = 0.0;
+        for (int d = 0; d < nDim; d++) s(i, nSpecies + d) = zero * V(i, iRho);
+      });
+}
 }  // namespace
 
 void CNEMOKokkosData::MGSetupCoarse(CGeometry* geoCoarse, const CConfig* config) {
@@ -105,6 +117,22 @@ void CNEMOKokkosData::MGSetupCoarse(CGeometry* geoCoarse, const CConfig* config)
     for (const auto& n : perPoint[p]) wn.insert(wn.end(), n.begin(), n.end());
     wptr.push_back(wptr.back() + perPoint[p].size());
   }
+  /*--- Viscous (no-slip) wall points: every vertex (incl. halo), as CMultiGridIntegration's loops. ---*/
+  {
+    std::vector<char> flag(nPoint, 0);
+    std::vector<unsigned long> vpts;
+    for (auto iMarker = 0u; iMarker < config->GetnMarker_All(); iMarker++) {
+      if (!config->GetViscous_Wall(iMarker)) continue;
+      for (auto iVertex = 0ul; iVertex < geoCoarse->nVertex[iMarker]; iVertex++) {
+        const auto iPoint = geoCoarse->vertex[iMarker][iVertex]->GetNode();
+        if (!flag[iPoint]) vpts.push_back(iPoint);
+        flag[iPoint] = 1;
+      }
+    }
+    std::sort(vpts.begin(), vpts.end());
+    mgViscPts = ToDevice1D("NEMO::MG_viscPts", vpts);
+    mgViscFlag = ToDevice1D("NEMO::MG_viscFlag", flag);
+  }
   mgWallPts = ToDevice1D("NEMO::MG_wallPts", order);
   mgWallPtr = ToDevice1D("NEMO::MG_wallPtr", wptr);
   mgWallNormal = View2D<double>("NEMO::MG_wallNormal", wptr.back(), nd_);
@@ -154,7 +182,7 @@ void CNEMOKokkosData::MGResidualTerm() {
   ++mgDeviceOps;
 }
 
-void CNEMOKokkosData::MGRestrictSolution(CNEMOKokkosData& c, int iVel) {
+void CNEMOKokkosData::MGRestrictSolution(CNEMOKokkosData& c, int iVel, int iRho) {
   ActivateResident();
   c.ActivateResident();
   EnsureDevice(G_SOLUTION);
@@ -175,7 +203,11 @@ void CNEMOKokkosData::MGRestrictSolution(CNEMOKokkosData& c, int iVel) {
           for (int v = 0; v < nv; ++v) sC(I, v) += w * sF(f, v);
         }
       });
-  /*--- (no viscous walls) MultigridProjectEulerWall(coarse, Solution). ---*/
+  /*--- No-slip walls: SetVelSolutionVector(zero) (needs the coarse Primitive), then MultigridProjectEulerWall. ---*/
+  if (c.mgViscPts.size()) {
+    c.EnsureDevice(G_PRIMITIVE);
+    ZeroWallMomentum(sC, c.st.Primitive, c.mgViscPts, c.nSpecies, c.geo.nDim, iRho);
+  }
   ProjectEulerWall(sC, c.mgWallPts, c.mgWallPtr, c.mgWallNormal, c.geo.nDim, iVel);
   Kokkos::fence();
   c.MarkDeviceWritten(G_SOLUTION);
@@ -190,8 +222,10 @@ void CNEMOKokkosData::MGForcingTerm(CNEMOKokkosData& c, double factor) {
   c.EnsureDevice(G_TRUNCERR); /*--- halo rows keep their value ---*/
   const auto rF = st.Res, rC = c.st.Res, tC = c.st.TruncErr;
   const auto cptr = c.mgChildPtr, cidx = c.mgChildIdx;
-  const int nv = c.nVar;
-  /*--- Per entry: SetRes_TruncErrorZero, Residual = sum factor * fine LinSysRes, AddRes_TruncError, (no viscous walls),
+  const int nv = c.nVar, ns = c.nSpecies, ndim = c.geo.nDim;
+  const auto vflag = c.mgViscFlag;
+  const bool visc = c.mgViscPts.size() > 0;
+  /*--- Per entry: SetRes_TruncErrorZero, Residual = sum factor * fine LinSysRes, AddRes_TruncError, SetVel_ResTruncError_Zero (no-slip walls),
    *    SubtractRes_TruncError(coarse LinSysRes): the CPU sequence of each entry. ---*/
   Kokkos::parallel_for(
       "NEMO::MG_SetForcing_Term", Kokkos::RangePolicy<exec_space>(0, c.geo.nPointDomain),
@@ -201,15 +235,27 @@ void CNEMOKokkosData::MGForcingTerm(CNEMOKokkosData& c, double factor) {
           for (auto k = cptr(I); k < cptr(I + 1); ++k) r += factor * rF(cidx(k), v);
           tC(I, v) = 0.0;
           tC(I, v) += r;
+          if (visc && vflag(I) && v >= ns && v < ns + ndim) tC(I, v) = 0.0;
           tC(I, v) -= rC(I, v);
         }
       });
+  /*--- Halo no-slip vertices: momentum truncation error zeroed too (the CPU loop covers every vertex). ---*/
+  if (visc && c.geo.nPoint > c.geo.nPointDomain) {
+    const auto vp = c.mgViscPts;
+    const auto nPD = c.geo.nPointDomain;
+    Kokkos::parallel_for(
+        "NEMO::MG_NoSlipTruncHalo", Kokkos::RangePolicy<exec_space>(0, vp.size()), KOKKOS_LAMBDA(const unsigned long u) {
+          const auto i = vp(u);
+          if (i >= nPD)
+            for (int d = 0; d < ndim; d++) tC(i, ns + d) = 0.0;
+        });
+  }
   Kokkos::fence();
   c.MarkDeviceWritten(G_TRUNCERR);
   ++mgDeviceOps;
 }
 
-void CNEMOKokkosData::MGProlongCorrection(CNEMOKokkosData& c, int iVel) {
+void CNEMOKokkosData::MGProlongCorrection(CNEMOKokkosData& c, int iVel, int iRho) {
   ActivateResident();
   c.ActivateResident();
   EnsureDevice(G_SOLUTION);
@@ -234,8 +280,12 @@ void CNEMOKokkosData::MGProlongCorrection(CNEMOKokkosData& c, int iVel) {
           oC(I, v) = s;
         }
       });
-  /*--- MultigridProjectEulerWall(coarse, Solution_Old); (no viscous walls). ---*/
+  /*--- MultigridProjectEulerWall(coarse, Solution_Old), then no-slip walls SetVelocity_Old(zero). ---*/
   ProjectEulerWall(oC, c.mgWallPts, c.mgWallPtr, c.mgWallNormal, c.geo.nDim, iVel);
+  if (c.mgViscPts.size()) {
+    c.EnsureDevice(G_PRIMITIVE);
+    ZeroWallMomentum(oC, c.st.Primitive, c.mgViscPts, c.nSpecies, c.geo.nDim, iRho);
+  }
   Kokkos::fence();
   c.MarkDeviceWritten(G_SOLUTION_OLD);
   ++mgDeviceOps;
@@ -257,6 +307,23 @@ void CNEMOKokkosData::MGProlongScatter(CNEMOKokkosData& c) {
       });
   Kokkos::fence();
   MarkDeviceWritten(G_LINSYS);
+  ++mgDeviceOps;
+}
+
+void CNEMOKokkosData::MGProlongSolution(CNEMOKokkosData& c) {
+  c.EnsureDevice(G_SOLUTION);
+  EnsureDevice(G_SOLUTION);
+  const auto sF = st.Solution, sC = c.st.Solution;
+  const auto cptr = c.mgChildPtr, cidx = c.mgChildIdx;
+  const int nv = c.nVar;
+  Kokkos::parallel_for(
+      "NEMO::MG_SetProlongated_Solution", Kokkos::RangePolicy<exec_space>(0, c.geo.nPointDomain),
+      KOKKOS_LAMBDA(const unsigned long I) {
+        for (auto k = cptr(I); k < cptr(I + 1); ++k)
+          for (int v = 0; v < nv; ++v) sF(cidx(k), v) = sC(I, v);
+      });
+  Kokkos::fence();
+  MarkDeviceWritten(G_SOLUTION);
   ++mgDeviceOps;
 }
 

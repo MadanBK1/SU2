@@ -1,0 +1,12 @@
+super_cat NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=402.51s
+super_cat YES exit=0 wall=342.08s
+  residual row NO : [-6.0275570e+00 -6.5553340e+00 -2.0888966e+01 -2.0893996e+01
+ -2.1606914e+01  9.9489000e-02 -6.8234600e-01 -1.1210200e-01
+  4.3262000e-02  1.7848000e+03]
+  residual row YES: [-6.0275570e+00 -6.5553340e+00 -2.0888966e+01 -2.0893996e+01
+ -2.1606914e+01  9.9489000e-02 -6.8234600e-01 -1.1210200e-01
+  4.3262000e-02  1.7848000e+03]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  super_cat: PASS
+OVERALL: PASS

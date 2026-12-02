@@ -60,6 +60,7 @@ struct UpwArgs {
   int nElNum; /*!< electrons as the numerics count them (config IONIZATION), not the gas model's nEl */
   int scheme;
   bool implicit, muscl, limiter, vanAlbada;
+  int diagScatter = 0; /*!< timing diagnosis only (SU2_KOKKOS_NEMO_DIAG_SCATTER): 1 no Jacobian scatter, 2 no scatter */
   double kappa, musclRamp, Minf, eps, pi;
   double mswAlpha; /*!< MSW_ALPHA (MSW only) */
 };

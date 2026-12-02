@@ -545,6 +545,7 @@ class CNEMOKokkosData {
   struct ViscousParams {
     bool implicit = false;
     int nElNumerics = 0; /*!< CNEMONumerics::nEl (config IONIZATION) */
+    bool corrected = true; /*!< CAvgGradCorrected_NEMO (fine level) or CAvgGrad_NEMO (coarse MG levels) */
   };
   /*!
    * \brief Device CNEMONSSolver::Viscous_Residual (CAvgGradCorrected_NEMO on every edge, CheckResidualNaNs, atomic
@@ -840,14 +841,16 @@ class CNEMOKokkosData {
   void MGResidualTerm();
   /*! \brief SetRestricted_Solution (no viscous walls, static grid): MultigridRestriction of Solution +
    *         MultigridProjectEulerWall(coarse, Solution). iVel = prim_idx.Velocity() of the solver (CPU index). */
-  void MGRestrictSolution(CNEMOKokkosData& c, int iVel);
+  void MGRestrictSolution(CNEMOKokkosData& c, int iVel, int iRho);
   /*! \brief SetForcing_Term (no viscous walls): coarse TruncErr = sum_children factor * fine LinSysRes - coarse LinSysRes. */
   void MGForcingTerm(CNEMOKokkosData& c, double factor);
   /*! \brief GetProlongated_Correction, first part: coarse Solution_Old = Solution - restricted fine Solution,
    *         MultigridProjectEulerWall(coarse, Solution_Old). */
-  void MGProlongCorrection(CNEMOKokkosData& c, int iVel);
+  void MGProlongCorrection(CNEMOKokkosData& c, int iVel, int iRho);
   /*! \brief GetProlongated_Correction, second part (after the SOLUTION_OLD comms): fine LinSysRes(child) = coarse Solution_Old. */
   void MGProlongScatter(CNEMOKokkosData& c);
+  /*! \brief Full MG: fine Solution(children) = coarse Solution (device-resident fine level). */
+  void MGProlongSolution(CNEMOKokkosData& c);
   /*! \brief SmoothProlongated_Correction: Residual_Old = LinSysRes (all points). */
   void MGSmoothSave();
   /*! \brief One Jacobi pass of SmoothProlongated_Correction (all points) + boundary reset to Residual_Old. */
@@ -894,6 +897,10 @@ class CNEMOKokkosData {
   View1D<unsigned long> mgChildPtr, mgChildIdx;  /*!< coarse domain point -> fine children */
   View1D<unsigned long> mgWallPts, mgWallPtr;    /*!< unique EULER_WALL domain points -> projection entries */
   View2D<double> mgWallNormal;                   /*!< (nEntries, nDim) unit normal of each entry */
+  /*! \brief Viscous MG (2026-12-02): unique points of the no-slip (viscous wall) markers of this coarse level, every
+   *         vertex incl. halo (CMultiGridIntegration loops over all vertices), and a per-point flag. */
+  View1D<unsigned long> mgViscPts;
+  View1D<char> mgViscFlag;
   View1D<unsigned long> mgSmoothBnd;             /*!< unique points reset by the correction smoothing */
   View2D<double> mgResOld, mgResSum;             /*!< Residual_Old / Residual_Sum of the correction smoothing */
   /*--- Step 8. ---*/

@@ -4245,7 +4245,11 @@ std::string CNEMOEulerSolver::Device_ViscousUnsupported(const CConfig *config, u
   if (!kokkosData->geo.domain_first) return "domain points not first";
   if (config->GetDiscrete_Adjoint()) return "discrete adjoint";
   if (ReducerStrategy) return "reducer strategy";
-  if (iMesh != MESH_0) return "coarse multigrid level (CAvgGrad_NEMO)";
+  /*--- Coarse MG levels: CAvgGrad_NEMO (uncorrected) on the device (2026-12-02); =0 keeps them on the host. ---*/
+  if (iMesh != MESH_0) {
+    const char* e = std::getenv("SU2_KOKKOS_NEMO_MG_VISCOUS");
+    if (e != nullptr && std::atoi(e) == 0) return "coarse multigrid level (SU2_KOKKOS_NEMO_MG_VISCOUS=0)";
+  }
   if (ForcedHost("viscous")) return "SU2_KOKKOS_NEMO_HOST";
   if (config->GetKind_TimeIntScheme() == EULER_IMPLICIT && !kokkosData->geo.has_pattern) return "no sparse pattern";
   if (nodes->GetGradient_Primitive().size() == 0) return "gradient not allocated";
@@ -4279,6 +4283,7 @@ bool CNEMOEulerSolver::Device_ViscousResidual(CGeometry *geometry, CSolver **sol
   K::ViscousParams p;
   p.implicit = implicit;
   p.nElNumerics = config->GetIonization() ? 1 : 0; /*--- CNEMONumerics::nEl ---*/
+  p.corrected = (iMesh == MESH_0); /*--- CDriver: CAvgGradCorrected_NEMO on MESH_0, CAvgGrad_NEMO on coarse levels ---*/
   kokkosData->ComputeViscousResidual(p, verify);
   if (!deferResidualSync) Device_ResidualToHost(geometry);
   if (!verify) return true;
@@ -4450,10 +4455,18 @@ std::string CNEMOEulerSolver::Device_MGUnsupported(const CConfig *config) const 
       if (std::atoi(e) == 0) return "MPI (SU2_KOKKOS_NEMO_MG_MPI=0)";
     }
   }
-  if (config->GetViscous()) return "viscous (coarse-level CAvgGrad_NEMO residual not on the device)";
-  for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++)
-    if (config->GetViscous_Wall(iMarker)) return "viscous wall marker (transfer-operator wall corrections)";
-  if (config->GetMGCycle() == MG_CYCLE::FULL) return "full multigrid cycle";
+  /*--- Viscous MG (2026-12-02): coarse CAvgGrad_NEMO residual + no-slip transfer corrections on the device.
+   *    SU2_KOKKOS_NEMO_MG_VISCOUS=0: previous behaviour (viscous coarse levels on the host). ---*/
+  static const bool mgViscous = [] {
+    const char* e = std::getenv("SU2_KOKKOS_NEMO_MG_VISCOUS");
+    return !(e != nullptr && std::atoi(e) == 0);
+  }();
+  if (!mgViscous) {
+    if (config->GetViscous()) return "viscous (SU2_KOKKOS_NEMO_MG_VISCOUS=0)";
+    for (unsigned short iMarker = 0; iMarker < config->GetnMarker_All(); iMarker++)
+      if (config->GetViscous_Wall(iMarker)) return "viscous wall marker (SU2_KOKKOS_NEMO_MG_VISCOUS=0)";
+  }
+  /*--- Full MG (2026-12-02): SetProlongated_Solution on the device (MGDeviceOp::PROLONG_SOLUTION). ---*/
   if (config->GetGrid_Movement() || dynamic_grid) return "grid movement";
   return "";
 #else
@@ -4484,13 +4497,28 @@ void CNEMOEulerSolver::MG_DeviceOp(MGDeviceOp op, CSolver *coarse, CGeometry *ge
   auto& K = *kokkosData;
   /*--- MultigridProjectEulerWall uses prim_idx.Velocity() on the conservative Solution (CPU index, kept). ---*/
   const int iVel = static_cast<int>(prim_idx.Velocity());
+  const int iRho = static_cast<int>(prim_idx.Density());
   if (c != nullptr) c->kokkosData->MGSetupCoarse(geoCoarse, config);
   switch (op) {
     case MGDeviceOp::RESIDUAL_TERM: K.MGResidualTerm(); break;
-    case MGDeviceOp::RESTRICT_SOLUTION: K.MGRestrictSolution(*c->kokkosData, iVel); break;
+    case MGDeviceOp::RESTRICT_SOLUTION: K.MGRestrictSolution(*c->kokkosData, iVel, iRho); break;
     case MGDeviceOp::FORCING_TERM: K.MGForcingTerm(*c->kokkosData, value); break;
-    case MGDeviceOp::PROLONG_CORRECTION: K.MGProlongCorrection(*c->kokkosData, iVel); break;
+    case MGDeviceOp::PROLONG_CORRECTION: K.MGProlongCorrection(*c->kokkosData, iVel, iRho); break;
     case MGDeviceOp::PROLONG_SCATTER: K.MGProlongScatter(*c->kokkosData); break;
+    case MGDeviceOp::PROLONG_SOLUTION:
+      /*--- Full MG: the fine level is idle until now. Resident and active -> device copy; otherwise the CPU loop on
+       *    the host arrays (coarse Solution downloaded first); the fine level's first SetPrimVar uploads them. ---*/
+      if (Device_ResidentActive()) {
+        K.MGProlongSolution(*c->kokkosData);
+      } else {
+        if (c->Device_ResidentActive()) c->kokkosData->EnsureHost(CNEMOKokkosData::G_SOLUTION);
+        for (auto Point_Coarse = 0ul; Point_Coarse < geoCoarse->GetnPointDomain(); Point_Coarse++)
+          for (auto iChildren = 0u; iChildren < geoCoarse->nodes->GetnChildren_CV(Point_Coarse); iChildren++)
+            nodes->SetSolution(geoCoarse->nodes->GetChildren_CV(Point_Coarse, iChildren),
+                               c->nodes->GetSolution(Point_Coarse));
+        if (kokkosData) kokkosData->MarkHostWritten(CNEMOKokkosData::G_SOLUTION);
+      }
+      break;
     case MGDeviceOp::SMOOTH_SAVE:
       K.MGSetupSmoothing(geometry, config);
       K.MGSmoothSave();
@@ -4538,7 +4566,9 @@ std::string CNEMOEulerSolver::Device_ResidentUnsupported(const CConfig *config) 
     /*--- 4.6-MG step 1: fine level device-resident, coarse levels on the host (their own non-resident pipeline);
      *    the MG transfer operators sync through SyncHostData(MG_TRANSFER). Full MG cycle (fine-level
      *    SetProlongated_Solution, moving FinestMesh) not covered. SU2_KOKKOS_NEMO_MG_RESIDENT=0 = previous behaviour. ---*/
-    if (config->GetMGCycle() == MG_CYCLE::FULL) return "full multigrid cycle";
+    /*--- Full MG needs the device MG path (PROLONG_SOLUTION); the step-1 host-coarse path does not cover it. ---*/
+    if (config->GetMGCycle() == MG_CYCLE::FULL && !Device_MGUnsupported(config).empty())
+      return "full multigrid cycle (coarse levels not on the device MG path)";
     if (const char* e = std::getenv("SU2_KOKKOS_NEMO_MG_RESIDENT")) {
       if (std::atoi(e) == 0) return "multigrid (SU2_KOKKOS_NEMO_MG_RESIDENT=0)";
     }

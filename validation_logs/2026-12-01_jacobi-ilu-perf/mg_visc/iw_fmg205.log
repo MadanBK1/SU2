@@ -1,0 +1,11 @@
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=301.49s
+invwedge_ausm YES exit=0 wall=275.48s
+  residual row NO : [ -1.620713  -2.145476 -17.690022 -18.020047 -14.582886   1.663299
+   1.546407   4.832517   3.57413 ]
+  residual row YES: [ -1.620713  -2.145476 -17.690022 -18.020047 -14.582886   1.663299
+   1.546407   4.832517   3.57413 ]
+  max |dres| = 0.00e+00 (tol 0.0)
+  NO vs reference max |d| = 3.99e+00
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invwedge_ausm: PASS
+OVERALL: PASS

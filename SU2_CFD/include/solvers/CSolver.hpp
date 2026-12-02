@@ -1320,7 +1320,8 @@ public:
   enum class MGDeviceOp { RESIDUAL_TERM, RESTRICT_SOLUTION, FORCING_TERM, PROLONG_CORRECTION, PROLONG_SCATTER,
                           SMOOTH_SAVE, SMOOTH_ITERATION, SET_CORRECTION, LOCAL_CFL,
                           COMM_SOLUTION,      /*!< 4.6-MGMPI: SOLUTION halo comm of this level (device halo exchange) */
-                          COMM_SOLUTION_OLD   /*!< 4.6-MGMPI: SOLUTION_OLD halo comm of this level */ };
+                          COMM_SOLUTION_OLD,  /*!< 4.6-MGMPI: SOLUTION_OLD halo comm of this level */
+                          PROLONG_SOLUTION    /*!< full MG: SetProlongated_Solution (coarse Solution -> fine children) */ };
   /*!
    * \brief True if the transfer operators between this (fine) level and coarse run on the device; coarse == nullptr:
    *        this level's point data (LocalCFL) is device-resident. Side-effect free, every thread may call it.

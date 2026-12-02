@@ -1,0 +1,12 @@
+MGLEVEL=0: 0.2180 s/it (iters 10..59), rms[Rho_0] it10 -5.472 -> it59 -5.581
+[KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, secondaries, gradient, limiter, dt, Non_Physical, residual, Jacobian, LinSysSol stay on the device; host copies on demand)
+[KOKKOS_NEMO_LEDGER] MG 0 59 closed iterations (device-resident); non-output iterations >= 1: max HtoD 0.000e+00 B, max DtoH 8.060e+04 B; output iterations: 0, DtoH 0.000e+00 B in total
+MGLEVEL=1: 0.3639 s/it (iters 10..59), rms[Rho_0] it10 -5.463 -> it59 -5.553
+[KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, secondaries, gradient, limiter, dt, Non_Physical, residual, Jacobian, LinSysSol stay on the device; host copies on demand)
+[KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfers)
+[KOKKOS_NEMO_LEDGER] MG 0 119 closed iterations (device-resident); non-output iterations >= 1: max HtoD 6.800e+02 B, max DtoH 8.060e+04 B; output iterations: 0, DtoH 0.000e+00 B in total
+MGLEVEL=2: 0.3989 s/it (iters 10..59), rms[Rho_0] it10 -5.461 -> it59 -5.549
+[KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, secondaries, gradient, limiter, dt, Non_Physical, residual, Jacobian, LinSysSol stay on the device; host copies on demand)
+[KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfers)
+[KOKKOS_NEMO] MG level 2 device-resident state: ON (device MG transfers)
+DONE

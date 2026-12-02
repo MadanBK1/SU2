@@ -1,0 +1,15 @@
+sc_mg1 [super_cat | MGLEVEL= 1]: OVERALL: PASS [KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfer
+sc_mg2 [super_cat | MGLEVEL= 2]: OVERALL: PASS [KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfer
+sc_mg2w [super_cat | MGLEVEL= 2;MGCYCLE= W_CYCLE]: OVERALL: PASS [KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfer
+sc_mg1_fgmres [super_cat | MGLEVEL= 1;LINEAR_SOLVER= FGMRES]: OVERALL: PASS [KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfer
+axi_mg1 [axi_visccone | MGLEVEL= 1]: OVERALL: PASS [KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfer
+pcat_mg1 [partial_cat | MGLEVEL= 1]: OVERALL: PASS [KOKKOS_NEMO] MG level 1 device-resident state: ON (device MG transfer
+DONE
+sc_fmg2 [super_cat | MGLEVEL= 2;MGCYCLE= FULLMG_CYCLE;ITER= 250]: OVERALL: FAIL | [KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, seco;[KOKKOS_NEMO] MG level 1 device-resident state: ON (device M;[KOKKOS_NEMO] MG level 2 device-resident state: ON (device M;
+iw_mg [invwedge_ausm | MGLEVEL= 2]: OVERALL: PASS | [KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, seco;[KOKKOS_NEMO] MG level 1 device-resident state: ON (device M;[KOKKOS_NEMO] MG level 2 device-resident state: ON (device M;
+iw_fmg [invwedge_ausm | MGLEVEL= 2;MGCYCLE= FULLMG_CYCLE;ITER= 250]: OVERALL: FAIL | [KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, seco;[KOKKOS_NEMO] MG level 1 device-resident state: ON (device M;[KOKKOS_NEMO] MG level 2 device-resident state: ON (device M;
+DONE2
+sc_fmg2 [super_cat | MGLEVEL= 2;MGCYCLE= FULLMG_CYCLE;ITER= 250;CONV_STARTITER= 300]: OVERALL: PASS | [KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, seco;[KOKKOS_NEMO] MG level 1 device-resident state: ON (device M;[KOKKOS_NEMO] MG level 2 device-resident state: ON (device M;
+iw_fmg [invwedge_ausm | MGLEVEL= 2;MGCYCLE= FULLMG_CYCLE;ITER= 250;CONV_STARTITER= 300]: OVERALL: FAIL | [KOKKOS_NEMO] device-resident state (Step 6): ON (U, V, seco;[KOKKOS_NEMO] MG level 1 device-resident state: ON (device M;[KOKKOS_NEMO] MG level 2 device-resident state: ON (device M;
+DONE3
+iw_fmg205 [invwedge_ausm | MGLEVEL= 2;FULLMG;ITER= 205;CONV_STARTITER= 300]: OVERALL: PASS (250-iteration run: identical to it 219, then the case diverges; NaN handling differs)

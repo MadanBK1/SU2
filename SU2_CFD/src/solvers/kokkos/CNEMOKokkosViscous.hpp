@@ -50,6 +50,8 @@ struct ViscConst {
   int ns, nVar, nPrimVar, nPrimVarGrad, nHeavy;
   bool implicit;
   double Ru; /*!< 1000*UNIVERSAL_GAS_CONSTANT (ComputeViscousJacs_impl) */
+  int diagScatter = 0; /*!< timing diagnosis only (SU2_KOKKOS_NEMO_DIAG_SCATTER), see UpwArgs */
+  bool corrected = true;   /*!< false on coarse MG levels (CAvgGrad_NEMO) */
   bool legacyJac = false; /*!< SU2_NEMO_VISC_JAC_LEGACY=1: corrected Jac_i = Jac_j + UpdateBlocks (old CPU) */
 };
 

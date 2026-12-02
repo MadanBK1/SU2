@@ -1005,6 +1005,13 @@ void CMultiGridIntegration::SetProlongated_Solution(unsigned short RunTime_EqSys
                                                     CGeometry *geo_fine, CGeometry *geo_coarse, CConfig *config) {
   SU2_ZONE_SCOPED
 
+  if (sol_coarse->MG_DeviceTransfer(nullptr)) {
+    /*--- Device-resident coarse level: device copy or host loop on synced arrays (MGDeviceOp::PROLONG_SOLUTION). ---*/
+    SU2_OMP_SAFE_GLOBAL_ACCESS(sol_fine->MG_DeviceOp(CSolver::MGDeviceOp::PROLONG_SOLUTION, sol_coarse, geo_fine,
+                                                     geo_coarse, config, 0.0);)
+    return;
+  }
+
   SU2_OMP_FOR_STAT(roundUpDiv(geo_coarse->GetnPointDomain(), omp_get_num_threads()))
   for (auto Point_Coarse = 0ul; Point_Coarse < geo_coarse->GetnPointDomain(); Point_Coarse++) {
     for (auto iChildren = 0u; iChildren < geo_coarse->nodes->GetnChildren_CV(Point_Coarse); iChildren++) {

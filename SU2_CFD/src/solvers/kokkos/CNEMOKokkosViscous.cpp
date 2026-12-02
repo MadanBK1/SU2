@@ -71,16 +71,17 @@ KOKKOS_INLINE_FUNCTION void ViscousEdge(const EdgeArgs& a, const unsigned long i
   const ViscPoint pi = point(iPoint), pj = point(jPoint);
 
   double Flux[MAXV], Jac_i[MAXV * MAXV], Jac_j[MAXV * MAXV];
-  AvgGradResidual<ND, NSC>(a.c, true, &a.coord(iPoint, 0), &a.coord(jPoint, 0), &a.edge_normal(iEdge, 0), pi, pj, Flux,
+  AvgGradResidual<ND, NSC>(a.c, a.c.corrected, &a.coord(iPoint, 0), &a.coord(jPoint, 0), &a.edge_normal(iEdge, 0), pi, pj, Flux,
                       Jac_i, Jac_j);
 
   if (ResidualNaN2(implicit, nVar, Flux, Jac_i, Jac_j)) return;
+  if (a.c.diagScatter == 2) return; /*--- timing diagnosis: results discarded ---*/
 
   /*--- LinSysRes.SubtractBlock(iPoint), AddBlock(jPoint). ---*/
   for (int iVar = 0; iVar < nVar; iVar++) nemo_edge::Sub<ATOMIC>(&a.res(iPoint, iVar), Flux[iVar]);
   for (int iVar = 0; iVar < nVar; iVar++) nemo_edge::Add<ATOMIC>(&a.res(jPoint, iVar), Flux[iVar]);
 
-  if (!implicit) return;
+  if (!implicit || a.c.diagScatter == 1) return;
 
   /*--- Jacobian.UpdateBlocksSub(iEdge, iPoint, jPoint, jacobian_i, jacobian_j) (legacy: UpdateBlocks). ---*/
   const unsigned long bs = static_cast<unsigned long>(nVar) * nVar;
@@ -175,6 +176,8 @@ void CNEMOKokkosData::ComputeViscousResidual(const ViscousParams& p, bool upload
   a.c.implicit = p.implicit;
   a.c.Ru = 1000.0 * UNIVERSAL_GAS_CONSTANT;
   a.c.legacyJac = nemo_visc::ViscJacLegacyEnv();
+  a.c.corrected = p.corrected;
+  if (const char* d = std::getenv("SU2_KOKKOS_NEMO_DIAG_SCATTER")) a.c.diagScatter = std::atoi(d);
   a.edge_nodes = geo.edge_nodes;
   a.edge_nnz = geo.edge_nnz;
   a.edge_normal = geo.edge_normal;

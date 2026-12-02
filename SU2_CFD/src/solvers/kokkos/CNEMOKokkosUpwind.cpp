@@ -191,12 +191,13 @@ KOKKOS_INLINE_FUNCTION void UpwindEdge(const UpwArgs& a, const unsigned long iEd
     }
   }
   if (err) return;
+  if (a.diagScatter == 2) return; /*--- timing diagnosis: results discarded ---*/
 
   /*--- LinSysRes.AddBlock(iPoint), SubtractBlock(jPoint). ---*/
   for (int iVar = 0; iVar < nVar; iVar++) nemo_edge::Add<ATOMIC>(&a.res(iPoint, iVar), Flux[iVar]);
   for (int iVar = 0; iVar < nVar; iVar++) nemo_edge::Sub<ATOMIC>(&a.res(jPoint, iVar), Flux[iVar]);
 
-  if (!a.implicit) return;
+  if (!a.implicit || a.diagScatter == 1) return;
 
   /*--- Jacobian.UpdateBlocks(iEdge, iPoint, jPoint, Ji, Jj). ---*/
   const unsigned long bs = static_cast<unsigned long>(nVar) * nVar;
@@ -373,6 +374,7 @@ CNEMOKokkosData::UpwindResult CNEMOKokkosData::ComputeUpwindResidual(const Upwin
   a.nElNum = p.nElNumerics;
   a.scheme = static_cast<int>(p.scheme);
   a.implicit = p.implicit;
+  if (const char* d = std::getenv("SU2_KOKKOS_NEMO_DIAG_SCATTER")) a.diagScatter = std::atoi(d);
   a.muscl = p.muscl;
   a.limiter = p.limiter;
   a.vanAlbada = p.vanAlbada;
