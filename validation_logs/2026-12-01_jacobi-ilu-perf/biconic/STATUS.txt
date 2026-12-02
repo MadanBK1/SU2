@@ -1,0 +1,5 @@
+2026-12-02T17:10:44-05:00 start
+2026-12-02T17:13:07-05:00 solve probe 143s REJECT: rms[Rho_0] ended at 0.45, 3.7 orders above its early peak -3.20 (diverged)
+2026-12-02T17:13:07-05:00 probe: rms[Rho_0] start -3.249640966, last-100 min 0.1659239432
+2026-12-02T17:13:07-05:00 STOP: biconic does not converge at CFL 3 (probe) - not run
+DONE

@@ -176,6 +176,17 @@ reads `GXX`, `GCC`, `CUDA_HOME`, `MESH_DIR`, `RUN_DIR`, `JOBS` from the environm
 | benchmark numbers noisy / jump mid-scan | binary relinked or CPU jobs on same cores | §2 / §7 |
 | `compare_jacobi.py` KeyError 'Pressure' / empty surface CSV | NEMO restart has no Pressure; axi surface empty | fixed (density-sum shock detector, skip empty surface) |
 
+- Wall HF still drifting at rms[Rho_0] = -8 (3-22% on fine meshes) -> iterative, not mesh, error. Converge to ~-10/-11
+  (restart from restart_flow.dat) before comparing HF; CD / stand-off are fine at -8. (2026-12-02, deep_conv/)
+- Inviscid NEMO (MARKER_EULER walls: invwedge, biconic) linear solve fails at CFL >= 5 (lin res ~1) -> residual flat or
+  diverging; SU2-base host AND kokkos same -> pre-existing. Use fixed CFL 3 (wedge OK; biconic still diverges).
+- invwedge_*.cfg strips: never sed-delete /^CONV_/ (kills CONV_NUM_METHOD_FLOW -> "missing CONV_NUM_METHOD_FLOW").
+- MMG whole-domain adaptation (su2_mmg_adapt_any.py) diverges if --hmin is far below the input spacing (1e-5 -> 15-40 um
+  edges, min angle 0.2-0.6 deg). Use hmin ~ input spacing / 20 (wedge 2e-4), aniso cap 5, --norm-p 1. Reject < ~2 deg.
+- Second order (MSW + Venkat-Wang 0.05) on the cylinder diverges at it 2000-5000 from a wall hot spot on the shoulder
+  (86-110 deg, T_ve first). Not WLS (Green-Gauss worse), not limiter strength (0.5 worse). LIMITER_ITER= 2000 converges
+  (2810 it, 227 s) but 1000 / 3000 diverge and the converged answer depends on the freeze point -> workaround only.
+
 ## 9. Analysis tools (currently `validation_logs/2026-12-01_jacobi-ilu/scripts/`; paths inside default to the
 reference machine — override via the variables at the top of each script)
 `vtu_diag.py` (field extremes + locations), `resid_locate.py` (residual share by region), `compare_jacobi.py`

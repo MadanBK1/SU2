@@ -1,0 +1,5 @@
+2026-12-02T12:23:52-05:00 start
+2026-12-02T12:23:52-05:00 first-iteration rms[Rho_0]      -0.9181687545 -> target -7
+2026-12-02T12:25:38-05:00 solve o1/struct_25.8k 106s REJECT: log contains 'Error Exit'
+2026-12-02T12:27:16-05:00 ABORTED: first-order base diverged from iteration 0 (linear solver not converging); diagnosing with wedge_diag.sh
+DONE

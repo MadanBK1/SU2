@@ -1,0 +1,4 @@
+valid: 100651 nodes, 18000 quads + 164000 tris (area 1.1440780238e-01 = base)
+solve 169 s rc 0
+ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/tri_control/run: 1870 iterations, rms[Rho_0] -8.00
+DONE

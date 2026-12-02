@@ -1,0 +1,8 @@
+2026-12-02T17:49:10-05:00 freeze2000_deep 458s it 5691 rho0 -11.00 HF 1073.4 (500 before 1073.4) CD 0.12607 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/so2_diag/freeze2000_de
+2026-12-02T17:57:25-05:00 freeze1000 494s it 5262 rho0 12.89 HF -2091646.4 (500 before 1897491.8) CD 0.61588 | REJECT: log contains 'Error Exit'
+2026-12-02T18:06:46-05:00 freeze3000 561s it 6028 rho0 13.24 HF 44549.1 (500 before 33634.5) CD 1.47272 | REJECT: log contains 'Error Exit'
+2026-12-02T18:10:39-05:00 wall05_freeze2000 233s it 2807 rho0 -8.00 HF 1058.9 (500 before 1110.9) CD 0.12398 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/so2_diag/wall05_freeze
+2026-12-02T18:21:39-05:00 wall05_freeze2000_deep 660s it 7450 rho0 -11.00 HF 1104.4 (500 before 1104.4) CD 0.12620 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/so2_diag/wall05_freeze
+2026-12-02T18:44:37-05:00 freeze2000_cpu (10 MPI) 1378s it 2847 rho0 -8.00 HF 1030.3 (500 before 1073.6) CD 0.12371 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/so2_diag/freeze2000_cp
+2026-12-02T18:45:38-05:00 report done
+DONE

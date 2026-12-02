@@ -1,0 +1,2 @@
+wrote /home/mpr7366/software/AgenticTest/kk/refine_large/meshes/cyl_201x126_A3B8_b25_e20.su2: 25326 points, 25000 quads, first wall spacing 5.498e-05 m (stagnation line)
+wrote /home/mpr7366/software/AgenticTest/kk/refine_large/meshes/cyl_1269x635_A3B8_b25_e20.su2: 805815 points, 803912 quads, first wall spacing 1.067e-05 m (stagnation line)

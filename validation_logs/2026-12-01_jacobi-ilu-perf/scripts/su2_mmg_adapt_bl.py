@@ -27,6 +27,7 @@ from su2_mmg_adapt import (read_vtu, tri_areas, min_angles, unique_edges, recove
 from adapt_checks import (AdaptError, validate_mesh, check_vtu_matches_mesh, check_sensor,  # noqa: E402
                           check_target, fresh_output, match_interface, check_interface_edges)
 from hessian import quad_hessian, abs_metric, combine, mirror_hessian  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'r_adapt_review'))
 
 
 def read_mesh(path):
@@ -117,10 +118,16 @@ def dump_metric(path, P, T, M, Habs, names, flds):
         f.write("VECTORS dir_h_min double\n"); np.savetxt(f, np.column_stack([R[:, :, 1], np.zeros(len(P))]), fmt='%.6e')
 
 
-def metric(pts, tris, Habs, N, hmin, hmax, aniso, how='sum'):
+def metric(pts, tris, Habs, N, hmin, hmax, aniso, how='sum', norm_p=None):
     areas = np.abs(tri_areas(pts, tris))
     vol = np.bincount(tris.ravel(), np.repeat(areas / 3.0, 3), len(pts))
     Hs = combine(Habs, how)
+    if norm_p is not None:   # opt-in multiscale Lp normalisation (r_adapt_review/metric_lp.py); default path unchanged
+        from metric_lp import metric_from_hessian
+        try:
+            return metric_from_hessian(Hs, vol, N, hmin, hmax, aniso, float(norm_p))
+        except ValueError as e:
+            raise AdaptError("Lp metric: %s" % e)
     lam, R = np.linalg.eigh(Hs)
     lam = np.maximum(lam, 0.0)
     lo, hi, r2 = 1.0 / hmax ** 2, 1.0 / hmin ** 2, 1.0 / aniso ** 2
@@ -163,6 +170,8 @@ def main():
     ap.add_argument('--dump-metric', default=None,
                     help='write the adaptation criteria (per-sensor |H|, requested sizes h_min/h_max, stretching, '
                          'direction) on the region being adapted to this legacy .vtk file (ParaView)')
+    ap.add_argument('--norm-p', choices=['1', '2', '4', 'inf'], default=None,
+                    help='opt-in multiscale Lp normalisation det(|H|)^(-1/(2p+2)) (default: legacy complexity scaling)')
     ap.add_argument('--combine', choices=['sum', 'intersect'], default='sum',
                     help='combine the per-sensor metrics by summation (default) or metric intersection')
     a = ap.parse_args()
@@ -283,7 +292,7 @@ def main():
     n_req = len(np.unique(E[Rf != 4]))
     check_target(Neff, n_req, float(np.abs(tri_areas(op, ot)).sum()), a.hmin, a.hmax)
     for attempt in range(5):   # MMG's vertex count is not exactly the metric complexity: rescale until within 5%
-        M, C = metric(op, ot, [H[on] for H in Habs], Neff, a.hmin, a.hmax, a.max_aniso, a.combine)
+        M, C = metric(op, ot, [H[on] for H in Habs], Neff, a.hmin, a.hmax, a.max_aniso, a.combine, a.norm_p)
         write_sol(fsol, M)
         if a.dump_metric:
             dump_metric(a.dump_metric, op, ot, M, [H[on] for H in Habs], a.fields.split(','), [f[on] for f in flds])

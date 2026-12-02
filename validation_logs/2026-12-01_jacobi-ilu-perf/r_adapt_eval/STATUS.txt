@@ -1,0 +1,16 @@
+2026-12-02T09:40:04-05:00 start
+2026-12-02T09:43:20-05:00 split_forward adapt 1s solve 179s iters 2111 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/split_forward/run: 2111 iterations, rms[Rho_0] -8.00
+2026-12-02T09:46:57-05:00 split_backward adapt 1s solve 200s iters 2029 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/split_backward/run: 2029 iterations, rms[Rho_0] -8.00
+2026-12-02T09:50:06-05:00 split_alternating adapt 1s solve 172s iters 1679 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/split_alternating/run: 1679 iterations, rms[Rho_0] -8.00
+2026-12-02T09:53:22-05:00 ra_default adapt 2s solve 172s iters 2204 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/ra_default/run: 2204 iterations, rms[Rho_0] -8.00
+2026-12-02T09:56:59-05:00 ra_relax1 adapt 2s solve 193s iters 2525 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/ra_relax1/run: 2525 iterations, rms[Rho_0] -8.00
+2026-12-02T10:00:38-05:00 ra_ws25 adapt 2s solve 196s iters 2564 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/ra_ws25/run: 2564 iterations, rms[Rho_0] -8.00
+2026-12-02T10:04:10-05:00 ra_wl25 adapt 2s solve 188s iters 2500 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/ra_wl25/run: 2500 iterations, rms[Rho_0] -8.00
+2026-12-02T10:07:51-05:00 ra_relax1_c2 adapt 2s solve 197s iters 2620 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/ra_relax1_c2/run: 2620 iterations, rms[Rho_0] -8.00
+2026-12-02T10:10:54-05:00 wall2_0.5 adapt 2s solve 160s iters 2027 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/wall2_0.5/run: 2027 iterations, rms[Rho_0] -8.00
+2026-12-02T10:13:57-05:00 wall2_0.25 adapt 1s solve 159s iters 2048 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/wall2_0.25/run: 2048 iterations, rms[Rho_0] -8.00
+2026-12-02T10:17:32-05:00 wall05_ra adapt 2s solve 189s iters 2515 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/wall05_ra/run: 2515 iterations, rms[Rho_0] -8.00
+2026-12-02T10:23:28-05:00 mmg_lp1 adapt 37s solve 303s iters 2813 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/mmg_lp1/run: 2813 iterations, rms[Rho_0] -8.00
+2026-12-02T10:30:04-05:00 mmg_lp2 adapt 38s solve 342s iters 3184 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/radapt_eval/mmg_lp2/run: 3184 iterations, rms[Rho_0] -8.00
+2026-12-02T10:31:13-05:00 report done
+DONE

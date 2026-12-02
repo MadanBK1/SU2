@@ -1,0 +1,12 @@
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_25.8k 13 ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_25.8k
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_102k 71 ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_102k
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_408k 624 ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_408k
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/legacy_a15_c1/adapt 7
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/legacy_a15_c1/run 14 REJECT
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/lp1_a15_c1/adapt 8
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/lp1_a15_c1/run 27 REJECT
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/lp2_a15_c1/adapt 8
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/lp2_a15_c1/run 22 REJECT
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/lp1_a5_c1/adapt 7
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/lp1_a5_c1/run 48 REJECT
+/home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o2/struct_25.8k 431 REJECT

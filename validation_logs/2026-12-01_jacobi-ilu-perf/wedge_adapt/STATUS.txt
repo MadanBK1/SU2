@@ -1,0 +1,13 @@
+2026-12-02T16:29:58-05:00 start
+2026-12-02T16:29:58-05:00 first-iteration rms[Rho_0]      -0.9181687545 -> target -6
+2026-12-02T16:30:11-05:00 solve o1/struct_25.8k 13s ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_25.8k: 779 iterations, rms[Rho_0] -6.01
+2026-12-02T16:31:22-05:00 solve o1/struct_102k 71s ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_102k: 1454 iterations, rms[Rho_0] -6.00
+2026-12-02T16:41:46-05:00 solve o1/struct_408k 624s ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/wedge_adapt/o1/struct_408k: 2739 iterations, rms[Rho_0] -6.00
+2026-12-02T16:42:07-05:00 solve legacy_a15_c1/run 14s REJECT: log contains 'Error Exit'
+2026-12-02T16:42:42-05:00 solve lp1_a15_c1/run 27s REJECT: log contains 'Error Exit'
+2026-12-02T16:43:12-05:00 solve lp2_a15_c1/run 22s REJECT: log contains 'Error Exit'
+2026-12-02T16:44:07-05:00 solve lp1_a5_c1/run 48s REJECT: log contains 'Error Exit'
+2026-12-02T16:44:22-05:00 order 1 report done
+2026-12-02T16:51:34-05:00 solve o2/struct_25.8k 431s REJECT: not converged: rms[Rho_0] -2.71 > target -6.00 after 20000 iterations
+2026-12-02T16:55:44-05:00 stopped: o1 done, o1 adaptation diverged (hmin 1e-5), o2 base not converging -> wedge_adapt2.sh
+DONE

@@ -1,3 +1,13 @@
 2026-12-02T08:00:33-05:00 start
 2026-12-02T08:07:48-05:00 a15_h020_g13 adapt 37s solve 397s rc=0 nodes 100651 -> 100642 (layer 18446 + outer 82196); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a15_h020_g13/run: 4077 iterations, rms[Rho_0] -8.00
 2026-12-02T08:15:41-05:00 a10_h020_g13 adapt 37s solve 435s rc=0 nodes 100651 -> 101074 (layer 18446 + outer 82628); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a10_h020_g13/run: 4039 iterations, rms[Rho_0] -8.00
+2026-12-02T08:23:04-05:00 a05_h020_g13 adapt 37s solve 404s rc=0 nodes 100651 -> 102036 (layer 18446 + outer 83590); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a05_h020_g13/run: 3718 iterations, rms[Rho_0] -8.00
+2026-12-02T08:27:39-05:00 a01_h020_g13 adapt 37s solve 237s rc=0 nodes 100651 -> 103563 (layer 18446 + outer 85117); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a01_h020_g13/run: 2224 iterations, rms[Rho_0] -8.00
+2026-12-02T08:35:30-05:00 a15_h005_g13 adapt 37s solve 433s rc=0 nodes 100651 -> 100273 (layer 18446 + outer 81827); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a15_h005_g13/run: 3953 iterations, rms[Rho_0] -8.00
+2026-12-02T08:43:11-05:00 a10_h005_g13 adapt 37s solve 423s rc=0 nodes 100651 -> 100808 (layer 18446 + outer 82362); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a10_h005_g13/run: 3906 iterations, rms[Rho_0] -8.00
+2026-12-02T08:50:22-05:00 a05_h005_g13 adapt 36s solve 394s rc=0 nodes 100651 -> 101493 (layer 18446 + outer 83047); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a05_h005_g13/run: 3618 iterations, rms[Rho_0] -8.00
+2026-12-02T08:55:10-05:00 a01_h005_g13 adapt 37s solve 250s rc=0 nodes 100651 -> 103136 (layer 18446 + outer 84690); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a01_h005_g13/run: 2328 iterations, rms[Rho_0] -8.00
+2026-12-02T09:02:40-05:00 a10_h005_g11 adapt 44s solve 405s rc=0 nodes 100651 -> 104066 (layer 18446 + outer 85620); elements | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a10_h005_g11/run: 3688 iterations, rms[Rho_0] -8.00
+2026-12-02T09:10:24-05:00 a10_h005_g15 adapt 36s solve 427s rc=0 nodes 100651 -> 98211 (layer 18446 + outer 79765); elements: | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/phase3/a10_h005_g15/run: 4045 iterations, rms[Rho_0] -8.00
+2026-12-02T09:11:16-05:00 report rc=0
+DONE

@@ -219,3 +219,98 @@ Cool-GPU benchmark (bench_stage1/raw.txt, 2 rounds identical): best stack 0.5M 0
 - 12-02 07:59 overnight: C: |---|---|---|---| | c0 | 4.4x | 5.2x | 2006 / 1636 | | c1 | 4.7x | 7.3x | 4077 / 2897 | 
 - 12-02 08:00 phase3_study.sh started (aniso x hmax x hgrad variants)
 - 12-02 08:30 pushed overnight tools/results + --dump-metric for review (GPT); phase3 study still running
+- 12-02 09:11 phase3_study.sh done: phase3/QUALITY.md, phase3/ACCURACY.md
+- 12-02 09:14 tri_control done: tri_control/RESULT.md (element-type control test)
+- 12-02 09:15 early_so.sh started (early adaptation, second order MSW+Wang)
+- 12-02 09:15 Phase 3 study done (10 variants, all ACCEPT): no variant beats the structured base on CD (+1.12%; adapted
+  +2.17..+3.36%); stretch cap 1 converges in 2224-2328 it (base 2006, cap 15 4077); hgrad 1.1 best stand-off 36.24 mm.
+- 12-02 09:17 ELEMENT-TYPE HYPOTHESIS REFUTED (tri_control): base mesh with outer quads split to triangles, same nodes:
+  CD +1.05%, stand-off 35.93 mm, HF -17.9%, 1870 it (base quads +1.12%, 36.32, -18.3%, 2006 it). Triangles are not the
+  cause; the MMG metric node placement is.
+- 12-02 09:20 Reviewing ChatGPT r_adapt_review (ea319fd, fast-forwarded): tests 5/5 pass; on the real mesh shock detection
+  correct (symmetric, within 0.1 mm at stagnation); r-adapt step backtracked to 0.3 (relax 1.0 -> 0.5: target violates
+  growth 1.5), +1 node in the +-2 mm shock band; redistribute_wall REJECTS both 0.5x/0.25x on the real mesh (interface
+  ratio 1.51 / 2.04: last-layer spacing not constrained) -> corrected r_adapt_eval/wall_2sided.py. --norm-p (Lp,
+  opt-in) wired into su2_mmg_adapt_bl.py. radapt_cfd.sh queued after early_so (14 runs, same 100,651 nodes).
+- 12-02 09:39 early_so.sh done: early_so/RESULT.md, STATUS.txt
+- 12-02 09:40 radapt_cfd.sh started (review of ea319fd r-adaptation, controlled CFD)
+- 12-02 10:31 radapt_cfd.sh done: r_adapt_eval/ACCURACY.md, QUALITY.md, TIMES.txt
+- 12-02 10:31 early_so.sh started (early adaptation, second order MSW+Wang)
+- 12-02 10:31 radapt_cfd.sh done, 13/13 ACCEPT (r_adapt_eval/ACCURACY.md, QUALITY.md, TIMES.txt). vs 0.5M, base 100k
+  CD +1.12% / stand-off 36.32 mm / HF -18.3% / Mach L1 3.82e-3 / 2006 it / 158 s (clean rerun):
+  * split controls (their 3 diagonals): CD +1.01..1.26%, 1679-2111 it -> topology not the cause (confirms tri_control)
+  * r-adapt (ChatGPT, 4 variants + cycle 2): CD +1.11..1.15%, stand-off 36.20-36.22, Mach L1 2.83-3.11e-3 (-19..-26%),
+    HF -18.7..-19.1%, 2204-2620 it (+10..30%), adapt 2 s; cycle 2 changes nothing -> first adaptation that is not worse,
+    small gain in the field / stand-off, neutral drag, slightly worse HF
+  * wall spacing (corrected 2-sided): first cell 0.5x HF -16.1%, 0.25x -15.0% (from -18.3), CD +1.00/+1.06%, same it ->
+    wall spacing explains only ~3 of the 18 points of HF deficit
+  * MMG Lp1 (aniso 5): CD +1.53% (legacy L-inf +3.2%), stand-off 36.03 (closest of all 100k meshes), Mach L1 2.49e-3 (best),
+    HF -19.4%, 2813 it; Lp2 CD +1.99%. Lp halves the MMG drag error but still worse than the structured base on CD.
+- 12-02 11:06 early_so.sh_cfl10 done: early_so_cfl10/RESULT.md, STATUS.txt
+- 12-02 12:18 ref1m.sh done: ref1m/RESULT.md (25k/100k/0.5M/0.8M structured family)
+- 12-02 12:18 wedge_study.sh started (inviscid wedge, exact reference)
+- 12-02 12:23 wedge_study.sh started (inviscid wedge, exact reference)
+- 12-02 wedge_study aborted: first-order 25.8k wedge diverged from it 0 (lin res ~1, CFL 5); wedge_diag.sh probes; deep_conv.sh starts
+- 12-02 early_so_cfl10 (second order MSW+Wang, CFL cap 10): base 100k still DIVERGES (it 4706; cap 25: 5098) -> CFL is
+  not the cause on the structured mesh. Early-adapted mesh (3 cycles x 1500 it): NO divergence in 15000 it but stalls at
+  rms -6.38 (REJECT by gate). Its unconverged solution vs 0.5M: CD -0.77%, stand-off 35.78 mm, Mach L1 1.58e-3 (best of
+  all 100k runs, first order base 3.82e-3), HF -21.9%. Second order is stable only on the adapted mesh at CFL 10.
+- 12-02 ref1m: 25k (201x126) 1215 it 25 s; 0.8M (1269x635) 6246 it 4164 s, both ACCEPT. Family at -8:
+  CD 0.12835 / 0.12634 / 0.12494 / 0.12499 (converged ~0.1250, 100k +1.1%); stand-off 37.09 / 36.32 / 35.49 / 35.53 mm;
+  HF 1011 / 1060 / 1298 / 1220 = NON-MONOTONIC.
+- 12-02 FINDING: HF is not iteratively converged at rms[Rho_0] = -8: over the last ~10% of iterations HF still falls
+  1% (25k), 3% (100k), 9% (0.5M), 6% (0.8M); CD wobbles +-0.4% on 0.5M/0.8M. The "-18% HF" of every earlier comparison is
+  mostly the 0.5M reference being unconverged. -> deep_conv.sh: restart 9 key runs to -11, report vs 0.8M.
+- 12-02 12:43 deep_conv.sh started (restart key runs to -11: HF iterative convergence)
+- 12-02 wedge_diag: CFL>=5 linear solve fails on CPU (no Kokkos) too -> case stiffness, not GPU; CFL 1/3 converge. wedge_study requeued with fixed CFL 3, target 5 orders, after deep_conv
+- 12-02 deep_conv (partial): restart to -11. 25k HF 1011->1009.1, CD 0.12845; 100k HF 1060->1044.1, CD 0.12662;
+  0.5M (at -10.45, +7000 it) HF 1298.5->1061.2, CD 0.12494->0.12539. => the "-18% HF" was iterative error of the 0.5M
+  reference; 100k base vs converged 0.5M: HF ~-1.6%, CD ~+1.0%. rms[Rho_0] = -8 is NOT a sufficient stop for wall HF on
+  fine meshes (need ~-10 or an HF Cauchy criterion). All earlier HF comparisons must be re-judged on converged values.
+- 12-02 deep_conv 0.5M: 8000 more it, rms -10.60, HF 1060.9 (flat), CD 0.12542 (was 1298.5 / 0.12494 at -8).
+- 12-02 biconic set-up: make_biconic_mesh.py (15/30 deg, 25k/100k/400k via refine_quad_su2), biconic_exact.py (Taylor-
+  Maccoll, self-test vs Anderson M2/10deg: 31.21 deg, 1.293, 1.834 PASS; M5/15deg: 20.03 deg, p_c/p_inf 3.699).
+  Inviscid NEMO probes (biconic/diag, 300 it): residual does not fall at CFL 5 with AUSM/MSW, planar/axi, Euler/sym
+  axis; SU2-base (unchanged origin) host AND kokkos fail the same way -> PRE-EXISTING solver behaviour, not our GPU work.
+  biconic_study.sh queued after wedge (fixed CFL 3, gated on a 3000-it probe).
+- 12-02 16:29 deep_conv.sh done: deep_conv/RESULT.md (all vs 0.8M at -11)
+- 12-02 16:29 wedge_study.sh started (inviscid wedge, exact reference)
+- 12-02 deep_conv done (deep_conv/RESULT.md, vs 0.8M at -10.5): 100k base HF -2.0% CD +1.1%; wall2_0.5 HF +0.8%;
+  wall2_0.25 +2.4%; r-adapt / MMG Lp1 / MMG legacy all HF -2.0% (adaptation does not change HF); field Mach L1: base
+  3.16e-3, r-adapt 2.09e-3, Lp1 1.81e-3, legacy 4.23e-3; CD: base 0.12662, ra 0.12655, Lp1 0.12699, legacy 0.12899.
+  Extrapolated (first order, two pairs agree): CD ~0.1244, HF ~1075-1081.
+- 12-02 wedge o1 structured 25.8k/102k/408k ACCEPT (shock angle 19.388/19.385/19.381 vs exact 19.376, ramp p within
+  0.01%). All adapted runs diverged: hmin 1e-5 -> 15-40 um edges (min angle 0.6 deg). hmin 2e-4 fixes it: Lp1 a5 at 26k
+  p L1 2.52e-3 (structured 408k 1.98e-3, 102k 3.82e-3), shock width 1.23 mm (408k 1.77), 23 s vs 618 s.
+  Second order: struct 25.8k does not converge (-2.71 after 20000 it); o2 stopped. -> wedge_adapt2.sh, then biconic (hmin 5e-5).
+- 12-02 second-order divergence located (early_so*/ref_base snapshots): NOT the bow shock. Blow-up starts at the wall on
+  the shoulder, 86-110 deg from stagnation, r/R 1.0-1.07; T_ve rises first (302 -> 420 K, T_tr 616 K) then 80,000 K.
+  Hypothesis: reconstruction overshoot in stretched wall cells (WLS) + limiter. so2_diag.sh queued after biconic:
+  control / GREEN_GAUSS recon / Venkat 0.5 / limiter frozen at 2000 / GG + Venkat 0.5 (CFL cap 10, 8000 it).
+- 12-02 17:10 wedge_adapt2.sh done: wedge_adapt/RESULT_o1_hmin.md
+- 12-02 17:10 biconic_study.sh started
+- 12-02 17:13 so2_diag.sh started (second-order divergence tests)
+- 12-02 wedge_adapt2 (hmin 2e-4, RESULT_o1_hmin.md): Lp1 a5 c1 p L1 2.52e-3 (23 s), c2 8.75e-4 / shock width 0.42 mm (45 s)
+  = 2.3x better than structured 408k (1.98e-3, 618 s) at 26k nodes. legacy a5 c1 2.08e-3. Failures track min angle:
+  lp1 a15 (0.23 deg) diverged, legacy a5 c2 (1.41 deg) diverged, lp2 a5 (3.55 deg) stalled at -2.35. -> adaptation
+  needs a min-angle guard / aniso cap 5; Lp1 is the robust choice.
+- 12-02 biconic probe at CFL 3: diverged (rms 0.45 after 3000 it, early peak -3.20) -> study not run. Needs set-up work
+  (axis treatment / conditions); deferred.
+- 12-02 so2_diag: control diverged it 5018 (reproduced); GREEN_GAUSS recon diverged earlier (it 2137) -> WLS is not the culprit.
+- 12-02 17:34 so2_diag.sh done: so2_diag/STATUS.txt
+- 12-02 so2_diag done: control div 5018, GREEN_GAUSS div 2137, Venkat 0.5 div 2693, GG+0.5 div 951,
+  LIMITER_ITER= 2000 (limiter frozen) CONVERGES: 2810 it, 227 s, CD 0.12374, stand-off 35.79 mm (0.8M deep 35.77),
+  Mach L1 vs 0.8M 1.40e-3 (first order 3.16e-3), HF 1037 still falling at -8. Cause = limiter dynamics (not WLS
+  gradients). so2_next.sh: deep restart, freeze 1000/3000, wall 0.5x mesh, CPU speed-up.
+- 12-02 17:41 so2_next.sh started (frozen-limiter second order: deep, sensitivity, wall 0.5x, CPU)
+- 12-02 18:45 so2_next.sh done: so2_diag/RESULT.md
+- 12-02 18:45 so2_next done (so2_diag/RESULT.md, vs 0.8M deep): LIMITER_ITER 2000 GPU 2810 it 225 s CD -1.17% Mach L1
+  1.40e-3; CPU 10 MPI 2847 it 1377 s, same answer (CD -1.20%, L1 1.39e-3) -> second-order GPU speed-up 6.1x. Freeze
+  1000 / 3000 DIVERGE. Deep restart (limiter recomputed once at restart, frozen) converges to -11 but to a DIFFERENT
+  answer (CD +0.69%, L1 3.13e-3, HF +0.8%) -> frozen limiter makes the result freeze-point dependent: workaround only.
+  wall 0.5x + SO: -8 CD -0.98%; deep HF +3.7%.
+- 12-02 STATE / NEXT: (1) cylinder production: structured 100k + first wall cell 0.5x, first order, converge to -10
+  (HF +0.8% vs 0.8M, CD +1.1%); (2) adaptation pays off where shocks cross the grid (wedge Lp1 a5 c2 2.3x better than
+  structured 408k at 26k nodes); add a min-angle guard; (3) second order needs a robust limiter strategy (e.g. limiter
+  smoothing / freezing on a residual criterion / positivity fix for T_ve at the wall), not a fixed freeze iteration;
+  (4) biconic needs set-up work (diverges at CFL 3); (5) ChatGPT r-adapt review: r_adapt_eval/REVIEW.md.

@@ -1,0 +1,4 @@
+2026-12-02T11:07:21-05:00 start
+2026-12-02T11:07:47-05:00 201x126 solve 26 s rc 0 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/ref_201x126/run: 1215 iterations, rms[Rho_0] -8.01
+2026-12-02T12:17:13-05:00 1269x635 solve 4164 s rc 0 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/ref_1269x635/run: 6246 iterations, rms[Rho_0] -8.00
+DONE

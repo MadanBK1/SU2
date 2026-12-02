@@ -1,0 +1,11 @@
+2026-12-02T09:15:24-05:00 start (EARLY_IT 1500, aniso 5)
+2026-12-02T09:22:43-05:00 ref base second order rc=1 it 5098 rho0 13.31 rhoE 19.82 HF 202515.2 | REJECT: log contains 'Error Exit'
+2026-12-02T09:24:42-05:00 cycle 0 early solve rc=0 it 1499 rho0 -6.44 rhoE -0.64 HF 1274.1 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle0: 1500 iterations, rms[Rho_0] -6.44
+2026-12-02T09:25:26-05:00 cycle 0 adapt rc=0 nodes 100651 -> 99630 (layer 18446 + outer 81184); elements: 18000 quads + 161958 triangles outer min angle 6.22 deg (input outer 6.78 deg) 
+2026-12-02T09:27:54-05:00 cycle 1 early solve rc=0 it 1499 rho0 -6.87 rhoE -1.10 HF 1041.0 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle1: 1500 iterations, rms[Rho_0] -6.87
+2026-12-02T09:28:38-05:00 cycle 1 adapt rc=0 nodes 99630 -> 102690 (layer 18446 + outer 84244); elements: 18000 quads + 168078 triangles outer min angle 4.91 deg (input outer 6.22 deg) 
+2026-12-02T09:30:51-05:00 cycle 2 early solve rc=0 it 1499 rho0 -7.06 rhoE -1.27 HF 1060.2 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle2: 1500 iterations, rms[Rho_0] -7.06
+2026-12-02T09:31:44-05:00 cycle 2 adapt rc=0 nodes 102690 -> 100939 (layer 18446 + outer 82493); elements: 18000 quads + 164576 triangles outer min angle 5.22 deg (input outer 4.91 deg) 
+2026-12-02T09:38:48-05:00 final second order on mesh_c3.su2 rc=1 it 4259 rho0 12.96 rhoE 19.95 HF 34214.9 | REJECT: log contains 'Error Exit'
+2026-12-02T09:39:17-05:00 report done
+DONE

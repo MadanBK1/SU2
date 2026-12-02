@@ -1,0 +1,11 @@
+2026-12-02T10:31:21-05:00 start (EARLY_IT 1500, aniso 5, CFL cap 10.0)
+2026-12-02T10:37:36-05:00 ref base second order rc=1 it 4706 rho0 13.58 rhoE 19.94 HF 33813.8 | REJECT: log contains 'Error Exit'
+2026-12-02T10:39:28-05:00 cycle 0 early solve rc=0 it 1499 rho0 -6.12 rhoE -0.34 HF 1440.6 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/early_so_cfl10/cycle0: 1500 iterations, rms[Rho_0] -6.12
+2026-12-02T10:40:12-05:00 cycle 0 adapt rc=0 nodes 100651 -> 99849 (layer 18446 + outer 81403); elements: 18000 quads + 162396 triangles outer min angle 6.92 deg (input outer 6.78 deg) 
+2026-12-02T10:42:18-05:00 cycle 1 early solve rc=0 it 1499 rho0 -6.50 rhoE -0.73 HF 1125.8 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/early_so_cfl10/cycle1: 1500 iterations, rms[Rho_0] -6.50
+2026-12-02T10:43:01-05:00 cycle 1 adapt rc=0 nodes 99849 -> 102520 (layer 18446 + outer 84074); elements: 18000 quads + 167738 triangles outer min angle 5.04 deg (input outer 6.92 deg) 
+2026-12-02T10:45:15-05:00 cycle 2 early solve rc=0 it 1499 rho0 -6.91 rhoE -1.13 HF 1094.9 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/early_so_cfl10/cycle2: 1500 iterations, rms[Rho_0] -6.91
+2026-12-02T10:46:09-05:00 cycle 2 adapt rc=0 nodes 102520 -> 101283 (layer 18446 + outer 82837); elements: 18000 quads + 165264 triangles outer min angle 5.66 deg (input outer 5.04 deg) 
+2026-12-02T11:05:56-05:00 final second order on mesh_c3.su2 rc=0 it 14999 rho0 -6.38 rhoE -0.49 HF 1014.2 | REJECT: not converged: rms[Rho_0] -6.38 > target -8.00 after 15000 iterations
+2026-12-02T11:06:26-05:00 report done
+DONE

@@ -1,0 +1,8 @@
+2026-12-02T17:13:46-05:00 start
+2026-12-02T17:20:43-05:00 control 417s it 5018 rho0 min -7.69 last 12.65 HF 94323.7 CD 0.31572 | REJECT: log contains 'Error Exit'
+2026-12-02T17:24:49-05:00 recon_gg 246s it 2137 rho0 min -4.95 last 13.21 HF 13509.1 CD 0.13190 | REJECT: log contains 'Error Exit'
+2026-12-02T17:28:50-05:00 venkat05 240s it 2693 rho0 min -5.39 last 15.35 HF 406377.0 CD 0.17997 | REJECT: log contains 'Error Exit'
+2026-12-02T17:32:37-05:00 freeze2000 227s it 2810 rho0 min -8.00 last -8.00 HF 1037.1 CD 0.12374 | ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/so2_diag/freeze2000: 2810 iterat
+2026-12-02T17:34:39-05:00 gg_venkat05 122s it 951 rho0 min -4.88 last 12.84 HF 3080.2 CD 0.15411 | REJECT: log contains 'Error Exit'
+2026-12-02T17:34:39-05:00 done
+DONE

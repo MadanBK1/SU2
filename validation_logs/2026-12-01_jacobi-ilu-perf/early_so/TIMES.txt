@@ -1,0 +1,8 @@
+solve /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/ref_base 439
+solve /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle0 119
+adapt /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle0 44
+solve /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle1 148
+adapt /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle1 44
+solve /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle2 133
+adapt /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/cycle2 53
+solve /home/mpr7366/software/AgenticTest/kk/refine_large/early_so/final 424
