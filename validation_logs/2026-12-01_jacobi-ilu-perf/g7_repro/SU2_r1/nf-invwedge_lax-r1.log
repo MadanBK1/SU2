@@ -1,0 +1,3 @@
+invwedge_lax ITER 11: field |YES-NO| = 7.709e-15, CPU strict-vs-prod |NO-NO| = 7.541e-15 (ratio 1.02, K 10); history 2.81e-02 vs 2.87e-04: FAIL
+invwedge_lax ITER 100: field |YES-NO| = 7.597e-11, CPU strict-vs-prod |NO-NO| = 2.464e-10 (ratio 0.31, K 10); history 2.71e-02 vs 2.87e-04: FAIL
+NOISEFLOOR OVERALL: FAIL

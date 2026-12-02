@@ -1,0 +1,11 @@
+r1 invwedge_lax ITER 11: field |YES-NO| = 9.217e-15, CPU strict-vs-prod |NO-NO| = 7.541e-15 (ratio 1.22, K 10); history 0.00e+00 vs 0.00e+00: PASS
+r1 invwedge_lax ITER 100: field |YES-NO| = 2.372e-10, CPU strict-vs-prod |NO-NO| = 2.464e-10 (ratio 0.96, K 10); history 0.00e+00 vs 0.00e+00: PASS
+r1 invwedge_mg ITER 11: field |YES-NO| = 1.000e+00, CPU strict-vs-prod |NO-NO| = 1.000e+00 (ratio 1.00, K 10); history 3.57e+00 vs 5.49e+00: PASS
+r1 invwedge_mg ITER 100: field |YES-NO| = 3.908e+00, CPU strict-vs-prod |NO-NO| = 9.999e-01 (ratio 3.91, K 10); history 4.89e+00 vs 5.49e+00: PASS
+r1 invwedge_dyn ITER 16: field |YES-NO| = 6.373e-11, CPU strict-vs-prod |NO-NO| = 7.009e-10 (ratio 0.09, K 10); history 0.00e+00 vs 0.00e+00: PASS
+r2 invwedge_lax ITER 11: field |YES-NO| = 9.217e-15, CPU strict-vs-prod |NO-NO| = 7.541e-15 (ratio 1.22, K 10); history 0.00e+00 vs 0.00e+00: PASS
+r2 invwedge_lax ITER 100: field |YES-NO| = 2.372e-10, CPU strict-vs-prod |NO-NO| = 2.464e-10 (ratio 0.96, K 10); history 0.00e+00 vs 0.00e+00: PASS
+r2 invwedge_mg ITER 11: field |YES-NO| = 1.000e+00, CPU strict-vs-prod |NO-NO| = 1.000e+00 (ratio 1.00, K 10); history 3.57e+00 vs 5.49e+00: PASS
+r2 invwedge_mg ITER 100: field |YES-NO| = 3.908e+00, CPU strict-vs-prod |NO-NO| = 9.999e-01 (ratio 3.91, K 10); history 4.89e+00 vs 5.49e+00: PASS
+r2 invwedge_dyn ITER 16: field |YES-NO| = 6.373e-11, CPU strict-vs-prod |NO-NO| = 7.009e-10 (ratio 0.09, K 10); history 0.00e+00 vs 0.00e+00: PASS
+DONE

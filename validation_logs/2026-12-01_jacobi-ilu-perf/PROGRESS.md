@@ -86,3 +86,33 @@ hot): jac1+REUSE=5 6.68x vs exact GPU.
   frozen/simpler NEMO case that converges to machine level).
 - EW as such is a poor controller for pseudo-transient continuation (it degenerates to a constant loose tolerance);
   next variant: tolerance tied to the CFL / residual-drop history (SER-like), per external review.
+
+## Stage 0: GPU G7 failure classification (g7_repro/, 2026-12-01 21:00-) -- base 9bb0ee061e vs SU2 6ced67a897
+Script `scripts/g7_repro.sh` (invwedge_mg/dyn/lax, 2 rounds per tree, identical build options).
+Perf-branch strict CPU gates (gate_glim/SUMMARY.txt): all 15 GATE lines 0 FAIL (incl. hybrid wide=1/inf/auto).
+- **invwedge_lax: false alarm, pre-existing in the checker.** Fields pass (ratio 1.38 / 0.52). History FAIL comes
+  from one entry: rms[RhoV] at iteration 0 = 10^-13.47 (round-off, flow aligned with x), GPU 10^-13.50. Same on
+  base. With history clamped at 1e-12 the histories are *identical* (0 vs 0) on both trees at ITER 11 and 100.
+  Fix: `HIST_FLOOR` (default -12) in check_noisefloor.sh (applied in SU2-perf; applied to SU2 after the repro ends,
+  copy waiting in ~/check_noisefloor.floor.sh, so the running repro is not changed mid-way).
+- **invwedge_dyn:** base r1 PASS (4.85), SU2 r1 FAIL (40.4; earlier 40.7). History identical; field 2.8e-8 of range
+  vs CPU noise 7e-10. Only startup difference: hybrid ILU auto picked `wide >= 64` on SU2 vs `wide >= 1` on base
+  (timing near-tie). Jacobi code not active. Test with SU2_KOKKOS_ILU_WIDE pinned 1 / 64 on both trees:
+  `scripts/nf_wide.sh` -> g7_repro/nf_wide/RESULT.txt (queued after the repro).
+- **invwedge_mg:** r1 PASS on both trees (1.00 / 1.10); earlier gate FAIL -> run-to-run? round 2 decides.
+- **Round 2 + pinned-WIDE test (23:00):** dyn base r2 PASS 3.99, SU2 r2 PASS 4.66; mg PASS on both trees in both
+  rounds (SU2 r1 it100 lacked the GPU restart -> transient, not reproduced). Pinned SU2_KOKKOS_ILU_WIDE: base w1 FAIL
+  40.7 / w64 PASS 4.5, SU2 w1 PASS 1.04 / w64 FAIL 39.4 -> the WIDE hypothesis is WRONG; the result is random.
+- **Root cause (determinism/RESULT.txt):** 5 identical GPU runs of invwedge_dyn vs run 1, max rel field diff:
+  default (atomic edge) 6.0e-8 1.2e-9 6.8e-10 5.9e-8; ILU persistent 5.9e-8 6.2e-9 6.1e-8 1.2e-7;
+  **EDGE=color 0 0 0 0**; color+persistent 0 0 0 0. => atomic flux scatter (origin default) is non-deterministic;
+  ILU apply is deterministic. Color upwind kernel 7.6 ms vs atomic 3.4 ms per call (2.2x slower) on this mesh.
+- Conclusion: all three G7 failures are pre-existing / test-method issues, none caused by the Jacobi or perf work.
+  Gates with EDGE=color + HIST_FLOOR: nf_color/RESULT.txt (running). Perf idea (Stage 3): deterministic AND fast
+  edge assembly (flux per edge into a buffer, then fixed-order per-node gather) — removes both atomics and colors.
+- **Gates with EDGE=color + HIST_FLOOR (nf_color/RESULT.txt): 10/10 PASS, both rounds bitwise identical.**
+  lax 1.22 / 0.96, dyn 0.09, mg 1.00 / 3.91. Caveat: invwedge_mg is not a discriminating gate — even CPU
+  strict-vs-prod differs by 1.0 of range (and ~5 decades in history) at ITER 11/100, i.e. the case amplifies any
+  rounding difference to O(1); treat it as a smoke test only.
+- [x] Stage 0 GPU-gate classification DONE. Remaining Stage 0: strict-MPI np2 gates in SU2-perf; hot/converged
+  checks of warp + register kernels on 0.5M/1M/2M; a deeply convergent verification case.

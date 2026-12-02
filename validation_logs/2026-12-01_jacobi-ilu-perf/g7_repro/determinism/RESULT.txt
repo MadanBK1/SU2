@@ -1,0 +1,4 @@
+SU2_KOKKOS_ILU_APPLY-persistent                              max rel diff vs run1: 5.88e-08 6.18e-09 6.07e-08 1.19e-07
+SU2_KOKKOS_NEMO_EDGE-color                                   max rel diff vs run1: 0.00e+00 0.00e+00 0.00e+00 0.00e+00
+SU2_KOKKOS_NEMO_EDGE-color_SU2_KOKKOS_ILU_APPLY-persistent   max rel diff vs run1: 0.00e+00 0.00e+00 0.00e+00 0.00e+00
+default                                                      max rel diff vs run1: 6.03e-08 1.17e-09 6.80e-10 5.89e-08

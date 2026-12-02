@@ -24,6 +24,8 @@ for r in $(seq 1 "$REPS"); do
       sed -e "s/^ITER=.*/ITER= $ITER/" -e "s#^MESH_FILENAME=.*#MESH_FILENAME= $K/meshes/${MESHF[$mesh]}.su2#" \
         "$K/speedup_clean/0.5M_mg0_${hw}/run.cfg" > "$d/run.cfg"
       if [ "$hw" = gpu ]; then
+        # optional cool start (V100S throttles at ~80 C): TMAX=<C> waits until the GPU is at or below TMAX
+        [ -n "${TMAX:-}" ] && while [ "$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader)" -gt "$TMAX" ]; do sleep 5; done
         (cd "$d" && env $envs taskset -c 9 "$GPU" run.cfg > log.txt 2>&1)
       else
         (cd "$d" && OMP_NUM_THREADS=1 mpirun -np 10 --bind-to core --map-by core -x OMP_NUM_THREADS "$CPU" run.cfg > log.txt 2>&1)

@@ -1,0 +1,5 @@
+2026-12-01T22:56:44-05:00 SU2-base WIDE=1: invwedge_dyn ITER 16: field |YES-NO| = 2.851e-08, CPU strict-vs-prod |NO-NO| = 7.009e-10 (ratio 40.68, K 10); history 0.00e+00 vs 0.00e+00: FAIL
+2026-12-01T22:57:06-05:00 SU2 WIDE=1: invwedge_dyn ITER 16: field |YES-NO| = 7.316e-10, CPU strict-vs-prod |NO-NO| = 7.009e-10 (ratio 1.04, K 10); history 0.00e+00 vs 0.00e+00: PASS
+2026-12-01T22:57:29-05:00 SU2-base WIDE=64: invwedge_dyn ITER 16: field |YES-NO| = 3.165e-09, CPU strict-vs-prod |NO-NO| = 7.009e-10 (ratio 4.52, K 10); history 0.00e+00 vs 0.00e+00: PASS
+2026-12-01T22:57:52-05:00 SU2 WIDE=64: invwedge_dyn ITER 16: field |YES-NO| = 2.758e-08, CPU strict-vs-prod |NO-NO| = 7.009e-10 (ratio 39.35, K 10); history 0.00e+00 vs 0.00e+00: FAIL
+DONE

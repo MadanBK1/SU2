@@ -1,0 +1,2 @@
+invwedge_dyn ITER 16: field |YES-NO| = 7.316e-10, CPU strict-vs-prod |NO-NO| = 7.009e-10 (ratio 1.04, K 10); history 0.00e+00 vs 0.00e+00: PASS
+NOISEFLOOR OVERALL: PASS

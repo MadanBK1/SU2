@@ -1,0 +1,6 @@
+invwedge_mg ITER 11: field |YES-NO| = 1.104e+00, CPU strict-vs-prod |NO-NO| = 1.000e+00 (ratio 1.10, K 10); history 3.94e+00 vs 6.06e+00: PASS
+Traceback (most recent call last):
+  File "<stdin>", line 31, in <module>
+  File "<stdin>", line 11, in fld
+FileNotFoundError: /home/mpr7366/software/AgenticTest/kk/runs_g7repro_SU2/nf_invwedge_mg_100_prodYES/restart_flow.csv
+NOISEFLOOR OVERALL: FAIL

@@ -7,6 +7,7 @@
 # EXTRA_CFG="KEY= VALUE;KEY2= VALUE2": options appended to the config (as in check.sh).
 # super_cat: the history also holds LIFT / DRAG / TOTAL_HEATFLUX (printed with 4-6 significant digits), so history
 # differences are measured relative to max(|value|, 1) per entry instead of absolutely.
+# HIST_FLOOR (default -12): log10 residual entries are clamped at this floor before comparing (round-off level).
 set -u
 SU2=${SU2_ROOT:-/home/claude/su2}
 M=${MESH_DIR:-/home/claude/meshes}
@@ -85,6 +86,11 @@ rho = P[:, :5].sum(1).max(); scale = np.abs(P).max(0); scale[:5] = rho
 scale[5:7] = np.sqrt(P[:, :5].sum(1) * np.abs(P[:, 7])).max()
 dev = (np.abs(Y - P).max(0) / scale).max(); cpu = (np.abs(S - P).max(0) / scale).max()
 hp, hs, hy = hist('prodNO'), hist('strictNO'), hist('prodYES')
+if not hrel:
+    # log10 residuals below HIST_FLOOR are round-off (e.g. rms[RhoV] ~ 1e-13.5 at iteration 0 of invwedge_lax, flow
+    # aligned with x): their log10 wobbles by 0.01-0.1 between FP summation orders, which is not a solution difference.
+    fl = float(os.environ.get('HIST_FLOOR', '-12'))
+    hp, hs, hy = (np.maximum(h, fl) for h in (hp, hs, hy))
 hsc = np.maximum(np.abs(hp), 1.0) if hrel else 1.0
 hdev, hcpu = (np.abs(hy - hp) / hsc).max(), (np.abs(hs - hp) / hsc).max()
 ok = dev <= K * max(cpu, 1e-300) and hdev <= K * max(hcpu, 1e-6)

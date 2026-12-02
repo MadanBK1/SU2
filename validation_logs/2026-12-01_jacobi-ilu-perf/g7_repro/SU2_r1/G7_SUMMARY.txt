@@ -1,0 +1,14 @@
+== G7 summary, code 6ced67a897, 2026-12-01T21:55:06-05:00  (GPU not bitwise: the NF ratio <= 10 is the accuracy gate)
+step                               overall  wallNO    wallYES   speedup  expect nf
+invwedge_ausm-edgeatomic           FAIL     10.89     3.55      3.06     ok     NOISEFLOOR OVERALL: PASS
+invwedge_ausm-edgecolor            FAIL     11.05     3.57      3.09     ok     NOISEFLOOR OVERALL: PASS
+invwedge_dyn                       PASS     15.81     4.60      3.43     ok     NOISEFLOOR OVERALL: FAIL
+invwedge_lax                       PASS     10.66     3.72      2.86     ok     NOISEFLOOR OVERALL: FAIL
+invwedge_mg                        FAIL     40.16     15.08     2.66     ok     NOISEFLOOR OVERALL: FAIL
+super_cat-edgeatomic               PASS     11.52     2.93      3.93     ok     NOISEFLOOR OVERALL: PASS
+super_cat-edgecolor                PASS     11.60     3.00      3.86     ok     NOISEFLOOR OVERALL: PASS
+
+== ledger + perf (YES runs)
+-- invwedge_ausm
+-- super_cat
+-- axi_visccone

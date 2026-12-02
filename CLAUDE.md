@@ -37,6 +37,14 @@ reads `GXX`, `GCC`, `CUDA_HOME`, `MESH_DIR`, `RUN_DIR`, `JOBS` from the environm
   (~3 min after a header change, ~30 s for one .cpp). A header change requires rebuilding every build before gates.
 - Meson refuses Kokkos + SU2 OpenMP together (`-Dwith-omp=true` needs `-Denable-kokkos=false`).
 - Do not rebuild while a benchmark is running (relinking SU2_CFD mid-scan mixes binaries).
+- **Several source trees side by side** (git worktrees of one repo): feature branch, perf branch, and an *unchanged
+  base* tree at the origin commit for "is this failure pre-existing?" checks. Setting up a new worktree:
+  submodules come up empty → `rsync -a <main tree>/externals/ <new>/externals/` (and `subprojects/` if present);
+  `./meson.py` then tries `git submodule update` and fails → `touch su2preconfig.timestamp` and call
+  `python3 externals/meson/meson.py setup ...` directly. Copy the exact `Build Options:` line from an existing
+  build's `meson-logs/meson-log.txt` so both trees build identically. Script: `scripts/base_build.sh`.
+- Build at low priority if other work runs: `nice -n 19 taskset -c 0-7,10-17 ninja -j12` (keeps one core pair
+  free for the GPU host process). Script: `scripts/perf_build.sh`.
 
 ## 3. Making code changes
 - Code map: `Common/src/linear_algebra/CSysMatrixKokkos.cpp` (device ILU / LU-SGS / Jacobi / Linelet / SpMV, env
@@ -54,6 +62,27 @@ reads `GXX`, `GCC`, `CUDA_HOME`, `MESH_DIR`, `RUN_DIR`, `JOBS` from the environm
   PASS = cases + 1 (OVERALL). 18 gates, ~50 min.
 - GPU exact path vs CPU + noise floor: `TestCases/kokkos_nemo/g7_all.sh` (see its header for env).
 - Script catalogue and debug env vars: `TestCases/kokkos_nemo/README.md`.
+- **A GPU gate (G7 / noise floor) fails — classify it before touching code:**
+  1. Read *which part* failed: `check_noisefloor.sh` prints `field ... (ratio r, K 10); history a vs b`. Field
+     ratio ≤ 10 but history FAIL → look at the worst history entry (row, column). Log10 residuals at round-off
+     level (< 1e-12, e.g. rms[RhoV] at iteration 0 of a flow aligned with x) wobble by 0.01-0.1 between summation
+     orders; the history is clamped at `HIST_FLOOR` (default -12) for this reason (2026-12-01, invwedge_lax).
+  2. Re-run the same gate on the unchanged base tree (§2) with identical build options, twice
+     (`scripts/g7_repro.sh`). Fails on base too → pre-existing, not your change.
+  3. Passes on base, fails on yours → first check run-to-run determinism: 5 identical GPU runs, compare restarts
+     (`scripts/det_dyn.sh`). **The default GPU edge loop (`SU2_KOKKOS_NEMO_EDGE=atomic`) is not deterministic**:
+     atomic adds sum fluxes in a varying order, so identical invwedge_dyn runs differ by up to 1e-7 of range and the
+     noise-floor ratio jumps between ~1-5 (PASS) and ~40 (FAIL) at random, on any tree (found 2026-12-01; it was
+     first misattributed to the hybrid-ILU `wide` auto-tune — pinning `SU2_KOKKOS_ILU_WIDE` changed nothing).
+     `SU2_KOKKOS_NEMO_EDGE=color` is bitwise reproducible (0.0 between runs) but its upwind kernel is ~2.2x slower,
+     so keep atomic for speed and run accuracy gates with `color` (or repeat atomic gates and judge the spread).
+  4. Only then diff the `[KOKKOS]` startup lines of the two trees for other differences (timings stripped).
+- **Methods that change the iteration path** (adaptive linear tolerance, ILU reuse, approximate factorisation)
+  cannot be verified with identical-iterate comparisons; they need a case that converges *deeply in every
+  equation* (all rms residuals ≥ 6 orders down, forces flat). super_cat at rms[Rho_0] = -8 is NOT such a case:
+  energy residuals stay at -1.8/-6 and the exact run's own fields still drift 6.6e-2 of range between iteration
+  4171 and 8000 — larger than the variant-vs-exact difference. Always measure the reference's own drift
+  (window means, peak-to-peak) before judging a variant.
 - Approximate (opt-in) GPU features: compare to the exact path on converged runs — full restart fields, surface
   heat flux/pressure, convergence history, true linear residual (`SU2_LINSOL_TRUE_RESIDUAL=1`), mass balance
   (`MARKER_ANALYZE`), time to convergence. Driver + comparer: `scripts/verify_jacobi.sh`, `scripts/compare_jacobi.py`.
@@ -105,7 +134,22 @@ reads `GXX`, `GCC`, `CUDA_HOME`, `MESH_DIR`, `RUN_DIR`, `JOBS` from the environm
   hot ("sustained") numbers; never mix rounds taken after a hot large-mesh run with cool ones.
 - Perf options (wip/jacobi-ilu-perf branch, opt-in): `SU2_KOKKOS_ILU_REUSE=N` refactorize every N-th build (N=5 best:
   -20 % s/it, converged results unchanged), `SU2_KOKKOS_ILU_JAC_FP32=1` (no gain on V100, keep off); 32-bit columns
-  in the Jacobi kernels are automatic (`SU2_KOKKOS_INDEX32=0` disables).
+  in the Jacobi kernels are automatic (`SU2_KOKKOS_INDEX32=0` disables). `SU2_KOKKOS_SPMV=warp` (one 32-lane group
+  per 9x9 block row, `SU2_KOKKOS_SPMV_ROWS=4` rows per team; -30 % s/it; not bitwise vs team/row, deterministic).
+  Gradient/limiter kernels accumulate in registers (default path, bitwise identical under strict IEEE).
+  `SU2_KOKKOS_KRYLOV_PROFILE=1` prints per-Krylov-iteration precond/SpMV/ortho ms (adds fences; diagnosis only).
+  `SU2_LINSOL_TOL=ew` (Eisenstat-Walker): experimental — under pseudo-transient continuation the residual ratio
+  stays ~1, so the tolerance pins at its 0.1 cap; not verified (see §4 deep-convergence rule).
+- Speed-up ladder, 0.5M AIR-5 cylinder, cool GPU, vs 10-core CPU MPI 2.21 s/it: exact GPU 1.76 (1.3x) → Jacobi 1
+  sweep 0.46 (4.8x) → + reuse 5 0.371 (6.0x) → + warp SpMV 0.255 (8.7x) → + register gradient/limiter 0.211
+  (10.5x). Sustained (hot) numbers are 30-40 % worse. Breakdown at 0.211 s: upwind+viscous 75 ms, linear solve
+  67 ms (per Krylov it: SpMV 2.1, precond 3.0, ortho 1.4 ms — near bandwidth), ILU build 23 ms (amortised),
+  SetPrimVar+gradient 27 ms (computed twice per iteration: CMultiGridIntegration re-runs Preprocessing for
+  output), other 19 ms. Upwind kernels use 161-255 registers + 4-8 KB stack (`cuobjdump --dump-resource-usage`):
+  assembly is the next big target.
+- Timing method: `scripts/slope.sh` (s/it at LINEAR_SOLVER_ITER = 2/10/20 separates linear from nonlinear cost),
+  `scripts/perf_bench.sh` (`TMAX=55` waits for a cool GPU before each run). Never time while CPU gates or builds
+  run on the same machine (they share cores 0-19 with the GPU host process; a whole screen was contaminated once).
 
 ## 8. Error catalogue (symptom → cause → fix)
 | Symptom | Cause | Fix |
@@ -123,6 +167,13 @@ reads `GXX`, `GCC`, `CUDA_HOME`, `MESH_DIR`, `RUN_DIR`, `JOBS` from the environm
 | `ncu rc=1` but SUMMARY says rc=0 | rc not propagated | fixed; ncu needs admin counters anyway |
 | no `history.csv` | case uses `TABULAR_FORMAT= TECPLOT`, `CONV_FILENAME= convergence` | override both |
 | VTK python reader "not well-formed" on SU2 .vtu | raw appended data | `scripts/vtu_diag.py` parser |
+| new worktree: meson `git submodule update` fails / empty externals | worktree has no submodule checkout | §2 base-tree recipe |
+| python patch anchor found twice in `CSysSolve.cpp` | `Solve()` and `Solve_b()` share code | anchor on a unique comment nearby, or replace only the first occurrence on purpose |
+| GPU G7 history FAIL with field ratio < 1 | round-off-level log10 residual entry | `HIST_FLOOR` (§4) |
+| GPU G7 field ratio FAILs at random (~40 vs ~1-5), history identical | atomic edge scatter order | gate with `SU2_KOKKOS_NEMO_EDGE=color` (§4) |
+| GPU benchmark 30-40 % slower than yesterday | thermal throttling (0x20) | §7 cool/hot rule, `TMAX` |
+| benchmark numbers noisy / jump mid-scan | binary relinked or CPU jobs on same cores | §2 / §7 |
+| `compare_jacobi.py` KeyError 'Pressure' / empty surface CSV | NEMO restart has no Pressure; axi surface empty | fixed (density-sum shock detector, skip empty surface) |
 
 ## 9. Analysis tools (currently `validation_logs/2026-12-01_jacobi-ilu/scripts/`; paths inside default to the
 reference machine — override via the variables at the top of each script)
@@ -130,6 +181,22 @@ reference machine — override via the variables at the top of each script)
 (variant vs reference: fields, surface, history, true linres, mass balance, time), `jac_bench.sh` /
 `speedup_clean.sh` (timing), `verify_jacobi.sh` (converged verification), `su2_mmg_adapt.py` (Hessian-metric MMG
 adaptation, numpy only), `make_cylinder_mesh_ext.py` (cylinder mesh with arc extension).
+Perf branch adds (`validation_logs/2026-12-01_jacobi-ilu-perf/scripts/`): `slope.sh`, `perf_bench.sh` (TMAX cool
+start), `perf_build.sh`, `base_build.sh` (unchanged base tree), `g7_repro.sh` (G7 cases on base vs branch, N rounds),
+`nf_wide.sh` (noise floor with the hybrid threshold pinned). `verify_jacobi.sh` env: `GPU`, `VARIANTS="name|ENV,ENV
+..."`, `ONLY`, `NOWAIT=1`, `VITER`, `VMINVAL`. `compare_jacobi.py --ref <variant> --window 2000`: species are
+normalised by the mixture-density range, forces compared as window means with the reference's peak-to-peak shown,
+non-converged references are judged on final rms (±0.25 decades) and snapshots become info-only.
 
-## 10. Current work
+## 10. Quick start for a new session (no prior context)
+1. `cat CLAUDE.local.md` (machine, paths, owner rules) and the newest `validation_logs/*/PROGRESS.md` (§11).
+2. Check the machine is free: `pgrep -x SU2_CFD; pgrep -f refine_manual.sh; nvidia-smi` (temperature, processes);
+   site rules (agent loop / ollama stopped) are in `CLAUDE.local.md`.
+3. `git -C <tree> status; git log --oneline -5` for each tree listed in PROGRESS.md; rebuild a tree only if its
+   sources are newer than its `SU2_CFD` (§2 env for manual ninja).
+4. Resume the first unchecked item of PROGRESS.md; launch detached (§5), watch with one background until-loop,
+   write results + the command used into PROGRESS.md before reporting.
+5. Before any commit: strict gates (§4) for default-path changes; converged comparison for opt-in approximations.
+
+## 11. Current work
 See the newest `validation_logs/*/PROGRESS.md`; site-specific status and rules may also be in `CLAUDE.local.md`.

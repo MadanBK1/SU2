@@ -1,0 +1,31 @@
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=15.77s
+invwedge_ausm YES exit=0 wall=15.38s
+  residual row NO : [ -1.073698  -1.598461 -18.299865 -18.627276 -18.573288   2.241761
+   1.868574   5.286073   0.843742]
+  residual row YES: [ -1.073698  -1.598461 -18.299865 -18.627276 -18.573288   2.241761
+   1.868574   5.286073   0.843742]
+  max |dres| = 0.00e+00 (tol 0.0)
+  NO vs reference max |d| = 8.71e-04
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invwedge_ausm_gmres: PASS
+super_cat NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=16.12s
+super_cat YES exit=0 wall=16.24s
+  residual row NO : [-5.3092570e+00 -5.8340480e+00 -2.1093724e+01 -2.1157406e+01
+ -2.1180651e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  residual row YES: [-5.3092570e+00 -5.8340480e+00 -2.1093724e+01 -2.1157406e+01
+ -2.1180651e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  super_cat_gmres: PASS
+thermalbath NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=0.02s
+thermalbath YES exit=0 wall=0.01s
+  residual row NO : [  0.         0.945997   0.945997 -12.018025 -12.217291 -32.
+  10.013239]
+  residual row YES: [  0.         0.945997   0.945997 -12.018025 -12.217291 -32.
+  10.013239]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  thermalbath_gmres: PASS
+OVERALL: PASS

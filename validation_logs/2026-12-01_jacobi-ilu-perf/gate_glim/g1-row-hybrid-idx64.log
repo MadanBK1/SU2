@@ -1,0 +1,51 @@
+invwedge_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=12.88s
+invwedge_ausm YES exit=0 wall=12.40s
+  residual row NO : [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  residual row YES: [ -1.073699  -1.598462 -18.299911 -18.627322 -18.573334   2.24176
+   1.868575   5.286072   0.843741]
+  max |dres| = 0.00e+00 (tol 0.0)
+  NO vs reference max |d| = 9.17e-04
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invwedge_ausm_idx64: PASS
+super_cat NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=13.58s
+super_cat YES exit=0 wall=13.69s
+  residual row NO : [-5.3092570e+00 -5.8340480e+00 -2.1093685e+01 -2.1157458e+01
+ -2.1180659e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  residual row YES: [-5.3092570e+00 -5.8340480e+00 -2.1093685e+01 -2.1157458e+01
+ -2.1180659e+01  1.0569080e+00 -3.2523490e+00 -2.8039000e-02
+  2.5201900e-01  2.4878000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  super_cat_idx64: PASS
+axi_visccone NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=14.38s
+axi_visccone YES exit=0 wall=14.35s
+  residual row NO : [-5.2985500e+00 -5.8230310e+00 -2.0330692e+01 -2.0368713e+01
+ -2.0310533e+01  1.0674660e+00 -3.2510010e+00 -1.5489000e-02
+  9.5136000e-02  2.4939000e+04]
+  residual row YES: [-5.2985500e+00 -5.8230310e+00 -2.0330692e+01 -2.0368713e+01
+ -2.0310533e+01  1.0674660e+00 -3.2510010e+00 -1.5489000e-02
+  9.5136000e-02  2.4939000e+04]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  axi_visccone_idx64: PASS
+invper_ausm NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=0.98s
+invper_ausm YES exit=0 wall=0.94s
+  residual row NO : [ -0.517715  -1.042478 -32.       -32.       -22.950607   2.819764
+   2.269412   5.833355   1.404438]
+  residual row YES: [ -0.517715  -1.042478 -32.       -32.       -22.950607   2.819764
+   2.269412   5.833355   1.404438]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  invper_ausm_idx64: PASS
+thermalbath NO (REF_MODE=HOST: YES, all NEMO stages host) exit=0 wall=0.01s
+thermalbath YES exit=0 wall=0.01s
+  residual row NO : [  0.         0.945997   0.945997 -12.018025 -12.217291 -32.
+  10.013239]
+  residual row YES: [  0.         0.945997   0.945997 -12.018025 -12.217291 -32.
+  10.013239]
+  max |dres| = 0.00e+00 (tol 0.0)
+  max field |diff|/max|field| = 0.00e+00 (tol 0.0)
+  thermalbath_idx64: PASS
+OVERALL: PASS
