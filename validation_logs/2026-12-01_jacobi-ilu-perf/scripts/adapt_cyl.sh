@@ -5,12 +5,15 @@
 # (cap S2ITER), GPU Jacobi ILU + adaptive CFL 5..25; then MMG2D anisotropic adaptation on the Mach Hessian of the
 # stage-2 solution (su2_mmg_adapt_bl.py: wall quad layers kept, Mach+T sensors, stretch cap 15), same node target
 set -u
+# Failure handling (Phase 1): a run is used only if check_run.py accepts it; any rejected run or adaptation stops
+# the loop with status FAILED and keeps the last valid mesh (rollback = no new mesh is promoted).
 A=~/software/AgenticTest; R=$A/kk/refine_large; D=$R/adapt_cyl; BIN=$A/SU2-perf/build-perf-cuda/SU2_CFD/src/SU2_CFD
 L=$A/SU2-perf/validation_logs/2026-12-01_jacobi-ilu-perf/adapt_cyl; mkdir -p $L $D
-AD=$A/SU2-perf/validation_logs/2026-12-01_jacobi-ilu-perf/scripts/su2_mmg_adapt_bl.py
+SC=$A/SU2-perf/validation_logs/2026-12-01_jacobi-ilu-perf/scripts; AD=$SC/su2_mmg_adapt_bl.py; CR=$SC/check_run.py
 J="SU2_KOKKOS_ILU_APPLY=jacobi SU2_KOKKOS_ILU_JAC_KERNEL=team SU2_KOKKOS_ILU_JAC_ROWS=2 SU2_KOKKOS_ILU_JAC_VEC=16 SU2_KOKKOS_ILU_SWEEPS=1 SU2_KOKKOS_ILU_REUSE=5 SU2_KOKKOS_SPMV=warp"
 NC=${NCYCLES:-3}; TARGET=${TARGET:-100000}; S2ITER=${S2ITER:-10000}
 log() { echo "$(date -Is) $*" | tee -a $L/STATUS.txt; }
+fail() { log "FAILED: $*"; echo FAILED >> $L/STATUS.txt; exit 1; }
 base() {  # $1 = mesh
   sed -e "/^ITER=/d;/^CFL_NUMBER=/d;/^CFL_ADAPT/d;/^CONV_STARTITER/d;/^CONV_RESIDUAL_MINVAL/d;/^HISTORY_OUTPUT/d;/^SCREEN_OUTPUT/d" \
       -e "/^OUTPUT_FILES/d;/^OUTPUT_WRT_FREQ/d;/^WRT_/d;/^MUSCL_FLOW/d;/^RESTART_SOL/d;/^SOLUTION_FILENAME/d;/^LIMITER_ITER/d" \
@@ -39,16 +42,21 @@ for c in $(seq ${START:-0} $((NC-1))); do
   cd_=$D/cycle$c; s1=$cd_/stage1; s2=$cd_/stage2; rm -rf $cd_; mkdir -p $s1 $s2
   log "cycle $c mesh $(grep -m1 NPOIN $mesh) elems $(grep -m1 NELEM $mesh)"
   { base $mesh; printf "MUSCL_FLOW= NO\nRESTART_SOL= NO\nITER= 8000\nCONV_RESIDUAL_MINVAL= -8\nCONV_STARTITER= 1000\n"; } > $s1/run.cfg
-  run $s1; log "cycle $c stage 1 rc=$? it,rho0: $(last $s1)"
-  [ -s $s1/restart_flow.dat ] || { log "cycle $c stage 1 failed"; break; }
+  run $s1; rc=$?; log "cycle $c stage 1 rc=$rc it,rho0: $(last $s1)"
+  [ $rc -eq 0 ] || fail "cycle $c stage 1 solver exit code $rc"
+  chk=$(python3 $CR $s1 --target -8); log "cycle $c stage 1 $chk"
+  [[ $chk == ACCEPT* ]] && [ -s $s1/restart_flow.dat ] || fail "cycle $c stage 1 rejected"
   cp $s1/restart_flow.dat $s2/solution_stage1.dat
   { base $mesh; printf "MUSCL_FLOW= YES\nRESTART_SOL= YES\nSOLUTION_FILENAME= solution_stage1.dat\nLIMITER_ITER= 2000\nITER= $S2ITER\nCONV_RESIDUAL_MINVAL= -10\nCONV_STARTITER= 50\n"; } > $s2/run.cfg
-  run $s2; log "cycle $c stage 2 rc=$? it,rho0: $(last $s2)"
-  [ -s $s2/flow.vtu ] || { log "cycle $c stage 2 no flow.vtu"; break; }
+  run $s2; rc=$?; log "cycle $c stage 2 rc=$rc it,rho0: $(last $s2)"
+  [ $rc -eq 0 ] || fail "cycle $c stage 2 solver exit code $rc"
+  chk=$(python3 $CR $s2 ${S2TARGET:+--target $S2TARGET}); log "cycle $c stage 2 $chk"
+  [[ $chk == ACCEPT* ]] && [ -s $s2/flow.vtu ] || fail "cycle $c stage 2 rejected"
   [ $c -eq $((NC-1)) ] && break
-  python3 $AD $mesh $s2/flow.vtu $D/mesh_c$((c+1)).su2 --base $D/mesh_c0.su2 --ni 401 --layers ${LAYERS:-45} --target-nodes $TARGET --workdir $cd_/mmg > $cd_/adapt.log 2>&1
-  log "cycle $c adapt rc=$? $(grep -E "^nodes|min angle|attempt" $cd_/adapt.log | tr '\n' ' ')"
-  [ -s $D/mesh_c$((c+1)).su2 ] || { log "adaptation failed (see $cd_/adapt.log)"; break; }
+  rm -f $D/mesh_c$((c+1)).su2
+  python3 $AD $mesh $s2/flow.vtu $D/mesh_c$((c+1)).su2 --base $D/mesh_c0.su2 --ni 401 --layers ${LAYERS:-45} --target-nodes $TARGET --workdir $cd_/mmg ${SYMMETRIC:+--symmetric} > $cd_/adapt.log 2>&1
+  rc=$?; log "cycle $c adapt rc=$rc $(grep -E "^nodes|min angle|output valid|ADAPT ERROR" $cd_/adapt.log | tr '\n' ' ')"
+  [ $rc -eq 0 ] && [ -s $D/mesh_c$((c+1)).su2 ] || fail "cycle $c adaptation rejected (see $cd_/adapt.log); last valid mesh: $mesh"
   mesh=$D/mesh_c$((c+1)).su2
 done
 echo DONE >> $L/STATUS.txt

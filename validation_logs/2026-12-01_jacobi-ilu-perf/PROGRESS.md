@@ -197,3 +197,8 @@ Cool-GPU benchmark (bench_stage1/raw.txt, 2 rounds identical): best stack 0.5M 0
   MSW+Wang: clean smooth shock layer, HF 1017..1032 while limiter active, rms -5.5..-7; after limiter freeze a hot
   spot (T 60,000 K, theta 96 deg, r 3R, one side) grew -> RhoE +3.3. => frozen limiter harmful. Running MSW+Wang
   without freeze, 10000 it (scheme_test/msw_wang005_nofreeze).
+- MSW+Wang WITHOUT limiter freeze also diverged (RhoE rising from ~3000, +16 at 4999): correction, freeze is not the root cause. Open (Phase 5).
+- Owner pasted review (2026-12-02): keep MMG2D; 5 phases (correctness, Hessian/metric, quality, solution transfer,
+  automated loop), each validated + committed separately, regression tests kept, no accuracy/perf claims without a
+  resolved fixed-mesh reference. Phase 1 done: adapt_checks.py, check_run.py, driver gate, tests/test_adapt_phase1.py
+  26/26 PASS; real 100k case (full + symmetric) passes all checks (area equal to 1e-10, interface conforming).

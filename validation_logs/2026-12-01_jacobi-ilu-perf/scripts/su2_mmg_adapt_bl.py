@@ -18,12 +18,14 @@ usage: su2_mmg_adapt_bl.py current.su2 flow.vtu out.su2 --base base.su2 --ni 401
          [--fields Mach,Temperature_tr] [--target-nodes 100000] [--max-aniso 15] [--hmin 1e-5] [--hmax 0.02]
          [--hgrad 1.3] [--workdir DIR]
 """
-import argparse, os, subprocess, sys
+import argparse, os, subprocess, sys, time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from su2_mmg_adapt import (read_vtu, tri_areas, min_angles, unique_edges, recover_hessian,  # noqa: E402
                            write_medit, write_sol, read_medit)
+from adapt_checks import (AdaptError, validate_mesh, check_vtu_matches_mesh, check_sensor,  # noqa: E402
+                          check_target, fresh_output, match_interface, check_interface_edges)
 
 
 def read_mesh(path):
@@ -126,14 +128,25 @@ def main():
 
     bp, be, bm = read_mesh(a.base)
     cp, ce, cm = read_mesh(a.mesh)
-    assert np.allclose(bp[:nl], cp[:nl], atol=1e-12), "layer nodes of current mesh differ from the base mesh"
+    MK = ['Wall', 'Farfield', 'Outlet']
+    sb = validate_mesh(bp, be, bm, required_markers=MK, label="base mesh")
+    sc = validate_mesh(cp, ce, cm, ref_area=sb['area'], required_markers=MK, label="current mesh")
+    print("inputs valid: base %d nodes area %.10e; current %d nodes, %d quads + %d tris"
+          % (sb['nodes'], sb['area'], sc['nodes'], sc['quads'], sc['tris']))
+    if len(cp) < nl or not np.allclose(bp[:nl], cp[:nl], atol=1e-12):
+        raise AdaptError("layer nodes (ids < %d) of the current mesh differ from the base mesh" % nl)
     vp, vf = read_vtu(a.vtu)
-    assert len(vp) == len(cp), "vtu has %d points, mesh has %d" % (len(vp), len(cp))
+    dv = check_vtu_matches_mesh(cp, vp)
+    print("vtu <-> mesh node correspondence verified (max coordinate difference %.2e)" % dv)
     N = a.target_nodes or float(len(cp))
+    if N <= nl:
+        raise AdaptError("target %d nodes <= %d nodes in the kept wall layers" % (N, nl))
 
     # layer (from the base mesh): quads with all nodes in rows 0..K
     layer = [q for q in be if len(q) == 4 and q.max() < nl]
-    assert len(layer) == K * (ni - 1), "unexpected layer size %d" % len(layer)
+    if len(layer) != K * (ni - 1):
+        raise AdaptError("unexpected layer size %d (expected %d): base mesh not the structured generator output?"
+                         % (len(layer), K * (ni - 1)))
     # outer region of the current mesh: every element not entirely in the layer; adapted on the upper half (y >= 0)
     # only, with the centreline as a fixed boundary, then mirrored -> exactly symmetric mesh
     EPS = 1e-10
@@ -158,7 +171,7 @@ def main():
         elif (p, q) in far: ref[k] = 2
         elif (p, q) in outs: ref[k] = 3
         elif a.symmetric and abs(cp[p, 1]) < EPS and abs(cp[q, 1]) < EPS: ref[k] = 4
-        else: sys.exit("unclassified boundary edge %d-%d at %s %s (current mesh not symmetric?)" % (p, q, cp[p], cp[q]))
+        else: raise AdaptError("unclassified boundary edge %d-%d at %s %s (current mesh not symmetric?)" % (p, q, cp[p], cp[q]))
     E, Rf = g2l[be_], ref
     pm = np.unique(np.column_stack([E.ravel(), np.repeat(Rf, 2)]), axis=0)
     nodes, c2 = np.unique(pm[:, 0], return_counts=True)
@@ -167,27 +180,27 @@ def main():
     flds = []
     for f in a.fields.split(','):
         if f not in vf:
-            sys.exit("field %s not in vtu" % f)
+            raise AdaptError("sensor field %s not in vtu (available: %s)" % (f, ", ".join(sorted(vf))))
         v = np.asarray(vf[f], float)
-        flds.append(np.linalg.norm(v, axis=1) if v.ndim > 1 else v)
+        v = np.linalg.norm(v, axis=1) if v.ndim > 1 else v
+        check_sensor(f, v, len(cp))
+        flds.append(v)
     if a.symmetric:   # metric must see both halves: add each field sampled at the mirror image (x, -y)
         q = np.round(cp * 1e9).astype(np.int64); idx = {tuple(t): k for k, t in enumerate(q)}
         mirror = np.array([idx.get((x, -y), -1) for x, y in q])
         miss = (mirror < 0).sum()
         if miss:
-            sys.exit("--symmetric: current mesh is not symmetric (%d nodes without a mirror image)" % miss)
+            raise AdaptError("--symmetric: current mesh is not symmetric (%d nodes without a mirror image)" % miss)
         flds += [f[mirror] for f in flds]
     rowK = cp[K * ni:(K + 1) * ni]
 
     def nearest_row(xy):
-        d = np.linalg.norm(xy[:, None, :] - rowK[None, :, :], axis=2)
-        j = d.argmin(1)
-        assert d[np.arange(len(xy)), j].max() < 1e-9, "interface vertex moved"
-        return K * ni + j
+        return K * ni + match_interface(xy, rowK, 1e-9 * max(1.0, float(np.abs(rowK).max())))
 
     def assemble(mp, mt, me, mr):
         ki = np.unique(me[mr == 1]); sy = np.unique(me[mr == 4])
-        assert len(sy) == 0 or np.abs(mp[sy, 1]).max() < 1e-9, 'centreline vertex left y = 0'
+        if len(sy) and np.abs(mp[sy, 1]).max() > 1e-9:
+            raise AdaptError('centreline vertex left y = 0 (%.3e)' % np.abs(mp[sy, 1]).max())
         mp = mp.copy(); mp[sy, 1] = 0.0
         sy = np.union1d(sy, np.where(np.abs(mp[:, 1]) < EPS)[0])
         up = -np.ones(len(mp), dtype=np.int64); lo = -np.ones(len(mp), dtype=np.int64)
@@ -212,14 +225,21 @@ def main():
     fin, fsol, fout = [os.path.join(w, x) for x in ('in.mesh', 'in.sol', 'out.mesh')]
     write_medit_req(fin, op, ot, E, Rf, corners)
     want = N - nl; Neff = want / 2.0 if a.symmetric else want
+    n_req = len(np.unique(E[Rf != 4]))
+    check_target(Neff, n_req, float(np.abs(tri_areas(op, ot)).sum()), a.hmin, a.hmax)
     for attempt in range(5):   # MMG's vertex count is not exactly the metric complexity: rescale until within 5%
         M, C = metric(op, ot, [f[on] for f in flds], Neff, a.hmin, a.hmax, a.max_aniso)
         write_sol(fsol, M)
+        for old in (fout, fout[:-5] + '.sol'):
+            if os.path.exists(old):
+                os.remove(old)
+        t0 = time.time()
         cmd = [a.mmg, '-in', fin, '-sol', fsol, '-out', fout, '-hgrad', str(a.hgrad),
                '-hmin', str(a.hmin), '-hmax', str(a.hmax), '-v', '1']
         r = subprocess.run(cmd, cwd=w, stdout=open(os.path.join(w, 'mmg.log'), 'w'), stderr=subprocess.STDOUT)
-        if r.returncode != 0 or not os.path.exists(fout):
-            sys.exit("mmg failed, see %s/mmg.log" % w)
+        if r.returncode != 0:
+            raise AdaptError("mmg failed (return code %d), see %s/mmg.log" % (r.returncode, w))
+        fresh_output(fout, t0)
         P, T, marks = assemble(*read_medit(fout))
         got = len(P) - nl
         print("attempt %d: metric complexity %.4g -> outer vertices (both halves) %d (target %d)"
@@ -232,7 +252,18 @@ def main():
     q = np.round(P * 1e9).astype(np.int64); qs = set(map(tuple, q))
     nm_ = sum((x, -y) not in qs for x, y in q)
     print("symmetry: %d of %d nodes without an exact mirror image" % (nm_, len(P)))
-    with open(a.out, 'w') as f:
+    if a.symmetric and nm_:
+        raise AdaptError("--symmetric output is not symmetric (%d nodes without a mirror image)" % nm_)
+    # interface conformity: the triangle edges lying on row K are exactly the row-K segments
+    TE = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1)
+    onK = ((TE >= K * ni) & (TE < (K + 1) * ni)).all(1)
+    check_interface_edges(np.unique(TE[onK], axis=0),
+                          np.column_stack([K * ni + np.arange(ni - 1), K * ni + np.arange(1, ni)]))
+    so = validate_mesh(P, list(layer) + list(T), marks, ref_area=sb['area'], required_markers=MK, label="adapted mesh")
+    print("output valid: %d nodes, %d quads + %d tris, area %.10e (base %.10e), min element area %.3e"
+          % (so['nodes'], so['quads'], so['tris'], so['area'], sb['area'], so['min_area']))
+    tmp = a.out + '.tmp'
+    with open(tmp, 'w') as f:
         f.write("NDIME= 2\nNELEM= %d\n" % (len(layer) + len(T)))
         k = 0
         for qd in layer:
@@ -246,6 +277,7 @@ def main():
             e2 = marks[nm]
             f.write("MARKER_TAG= %s\nMARKER_ELEMS= %d\n" % (nm, len(e2)))
             np.savetxt(f, np.column_stack([np.full(len(e2), 3), e2]), fmt='%d')
+    os.replace(tmp, a.out)
     print("nodes %d -> %d (layer %d + outer %d); elements: %d quads + %d triangles"
           % (len(cp), len(P), nl, len(P) - nl, len(layer), len(T)))
     print("markers: " + ", ".join("%s %d" % (n, len(e2)) for n, e2 in marks.items()))
@@ -254,4 +286,8 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except AdaptError as err:
+        print("ADAPT ERROR:", err, file=sys.stderr)
+        sys.exit(2)

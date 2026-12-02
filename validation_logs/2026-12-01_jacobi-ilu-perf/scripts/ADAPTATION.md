@@ -18,6 +18,9 @@ Solver: GPU (Kokkos) SU2_CFD, Jacobi-ILU + FGMRES(20), adaptive CFL 5..25.
 | `scheme_test.sh`, `scheme_summary.py` | Second-order scheme/limiter comparison on the 100k base mesh (restart from the converged first-order solution). |
 | `cyl_converge_gpu.sh` | Two-stage convergence of the 0.5M cylinder (reference). |
 | `make_cylinder_mesh_ext.py` | Structured cylinder mesh generator (node id = j*Ni + i, markers Wall / Farfield / Outlet). |
+| `adapt_checks.py` | Phase 1 correctness checks (raise `AdaptError`; used by `su2_mmg_adapt_bl.py`). |
+| `check_run.py` | Gate: accept a solver run only if no error exit, finite last row, no equation diverged, optional convergence target. |
+| `tests/test_adapt_phase1.py` | Phase 1 regression tests (26; needs MMG2D, ~15 s): `python3 tests/test_adapt_phase1.py` |
 | `plot_vtu.py`, `plot_zoom.py`, `plot_mesh.py`, `where_res.py` | Post-processing: contours (raw-appended VTU reader), zoomed contours with mesh edges, mesh plots, residual localisation. |
 
 ## su2_mmg_adapt_bl.py — method
@@ -47,6 +50,24 @@ su2_mmg_adapt_bl.py current.su2 flow.vtu out.su2 --base base.su2 --ni 401 --laye
     [--fields Mach,Temperature_tr] [--max-aniso 15] [--hmin 1e-5] [--hmax 0.02] [--hgrad 1.3] [--symmetric]
 ```
 
+## Phase 1 — correctness (done)
+
+`su2_mmg_adapt_bl.py` rejects (exit code 2, `ADAPT ERROR: ...`, no output file written) when:
+- base or current mesh is invalid (see `validate_mesh`), or the current mesh's layer nodes differ from the base mesh;
+- VTU point k is not mesh node k (coordinates compared, tolerance 1e-6 x domain size; not only the point count);
+- a sensor is missing, non-finite or constant; the node target is <= kept layer nodes, below the fixed boundary
+  vertices of the outer region, or unreachable with hmin/hmax;
+- MMG returns non-zero, or its output is missing / older than the MMG run (old out.mesh/out.sol deleted first);
+- interface vertices do not map one-to-one onto layer row K (< 1e-9 m), or the triangle edges on row K are not exactly
+  the row-K segments; `--symmetric` output not exactly mirrored.
+`validate_mesh` (inputs and output): indices in range, all nodes used, no repeated node in an element, no duplicate
+elements, positive area (quads: all four corner triangles), manifold edges (<= 2 elements, consistent orientation),
+every boundary edge in exactly one marker and every marker edge on the boundary (catches hanging nodes / open
+interfaces), required markers non-empty, closed boundary curves, domain area equal to the base mesh (rel 1e-9).
+The output is written to `out.tmp` and renamed only after all checks pass.
+`adapt_cyl.sh`: every solver run must pass `check_run.py` (stage 1 with `--target -8`; stage 2 with `S2TARGET` if
+set) before its solution is used; any rejection or adaptation failure stops with FAILED and keeps the last valid mesh.
+
 ## Findings so far (details in ../PROGRESS.md)
 
 - v1 (all triangles, Mach from the first-order solution): large spurious separated region on the aft wall reaching
@@ -56,8 +77,9 @@ su2_mmg_adapt_bl.py current.su2 flow.vtu out.su2 --base base.su2 --ni 401 --laye
 - Mesh asymmetry produced a kink in the shock on the stagnation line -> `--symmetric` option.
 - Second order: post-shock streaks are a scheme issue, also present on the uniform 0.5M quad mesh. On the 100k base
   mesh: AUSM + Venkatakrishnan 0.05 (the case's setting) diverges; AUSM + Venkatakrishnan-Wang and AUSM+M + Wang
-  diverge; AUSM + Venkatakrishnan K = 1 survives with streaks (heat flux swing 132%); **MSW + Venkatakrishnan-Wang
-  is clean**. Freezing the limiter (LIMITER_ITER) made MSW develop a one-sided hot spot -> not used.
+  diverge; AUSM + Venkatakrishnan K = 1 survives with streaks (heat flux swing 132%); MSW + Venkatakrishnan-Wang
+  is clean while the limiter is active, but diverges later (one-sided hot spot near the shoulder, T ~ 60,000 K) both
+  with limiter freezing (from ~2600) and without it (from ~3000): open, Phase 5.
 
 ## Known limitations / open items (review welcome)
 
