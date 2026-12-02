@@ -208,3 +208,14 @@ Cool-GPU benchmark (bench_stage1/raw.txt, 2 rounds identical): best stack 0.5M 0
   Phase 1 26/26. Equal-budget comparison (metric_compare/COMPARE.txt): adapted vs unadapted 5-8x lower interpolation
   error of the 0.5M first-order field; quad vs lsq2 ~22% lower in the shock band, min angle 1.1 -> 2.5 deg; intersection
   / 4 sensors within 5% (no gain). Default quad + sum (Mach, T_tr).
+- 12-02 06:26 overnight: started overnight_adapt.sh (A adapt cycles, B report, C GPU vs CPU)
+- 12-02 07:07 overnight: A: cycle 1 stage 1 ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/adapt_cyl_v3/cycle1/stage1: 4077 ite;cycle 1 adapt rc=0 output valid: 101227 nodes, 18000 quads + 165152 tris, area 1.1440780238e-01 (base 1.144078;cycle 2 stage 1 REJECT: not converged: rms[Rho_0] -7.93 > target -8.00 after 15000 iterations;FAILED: cycle 2 stage 1 rejected;FAILED;
+- 12-02 07:10 overnight A result: c1 (new tool) converged -8 in 4077 it (394 s); c2 stalled at -7.93 after 15000 it -> gate
+  rejected, loop stopped (works as designed). c2 mesh: 14% triangles < 5 deg, 59% < 10 deg (c1: 0.5% / 13%) ->
+  re-adapting an anisotropic mesh degrades quality. Vs 0.5M first order: CD +1.1% (base) -> +3.2% (c1) -> +3.5% (c2),
+  stand-off 36.3 -> 36.6 -> 36.9 mm (0.5M 35.5); HF -18..-20% on all 100k meshes (wall layers fixed by the 100k base
+  mesh). Suspect hmax 0.02 coarsens the post-shock layer -> phase3_study.sh queued (aniso 1/5/10/15 x hmax 0.02/0.005,
+  hgrad 1.1/1.5) after the CPU speed-up runs.
+- 12-02 07:59 overnight: C: |---|---|---|---| | c0 | 4.4x | 5.2x | 2006 / 1636 | | c1 | 4.7x | 7.3x | 4077 / 2897 | 
+- 12-02 08:00 phase3_study.sh started (aniso x hmax x hgrad variants)
+- 12-02 08:30 pushed overnight tools/results + --dump-metric for review (GPT); phase3 study still running

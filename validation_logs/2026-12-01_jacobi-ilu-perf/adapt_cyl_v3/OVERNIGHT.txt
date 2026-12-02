@@ -1,0 +1,12 @@
+2026-12-02T06:26:27-05:00 start
+2026-12-02T06:32:12-05:00 tests: Phase 1 tests: 26 passed, 0 failed / Phase 2 tests: 14 passed, 0 failed
+2026-12-02T06:32:48-05:00 cycle 0 adapt rc=0 output valid: 100642 nodes, 18000 quads + 163982 tris, area 1.1440780238e-01 (base 1.1440780238e-01), min element area 2.041e-09 nodes 100651 -> 100642 (layer 18446 + outer 82196); elements: 18000 quads + 163982 triangles outer min angle 2.50 deg (input outer 6.78 deg) 
+2026-12-02T07:07:18-05:00 A finished: 2026-12-02T07:07:18-05:00 FAILED: cycle 2 stage 1 rejected FAILED 
+2026-12-02T07:07:45-05:00 B report rc=0
+2026-12-02T07:07:45-05:00 C: speed-up on base (c0) and c1
+2026-12-02T07:10:23-05:00 C c0 gpu iters 2006 wall 158.468566333 rc 0 rho0 -8.002323785
+2026-12-02T07:22:03-05:00 C c0 cpu iters 1636 wall 700.105840869 rc 0 rho0 -8.000182805
+2026-12-02T07:28:41-05:00 C c1 gpu iters 4077 wall 397.716723423 rc 0 rho0 -8.000866034
+2026-12-02T07:59:40-05:00 C c1 cpu iters 2897 wall 1858.526806081 rc 0 rho0 -8.000418395
+2026-12-02T07:59:40-05:00 C done
+DONE

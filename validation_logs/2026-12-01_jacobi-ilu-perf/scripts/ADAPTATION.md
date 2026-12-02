@@ -22,6 +22,10 @@ Solver: GPU (Kokkos) SU2_CFD, Jacobi-ILU + FGMRES(20), adaptive CFL 5..25.
 | `hessian.py` | Phase 2: whitened quadratic least-squares Hessian on the full hybrid mesh, metric intersection, mirrored Hessians. |
 | `compare_metrics.py` | Phase 2: formulations at an equal node budget, scored by P1 interpolation error of a 0.5M reference field. |
 | `tests/test_adapt_phase2.py` | Phase 2 regression tests (14; manufactured fields, intersection, tool options). |
+| `cycle_report.py` | Per-cycle validation: gate, HF, CD, shock stand-off, L1 difference to the 0.5M run and between cycles. |
+| `mesh_quality.py` | Phase 3: physical / metric-space / SU2 dual-CV quality and linear-solver statistics per mesh. |
+| `overnight_adapt.sh` | Cycles (GPU, first order) + report + GPU vs CPU speed-up. |
+| `phase3_study.sh` | Phase 3: anisotropy cap x hmax x hgrad variants, solved and scored. |
 | `check_run.py` | Gate: accept a solver run only if no error exit, finite last row, no equation diverged, optional convergence target. |
 | `tests/test_adapt_phase1.py` | Phase 1 regression tests (26; needs MMG2D, ~15 s): `python3 tests/test_adapt_phase1.py` |
 | `plot_vtu.py`, `plot_zoom.py`, `plot_mesh.py`, `where_res.py` | Post-processing: contours (raw-appended VTU reader), zoomed contours with mesh edges, mesh plots, residual localisation. |
@@ -95,6 +99,33 @@ set) before its solution is used; any rejection or adaptation failure stops with
   - Among `quad` variants (sum/intersect; 2 or 4 sensors) differences are <= 5% in L1, the size of the node-count
     spread (100.6k-103.8k): no measurable benefit from intersection or the extra sensors on this case.
   - Default kept: `--hessian quad --combine sum --fields Mach,Temperature_tr`.
+
+## Overnight 2026-12-02 results (adapt_cyl_v3/, phase3/) — adaptation currently makes the cylinder WORSE
+
+Input: converged first-order solution on the structured 100k mesh; defaults (quad Hessian, sum, Mach+T_tr, aniso 15,
+hmax 0.02, hgrad 1.3), whole domain, first-order GPU solves to rms[Rho_0] -8. Reference: 0.5M first order (finer
+fixed mesh, NOT shown to be mesh-converged). Full table: `../adapt_cyl_v3/CYCLES.md`.
+
+| mesh (~100k) | iters to -8 | CD vs 0.5M | stand-off mm (0.5M 35.5) | HF vs 0.5M | tris < 5 deg |
+|---|---|---|---|---|---|
+| structured base | 2006 | +1.1% | 36.3 | -18% | - |
+| cycle 1 | 4077 | +3.2% | 36.6 | -20% | 0.5% |
+| cycle 2 | stalled -7.93 @15000 (gate rejected, loop stopped) | +3.5% | 36.9 | -20% | 14% |
+
+GPU (V100, Jacobi ILU) vs CPU (10 MPI x 1, exact ILU), identical first-order config to -8 (`../adapt_cyl_v3/SPEEDUP.md`):
+base 158 s vs 700 s = 4.4x (per iteration 5.2x); cycle-1 mesh 398 s vs 1859 s = 4.7x (7.3x per iteration).
+
+Interpretation / open questions for review:
+1. Interpolation error of the 0.5M field is 6x lower on the adapted meshes (Phase 2), yet the computed solution moves
+   AWAY from the 0.5M solution: the metric targets Mach/T interpolation error, not CD / stand-off / heat flux.
+2. Normalisation is effectively L-infinity (complexity scaling only, no det(|H|)^(-1/(2p+2)) Lp factor): the shock
+   (Hessian ~ 1/h) absorbs the budget and the subsonic shock layer gets cells up to hmax = 20 mm. Planned: `--norm-p`.
+3. Wall quad layers are copied from the 100k base mesh -> heat flux cannot change with adaptation.
+4. The structured base mesh is already wall- and shock-aligned; first-order on triangles is more dissipative.
+5. Re-adapting an adapted mesh compounds slivers (cycle 2: 14% < 5 deg, 59% < 10 deg) -> stall.
+6. Adapted meshes need ~2x the iterations of the structured mesh at equal node count (GPU and CPU).
+Criteria visualisation: `--dump-metric file.vtk` writes requested h_min / h_max / stretching / direction and each
+sensor's |H| on the adapted region (ParaView).
 
 ## Findings so far (details in ../PROGRESS.md)
 

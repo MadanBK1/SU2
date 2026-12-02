@@ -1,0 +1,9 @@
+2026-12-02T06:32:48-05:00 cycle 1 mesh NPOIN= 100642 elems NELEM= 181982
+2026-12-02T06:39:25-05:00 cycle 1 stage 1 rc=0 it,rho0:  4076, -8.000866034
+2026-12-02T06:39:25-05:00 cycle 1 stage 1 ACCEPT /home/mpr7366/software/AgenticTest/kk/refine_large/adapt_cyl_v3/cycle1/stage1: 4077 iterations, rms[Rho_0] -8.00
+2026-12-02T06:40:04-05:00 cycle 1 adapt rc=0 output valid: 101227 nodes, 18000 quads + 165152 tris, area 1.1440780238e-01 (base 1.1440780238e-01), min element area 1.823e-10 nodes 100642 -> 101227 (layer 18446 + outer 82781); elements: 18000 quads + 165152 triangles outer min angle 1.82 deg (input outer 2.50 deg) 
+2026-12-02T06:40:04-05:00 cycle 2 mesh NPOIN= 101227 elems NELEM= 183152
+2026-12-02T07:07:18-05:00 cycle 2 stage 1 rc=0 it,rho0:  14999, -7.934276221
+2026-12-02T07:07:18-05:00 cycle 2 stage 1 REJECT: not converged: rms[Rho_0] -7.93 > target -8.00 after 15000 iterations
+2026-12-02T07:07:18-05:00 FAILED: cycle 2 stage 1 rejected
+FAILED

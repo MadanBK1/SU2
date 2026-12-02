@@ -1,0 +1,4 @@
+adapt /home/mpr7366/software/AgenticTest/kk/refine_large/adapt_cyl_v3/cycle0 36
+solve /home/mpr7366/software/AgenticTest/kk/refine_large/adapt_cyl_v3/cycle1/stage1 397
+adapt /home/mpr7366/software/AgenticTest/kk/refine_large/adapt_cyl_v3/cycle1 39
+solve /home/mpr7366/software/AgenticTest/kk/refine_large/adapt_cyl_v3/cycle2/stage1 1634

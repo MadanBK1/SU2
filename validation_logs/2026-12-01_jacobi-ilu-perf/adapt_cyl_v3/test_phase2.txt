@@ -1,0 +1,16 @@
+linear field -> H = 0: structured 61x31 (stretched BL quads) PASS   0.0s max |H|/scale 2.7e-10, boundary 2.0e-10, grad 1.3e-13
+quadratic field exact (all nodes): structured 61x31 (stretched BL quads) PASS   0.0s max rel err 9.7e-11 (interior 9.6e-11, boundary 9.7e-11, corners 2.1e-11), grad 3.4e-14, cond max 6.2e+01, 3-ring 0
+original lsq2 on quadratic (comparison): structured 61x31 (stretched BL quads) PASS   0.0s lsq2 max rel err 1.35 (boundary 1.35, interior 0.79) vs quad 9.7e-11
+linear field -> H = 0: hybrid adapted (quads + triangles) PASS   0.0s max |H|/scale 2.7e-10, boundary 2.0e-10, grad 1.3e-13
+quadratic field exact (all nodes): hybrid adapted (quads + triangles) PASS   0.0s max rel err 9.7e-11 (interior 9.6e-11, boundary 9.7e-11, corners 2.1e-11, interface 5.0e-12), grad 3.4e-14, cond max 1.5e+02, 3-ring 0
+original lsq2 on quadratic (comparison): hybrid adapted (quads + triangles) PASS   0.1s lsq2 max rel err 0.76 (boundary 0.64, interior 0.76) vs quad 9.7e-11
+smooth field: Hessian error decreases with h       PASS   1.1s 61x31 int 9.71e-03 bnd 7.16e-02; 121x61 int 2.92e-03 bnd 3.61e-02; 241x121 int 8.04e-04 bnd 1.55e-02
+mirrored-field Hessian = mirror_hessian            PASS   0.0s rel diff 7.1e-12
+metric intersection properties                     PASS   0.0s idempotent, symmetric, contains both, diag(1,4)^diag(4,1)=diag(4,4)
+degenerate stencil rejected                        PASS   0.0s rejected: Hessian recovery ill-conditioned at 40 vertices even on a 3-
+tool: --combine intersect                          PASS   1.0s hessian quad: stencil min 8 median 24, cond max 6.20e+01 median 2.86e+00, 3-ring refits 0 | sensors Mach,Temperature_tr, combination intersect | nodes
+tool: --hessian lsq2 (original)                    PASS   1.0s sensors Mach,Temperature_tr, combination sum | nodes 1891 -> 3084 (layer 366 + outer 2718); elements: 300 quads + 5386 triangles
+tool: --symmetric --combine intersect              PASS   0.9s hessian quad: stencil min 8 median 24, cond max 6.20e+01 median 2.86e+00, 3-ring refits 0 | sensors Mach,Temperature_tr, combination intersect | nodes
+tool: sensors Mach,T_tr,T_ve,Density (derived)     PASS   1.0s nodes 1891 -> 3061 (layer 366 + outer 2695); elements: 300 quads + 5340 triangles
+
+Phase 2 tests: 14 passed, 0 failed

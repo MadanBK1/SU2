@@ -1,0 +1,28 @@
+positive: whole domain                       PASS   1.1s 
+positive: --symmetric                        PASS   1.0s 
+positive: second cycle on adapted mesh       PASS   1.2s 
+reject: vtu node order differs from mesh     PASS   0.5s 
+reject: NaN in sensor                        PASS   0.5s 
+reject: constant sensor                      PASS   0.5s 
+reject: sensor field not in vtu              PASS   0.5s 
+reject: target below kept layer nodes        PASS   0.5s 
+reject: target unreachable with hmax         PASS   0.6s 
+reject: MMG failure                          PASS   0.6s 
+reject: stale MMG output                     PASS   0.6s 
+no output file on failure                    PASS   0.6s 
+validate: duplicate element                  PASS   0.1s 
+validate: flipped element                    PASS 328.5s 
+validate: marker edge missing                PASS   0.1s 
+validate: marker empty                       PASS   0.1s 
+validate: hanging node / open interface      PASS   0.2s 
+validate: domain area changed                PASS   0.1s 
+validate: non-manifold edge                  PASS   0.2s 
+check_target: fewer nodes than fixed boundary PASS   0.0s 
+gate: converged run accepted                 PASS   0.0s 
+gate: not converged rejected                 PASS   0.0s 
+gate: diverged equation rejected             PASS   0.0s 
+gate: NaN in last row rejected               PASS   0.0s 
+gate: SU2 error exit rejected                PASS   0.0s 
+gate: missing history rejected               PASS   0.0s 
+
+Phase 1 tests: 26 passed, 0 failed

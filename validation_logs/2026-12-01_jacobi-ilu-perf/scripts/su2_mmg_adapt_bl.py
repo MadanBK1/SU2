@@ -95,6 +95,28 @@ def sensor_hessians(P, elems, flds, method):
     return out, stats
 
 
+def dump_metric(path, P, T, M, Habs, names, flds):
+    """Legacy VTK (ASCII) of the adapted region with the criteria: requested sizes h = 1/sqrt(eig M), stretching
+    h_max/h_min, direction of h_min (unit vector), per-sensor Frobenius |H| (range-normalised) and the sensor fields."""
+    Mm = np.stack([np.stack([M[:, 0], M[:, 1]], 1), np.stack([M[:, 1], M[:, 2]], 1)], 1)
+    lam, R = np.linalg.eigh(Mm)                       # ascending: lam[:,1] largest -> smallest size
+    h_small, h_large = 1 / np.sqrt(lam[:, 1]), 1 / np.sqrt(lam[:, 0])
+    with open(path, 'w') as f:
+        f.write("# vtk DataFile Version 3.0\nadaptation criteria\nASCII\nDATASET UNSTRUCTURED_GRID\n")
+        f.write("POINTS %d double\n" % len(P)); np.savetxt(f, np.column_stack([P, np.zeros(len(P))]), fmt='%.10e')
+        f.write("CELLS %d %d\n" % (len(T), 4 * len(T))); np.savetxt(f, np.column_stack([np.full(len(T), 3), T]), fmt='%d')
+        f.write("CELL_TYPES %d\n" % len(T)); np.savetxt(f, np.full(len(T), 5), fmt='%d')
+        f.write("POINT_DATA %d\n" % len(P))
+        sc = [('h_min_requested', h_small), ('h_max_requested', h_large), ('stretching', h_large / h_small),
+              ('log10_h_min', np.log10(h_small))]
+        nm = names + ([n + '_mirror' for n in names] if len(Habs) > len(names) else [])
+        sc += [('absH_' + n, np.sqrt((H ** 2).sum((1, 2)))) for n, H in zip(nm, Habs)]
+        sc += [(n, v) for n, v in zip(names, flds)]
+        for n, v in sc:
+            f.write("SCALARS %s double 1\nLOOKUP_TABLE default\n" % n); np.savetxt(f, v, fmt='%.8e')
+        f.write("VECTORS dir_h_min double\n"); np.savetxt(f, np.column_stack([R[:, :, 1], np.zeros(len(P))]), fmt='%.6e')
+
+
 def metric(pts, tris, Habs, N, hmin, hmax, aniso, how='sum'):
     areas = np.abs(tri_areas(pts, tris))
     vol = np.bincount(tris.ravel(), np.repeat(areas / 3.0, 3), len(pts))
@@ -138,6 +160,9 @@ def main():
                     help='steady symmetric cases only: adapt the upper half with a metric from both halves, then mirror')
     ap.add_argument('--hessian', choices=['quad', 'lsq2'], default='quad',
                     help='quad: whitened quadratic least squares on the full hybrid mesh (default); lsq2: original')
+    ap.add_argument('--dump-metric', default=None,
+                    help='write the adaptation criteria (per-sensor |H|, requested sizes h_min/h_max, stretching, '
+                         'direction) on the region being adapted to this legacy .vtk file (ParaView)')
     ap.add_argument('--combine', choices=['sum', 'intersect'], default='sum',
                     help='combine the per-sensor metrics by summation (default) or metric intersection')
     a = ap.parse_args()
@@ -260,6 +285,8 @@ def main():
     for attempt in range(5):   # MMG's vertex count is not exactly the metric complexity: rescale until within 5%
         M, C = metric(op, ot, [H[on] for H in Habs], Neff, a.hmin, a.hmax, a.max_aniso, a.combine)
         write_sol(fsol, M)
+        if a.dump_metric:
+            dump_metric(a.dump_metric, op, ot, M, [H[on] for H in Habs], a.fields.split(','), [f[on] for f in flds])
         for old in (fout, fout[:-5] + '.sol'):
             if os.path.exists(old):
                 os.remove(old)
