@@ -1,0 +1,15 @@
+% ---- second order, restarted from the converged first-order solution
+% Recipe from the cylinder study (PROGRESS 12-02): Venkatakrishnan-Wang cycles (~-5..-8) unless the limiter is frozen
+% once the residual is near -8; adjust LIMITER_ITER to the iteration where that happens (iterations count from 0 here).
+CONV_NUM_METHOD_FLOW= @SCHEME2@
+MUSCL_FLOW= YES
+SLOPE_LIMITER_FLOW= VENKATAKRISHNAN_WANG
+VENKAT_LIMITER_COEFF= 0.05
+LIMITER_ITER= @FREEZE@
+RESTART_SOL= YES
+SOLUTION_FILENAME= @RESTART@
+CFL_NUMBER= 2.0
+CFL_ADAPT= YES
+CFL_ADAPT_PARAM= ( 0.5, 1.05, 2.0, 10.0 )
+ITER= 30000
+CONV_RESIDUAL_MINVAL= -11
