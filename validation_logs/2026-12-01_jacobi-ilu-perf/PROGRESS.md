@@ -314,3 +314,113 @@ Cool-GPU benchmark (bench_stage1/raw.txt, 2 rounds identical): best stack 0.5M 0
   structured 408k at 26k nodes); add a min-angle guard; (3) second order needs a robust limiter strategy (e.g. limiter
   smoothing / freezing on a residual criterion / positivity fix for T_ve at the wall), not a fixed freeze iteration;
   (4) biconic needs set-up work (diverges at CFL 3); (5) ChatGPT r-adapt review: r_adapt_eval/REVIEW.md.
+- 12-02 LIMITER_ITER semantics checked in code: preprocessing (CNEMOEulerSolver.cpp:543) stops RECOMPUTING phi after
+  LIMITER_ITER; upwind host (:949) and device (:3543) always APPLY the stored phi -> truly frozen, not "off".
+  SLOPE_LIMITER_FLOW= NONE (so2_diag/nolim_*): fresh diverges it 2575 (min -5.47), restart from freeze2000 diverges it
+  2133 -> limiter is required; failure is phi switching. Next candidate (opt-in): residual-triggered freeze / phi
+  relaxation in time / monotone (never-increase) phi.
+- 12-02 CODE REVIEW (second order / residual / linear solver, GPU vs upstream bc15466602): no porting error found.
+  Limiter kernel = upstream computeLimiters_impl + CLimiterDetails<WANG> (MPI range); LIMITER_ITER freezes phi (host
+  :949 / device :3543 always apply); MUSCL + sticky Non_Physical replayed in CPU edge order; MSW recomputes dPdU from
+  the blended state; residual GPU = CPU at it 0 (all digits) and 5-6 digits to it 300; linear solver meets 1e-4 every
+  second-order iteration (GPU ~2x CPU lin its, Jacobi ILU). Host = upstream except dispatch + validated viscous-Jacobian
+  fix (control rerun with SU2_NEMO_VISC_JAC_LEGACY=1: so2_diag/control_vjlegacy).
+  Upstream weaknesses (reproduced on purpose): (1) MUSCL extrapolates P, rho, h, a, rhoCv independently and
+  RecomputeConservativeVector uses reconstructed rho (not sum rho_s) -> thermodynamically inconsistent face states;
+  (2) ComputeConsistentExtrapolation TODO: dPdU/dTdU/dTvedU/Cvve = 0 for reconstructed states (AUSM Jacobian only).
+  Candidate (opt-in): consistent reconstruction (rho_s, T, Tve, u only; re-derive the rest from the gas model).
+- 12-02 control with SU2_NEMO_VISC_JAC_LEGACY=1 (upstream viscous Jacobian), second order 100k, 8000 it: no divergence
+  but NOT converged: min -6.91 (it 2381) then rises, limit cycle ~-4.1 (CD 0.1251, HF 1021). New Jacobian: -7.69 then
+  diverges 5018. -> second-order failure is in the upstream formulation; the Jacobian fix only changes the failure mode.
+- 12-02 RESPONSE TO CHATGPT 2nd-order REVIEW (details in chat; summary):
+  A dPdU=0 at reconstructed states: AGREE it exists (upstream TODO, ported on purpose) but NOT relevant to the failing case:
+    control uses MSW, which recomputes dPdU at the blended (*) state for flux AND Jacobian (CPU msw.cpp:171, device
+    CNEMOKokkosMSW.hpp:97). Affects AUSM-family Jacobian (ausm_slau.cpp:124-154) and Roe Jacobian (roe.cpp:171) only.
+  B consistency: PARTIAL. Same lim_ij for all vars + linear WLS gradients -> linear relations exact (rho = sum rho_s,
+    hence Roe/MSW conserved recompute consistent). Nonlinear ones (P, h, a, rhoCv) differ by O(phi^2 h^2) terms; O(1) only
+    where phi > 0 across a jump. nPrimVarGrad = nPrimVar (all entries reconstructed).
+  C sticky non-physical: AGREE semantics preserved (KernelStickyNonPhys replays SetNon_Physical in CPU edge order).
+  D gradients/limiter: verified = upstream; staleness excluded by GPU/CPU 5-6 digit agreement for 300 its.
+  Most likely cause: Venkat limiter limit cycle (freeze-point dependence, legacy-Jac stall at -4.1, new-Jac divergence).
+  Phase-1 runs queued: so2_diag/control_np_gpu (GPU + NONPHYSICAL_POINTS) and control_cpu (host path, 10 MPI) -> STATUS4.txt
+- 12-02 USER: stop everything; perfect gas on the coarse mesh first. Stopped so2_phase1 (GPU control_np_gpu at it ~3808,
+  CPU not started). biconic/pg25k: SOLVER= EULER, STANDARD_AIR gamma 1.4, M5 1000 Pa 220 K, axisym, first order AUSM,
+  CFL 3 fixed, CPU 10 MPI, Axis as MARKER_SYM: CONVERGED -10.02 in 745 it (~5 s). Cone-1 shock 20.11 deg (TM 20.03),
+  surface p -0.89% vs TM. -> mesh/geometry fine; NEMO biconic failure is gas model and/or Axis as MARKER_EULER.
+- 12-02 biconic/pg25k_gpu (same cfg + ENABLE_KOKKOS, GPU build, Jacobi-ILU env): only the linear solver runs on device
+  (perfect-gas EULER residual is host-only; Kokkos residual port is NEMO). Converged -10.02 in 745 it, same CD 0.005032,
+  same TM numbers (shock 20.114, p -0.89%), Mach L1 vs CPU 5e-17; 24 s (1 core + GPU) vs 5 s (CPU 10 MPI).
+- 12-02 biconic/nemo25k_sym (NEMO AIR-5 frozen, GPU, first order AUSM, CFL 3, Axis MARKER_SYM): DIVERGED (min -3.59 it 255,
+  NaN exit it 1585). 2 non-physical points from it 1 (up to 1908). rms[RhoE] 3.8 / rms[RhoEve] 4.3 at it 400.
+  -> axis BC not the cause; perfect gas (same mesh/BCs) converges -> NEMO-specific. Next: locate first non-physical points.
+- 12-02 biconic/nemo25k_planar (same as nemo25k_sym, AXISYMMETRIC= NO): CONVERGED -10.01 in 921 it (1 non-physical
+  point at it 1, then 0). => biconic NEMO failure is the NEMO AXISYMMETRIC path (perfect-gas axisym converges, NEMO planar
+  converges, NEMO axisym diverges). nemo25k_it2 (2 its, axisym): T min 101.7 K / p 444 Pa (< p_inf) on the cone-1 WALL
+  (x 0.0456, r 0.0122) -> suspicious wall expansion. Next: review NEMO axisymmetric source terms (code) vs CEuler.
+- 12-02 biconic/nemo25k_sym_cpu (CPU NEMO, ENABLE_KOKKOS= NO, 10 MPI, otherwise = nemo25k_sym): DIVERGED too (min -3.39
+  it 98, NaN exit it 693; non-physical 0 at it 1, up to 7664). GPU: min -3.59 it 255, NaN it 1585 (2 at it 1).
+  => NEMO axisymmetric failure is in the host/upstream formulation, not the GPU port. Next: code review of NEMO axisym sources.
+- 12-02 SU2 v8.6.0 check (fetched tag 7048fd35f5; our upstream base bc15466602 = develop just after v8.5.0):
+  * #2715 a6b7496b74 axisymmetric near-axis fix: flow_sources.cpp (perfect gas) + aux gradients, explicitly "if (!nemo)"
+    -> does NOT touch NEMO. NEMO_sources.cpp unchanged (version string only). NEMO inviscid axisym source + Jacobian
+    reviewed by hand: correct (rho_s v/r, rho u v/r, rho v^2/r, rho v H/r, rho v e_ve/r; Jacobian terms check).
+  * NEMO fixes in 8.6.0: #2885 + #2883 viscous Jacobian (= our bf85a6e9bc fix, upstreamed); #2884 energy under-relaxation
+    check was unreachable (nested in species block) -> now active (relevant: biconic energy residuals blow up first);
+    #2830 statistical non-physical detection; #2880 freestream mass-fraction tolerance; #2836 Jacobian quantization.
+  * Built stock v8.6.0 CPU in worktree SU2-860 (build-cpu-mpi); test: biconic/nemo25k_sym_v860.
+- 12-02 biconic/nemo25k_sym_v860 (STOCK v8.6.0 CPU, 10 MPI, same cfg): DIVERGED (min -3.56 it 177, NaN it 786; non-physical
+  up to 572). #2884 energy under-relaxation is active (MAX_UPDATE_FLOW default 0.2) and does not help.
+  => NEMO axisymmetric failure is upstream in 8.5 AND 8.6.0; moving to 8.6.0 does not fix it.
+- 12-02 USER: no 8.6.0 GPU port now (separate work); find why second-order NEMO fails. Gas ladder on cylinder 100k
+  second order (control cfg): so2_diag/ladder_{ar,n2b} (NEMO GPU) + ladder_pg (perfect-gas NS, CPU 10 MPI) -> LADDER.txt.
+  Side bug: viscous NEMO N2 with GAS_COMPOSITION (1.0, 0.0) -> NaN at it 1 on CPU and GPU (Euler OK, 0.1% N OK) ->
+  zero-species division in viscous/transport path (not investigated yet). Workaround (0.99999, 0.00001).
+- 12-02 ladder_ar (NEMO ARGON, GPU) INVALID: FGMRES "orthogonalization failed" every iteration, 0 linear its, solution
+  never updates (rms frozen at -4.56, HF -1.8e5). Argon has no vibrational energy -> rhoEve row/column of the Jacobian is
+  zero -> singular system. Argon rung dropped. (ladder2.sh sourced all of ladder.sh by mistake -> n2/ar/pg ran twice;
+  harmless, the first ladder_pg exited immediately, the current one is valid.)
+- 12-02 KEY: ladder_pg (PERFECT-GAS NS, upstream compressible solver, CPU 10 MPI, same mesh/MSW/Venkat-Wang 0.05/WLS/CFL
+  adapt 5-10, second order) ALSO FAILS: -5.34 / -6.62 / -7.86 at it 1000/2000/3000, min -7.98 (it 3142), then rises to
+  -2.90 at it 3921, HF 21962 (blown up). => second-order failure is NOT NEMO-specific and NOT GPU: common to the upstream
+  second-order set-up (MSW + Venkat-Wang + WLS on this mesh, CFL up to 10).
+- 12-02 ladder_pg CRASHED it 4341; ladder_n2b (NEMO N2 + 1e-5 N, GPU) min -7.72 it 2986, CRASHED it 5718.
+  => all three gases (PG, N2, AIR-5) same pattern: ~-7.7..-8.0 near it 3000, then blow-up. Not gas/NEMO/GPU.
+  Started perfect-gas one-change variants (CPU 10 MPI, sequential): pg_k05 (Venkat-Wang K 0.5), pg_cfl5 (CFL fixed 5),
+  pg_gg (Green-Gauss), pg_roe (ROE) -> so2_diag/PGVAR.txt
+- 12-02 ROOT-CAUSE CANDIDATE (case set-up, not code): cylinder meshes A3B8_b25_e20 extend the wall 20 deg past the shoulder
+  (to 110 deg) with MARKER_SUPERSONIC_OUTLET on the radial cut. The laminar BL separates there: REVERSE FLOW through the
+  supersonic outlet next to the wall: first-order deep 100k 3/250 outlet nodes (0.27 mm); second-order control it 2000
+  17/250 nodes (2.2 mm, growing). Outlet Mach ~0.01 at the wall. Explains: hot spot 86-110 deg, all gases + CPU/GPU fail
+  alike, less dissipation (K 0.5, Roe, no limiter) fails sooner, freeze-point dependence.
+  One-change tests that failed: g25_roe (NEMO GPU 25k Roe) crash 3488 (min -5.43); g25_msw crash 4401 (min -7.21);
+  pg_k05 crash 2093; pg_cfl5 (fixed CFL 5) crash 2156. Test now: g25_msw_e0 = new mesh cyl_165x126_A3B8_b25_e0
+  (outlet at 90 deg, same spacing), NEMO AIR-5 second order MSW GPU.
+- 12-02 OUTLET TESTS (NEMO AIR-5 second order MSW, GPU, 25k): BOTH FIXES REMOVE THE CRASH, neither converges deep:
+  * g25_msw_e0 (new mesh, wall to 90 deg, supersonic outlet): -8.00 at it 1830; restart +10000 it: no crash, limit cycle
+    -5.2..-8.25, CD 0.12364 HF 945.
+  * g25_msw_pout (e20 mesh, MARKER_OUTLET= (Outlet, 150 Pa), 150 = measured outlet static p): 12000 it no crash, limit
+    cycle -5.3..-8.27, CD 0.12353 HF 973.
+  * pg_gg (perfect gas Green-Gauss, e20 + supersonic outlet) crashed 5231; pg_roe crashed 1981.
+  => Two issues: (1) supersonic outlet on the separating BL at 110 deg -> crash (fixed by 90 deg mesh or pressure outlet);
+  (2) remaining limit cycle ~-5..-8 = Venkat-Wang limiter chatter (next: freeze/relax limiter once outlet is fixed).
+- 12-02 SOLVED on 25k: g25_pout_freeze4k (pressure outlet 150 Pa + LIMITER_ITER 4000, NEMO AIR-5 2nd order MSW GPU):
+  CONVERGED -11.00 in 6402 it (-8.15 @4000, -9.66 @5000, -10.66 @6000); CD 0.12637 HF 1070.1 (first-order 25k: 0.12845 /
+  1009; extrapolated HF ~1075-1081). g25_pout_venk (plain Venkat, no freeze): no crash, stalls -4.7 for 12000 it.
+  Recipe: fix the outlet (pressure outlet or 90 deg mesh) + freeze Venkat-Wang once residual ~-8.
+  Started c100_pout_freeze4k (100k control mesh, same recipe).
+- 12-02 SOLVED on 100k: c100_pout_freeze4k (control mesh, pressure outlet 150 Pa + LIMITER_ITER 4000, NEMO AIR-5 2nd order
+  MSW GPU): CONVERGED -11.00 in 9193 it, CD 0.12534, HF 1072.7 (first-order 100k deep: 0.12662 / 1044; extrapolated
+  0.1244 / 1075-1081). No pressure-outlet run crashed (g25_msw_pout, g25_pout_freeze4k, g25_pout_venk, c100).
+
+## 2026-12-02 CUBRC 25/55 double cone (Run 35) case package — for the user to run
+- `cases/cubrc_double_cone/`: README (geometry, Run 35 frozen inflow from SAND2023-07135J, sources), `run_case.sh`
+  (mesh -> o1 -> o2 (limiter freeze) -> layer-keeping MMG adapt -> a1_o1 -> a1_o2; pg on CPU or nemo on GPU), cfg templates.
+- `scripts/make_double_cone_mesh.py`: structured 601x201, wall-normal lines marched along smoothed normals (Hermite
+  version had 2.8 deg quads at the outlet top); min angle 47 deg, ds1 2.5e-6 exact, straight inlet, vertical outlet.
+- `scripts/su2_mmg_adapt_layers.py`: generic layer-keeping MMG adapter (node id j*Ni+i; rows 0..K kept as quads,
+  row K = RequiredEdges, outer region Lp metric; interface matched by KD-tree; boundary vertices pinned with
+  --corner-angle 1e-6 so curved boundaries/area are exact; pinned vertices get their boundary-edge size in the metric
+  -> slivers <1 deg cut 33 -> 19, all at the inlet/axis corner). Test: 119k nodes, area identical.
+- Smoke: both cfgs parse/run 3 it (CPU); end-to-end o1 (3000 it, -6.24) -> adapt (118,684 nodes) -> 500 it on the adapted mesh (-5.17, no errors). Default --H raised 0.12 -> 0.16 (aft-cone bow shock hit the farfield). First-order pg on the base mesh reaches about -5..-6 in 3000 it (CFL 20 cap);
+  not converged — the user will run the full chain.
+- Known: NEMO axisymmetric divergence (biconic) may also hit this case; pg is the default.
